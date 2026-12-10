@@ -1,7 +1,7 @@
 import { createChat, type ChatSession } from './chat.js';
 import { MIN_SECRET_LENGTH } from './crypto.js';
 import { errorResponse, json } from './errors.js';
-import { createNaturali } from './naturali.js';
+import { createNaturali, type ExpertIds } from './naturali.js';
 import type { Refusal } from './sdk.js';
 import { createSessionStore, type SessionResult } from './session.js';
 import { eventStream, relayTurn } from './stream.js';
@@ -16,16 +16,10 @@ export type ExpertsConfig = {
   /** At least 32 characters; encrypts the session cookie. */
   sessionSecret: string;
   /**
-   * The policies the person's access token acts under (`pol_…`), at least one;
-   * for an Expert, the Expert's generated actor policy. The project key must
-   * hold every grant they carry.
+   * The Expert people talk to (`exp_…`). Its generated agent answers the chat;
+   * its generated actor policy is the only grant of a person's access token.
    */
-  policyIds: string[];
-  /**
-   * The agent the chat talks to (`agent_…`): for an Expert, its generated
-   * agent. Without it the handler serves no chat routes.
-   */
-  agentId?: string;
+  expertId: string;
   /** Where the handler is mounted. Default `/api/experts`. */
   basePath?: string;
   /**
@@ -62,16 +56,26 @@ const isPersonFacing = (refusal: Refusal): boolean =>
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const signInUnavailable = () =>
+  errorResponse({
+    status: 502,
+    code: 'SIGN_IN_UNAVAILABLE',
+    message: 'Sign-in is unavailable right now.',
+  });
+
+const expertUnavailable = () =>
+  errorResponse({
+    status: 502,
+    code: 'EXPERT_UNAVAILABLE',
+    message: 'The Expert is unavailable right now.',
+  });
+
 const relay = (refusal: Refusal): Response => {
   if (isPersonFacing(refusal)) {
     return errorResponse({ status: refusal.status, code: refusal.code, message: refusal.message });
   }
   console.error(`experts-ui: naturali refused a sign-in call (${refusal.status} ${refusal.code})`);
-  return errorResponse({
-    status: 502,
-    code: 'SIGN_IN_UNAVAILABLE',
-    message: 'Sign-in is unavailable right now.',
-  });
+  return signInUnavailable();
 };
 
 const withCookie = (response: Response, setCookie: string | null): Response => {
@@ -127,17 +131,9 @@ const invalid = (message: string) =>
   errorResponse({ status: 400, code: 'VALIDATION_FAILED', message });
 
 export const createExpertsHandler = (config: ExpertsConfig) => {
-  for (const name of ['apiKey', 'projectId', 'sessionSecret'] as const) {
+  for (const name of ['apiKey', 'projectId', 'sessionSecret', 'expertId'] as const) {
     if (!config[name]) throw new Error(`createExpertsHandler: \`${name}\` is required.`);
   }
-  if (
-    !Array.isArray(config.policyIds) ||
-    config.policyIds.length === 0 ||
-    !config.policyIds.every((id) => typeof id === 'string' && id.length > 0)
-  ) {
-    throw new Error('createExpertsHandler: `policyIds` must name at least one policy.');
-  }
-  const policyIds = [...config.policyIds];
   if (config.sessionSecret.length < MIN_SECRET_LENGTH) {
     throw new Error(
       `createExpertsHandler: \`sessionSecret\` must be at least ${MIN_SECRET_LENGTH} characters.`,
@@ -151,6 +147,20 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     secureCookie: config.secureCookie ?? true,
     naturali,
   });
+
+  // Read once per process; a failed read is not kept, so the next request retries.
+  let expertIds: Promise<ExpertIds | null> | null = null;
+  const expert = (): Promise<ExpertIds | null> => {
+    expertIds ??= naturali.getExpert(config.expertId).then((read) => {
+      if (read.ok) return read.value;
+      console.error(
+        `experts-ui: the Expert could not be read (${read.refusal.status} ${read.refusal.code})`,
+      );
+      expertIds = null;
+      return null;
+    });
+    return expertIds;
+  };
 
   const sendCode = async (request: Request) => {
     const body = await readJson(request);
@@ -169,11 +179,13 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     if (!email) return invalid('Enter a valid email address.');
     const code = typeof body.code === 'string' ? body.code.replace(/\s/g, '') : '';
     if (!code) return invalid('Enter the code from the email.');
+    const ids = await expert();
+    if (!ids) return signInUnavailable();
     const verified = await naturali.verifyCode({
       email,
       code,
       audience: config.audience ?? NATURALI_API_AUDIENCE,
-      policyIds,
+      policyIds: [ids.actorPolicyId],
     });
     if (!verified.ok) return relay(verified.refusal);
     return json({
@@ -226,77 +238,85 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     return withCookie(response, session.setCookie);
   };
 
-  const chat = config.agentId
-    ? createChat({ projectId: config.projectId, agentId: config.agentId })
-    : null;
+  type Chat = ReturnType<typeof createChat>;
+  let chat: Chat | null = null;
+
+  // Signed-in first, so nobody else makes the handler read the Expert.
+  const withChat = (request: Request, run: (chat: Chat, actor: Actor) => Promise<Response>) =>
+    withActor(request, async (actor) => {
+      if (!chat) {
+        const ids = await expert();
+        if (!ids) return expertUnavailable();
+        chat = createChat({ projectId: config.projectId, agentId: ids.agentId });
+      }
+      return run(chat, actor);
+    });
 
   // A session of another agent is not this chat's, whatever naturali allows.
   const chatSession = async (
+    chat: Chat,
     actor: Actor,
     sessionId: string,
   ): Promise<ChatSession | Response> => {
-    if (!chat) return notFound();
     const found = await chat.getSession(actor, sessionId);
     if (!found.ok) return relayChat(found.refusal);
     return found.value.agentId === chat.agentId ? found.value : sessionNotFound();
   };
 
-  const chatRoutes: Record<string, Partial<Record<string, Serve>>> = chat
-    ? {
-        'chat/session': {
-          GET: (request) =>
-            withActor(request, async (actor) => {
-              const current = await chat.currentSession(actor);
-              if (!current.ok) return relayChat(current.refusal);
-              const session = current.value.session;
-              return json({ status: 200, body: { session: session ? { id: session.id } : null } });
-            }),
-        },
-        'chat/sessions': {
-          POST: async (request) => {
-            const body = await readJson(request);
-            if (body instanceof Response) return body;
-            return withActor(request, async (actor) => {
-              const opened = await chat.openSession(actor);
-              if (!opened.ok) return relayChat(opened.refusal);
-              return json({ status: 201, body: { session: { id: opened.value.id } } });
-            });
-          },
-        },
-        'chat/sessions/:sessionId/messages': {
-          GET: (request, params) =>
-            withActor(request, async (actor) => {
-              const session = await chatSession(actor, params.sessionId ?? '');
-              if (session instanceof Response) return session;
-              const history = await chat.history(actor, session);
-              if (!history.ok) return relayChat(history.refusal);
-              return json({ status: 200, body: { messages: history.value } });
-            }),
-          POST: async (request, params) => {
-            const body = await readJson(request);
-            if (body instanceof Response) return body;
-            const message = typeof body.message === 'string' ? body.message.trim() : '';
-            if (!message) return invalid('Write a message.');
-            return withActor(request, async (actor) => {
-              const session = await chatSession(actor, params.sessionId ?? '');
-              if (session instanceof Response) return session;
-              const added = await chat.addMessage(actor, session.id, message);
-              if (!added.ok) return relayChat(added.refusal);
-              const turn = await chat.generate(actor, session.id);
-              if (!turn.ok) return relayChat(turn.refusal);
-              return new Response(eventStream(relayTurn(turn.value)), {
-                status: 200,
-                headers: {
-                  'Content-Type': 'text/event-stream',
-                  'Cache-Control': 'no-store',
-                  'X-Accel-Buffering': 'no',
-                },
-              });
-            });
-          },
-        },
-      }
-    : {};
+  const chatRoutes: Record<string, Partial<Record<string, Serve>>> = {
+    'chat/session': {
+      GET: (request) =>
+        withChat(request, async (chat, actor) => {
+          const current = await chat.currentSession(actor);
+          if (!current.ok) return relayChat(current.refusal);
+          const session = current.value.session;
+          return json({ status: 200, body: { session: session ? { id: session.id } : null } });
+        }),
+    },
+    'chat/sessions': {
+      POST: async (request) => {
+        const body = await readJson(request);
+        if (body instanceof Response) return body;
+        return withChat(request, async (chat, actor) => {
+          const opened = await chat.openSession(actor);
+          if (!opened.ok) return relayChat(opened.refusal);
+          return json({ status: 201, body: { session: { id: opened.value.id } } });
+        });
+      },
+    },
+    'chat/sessions/:sessionId/messages': {
+      GET: (request, params) =>
+        withChat(request, async (chat, actor) => {
+          const session = await chatSession(chat, actor, params.sessionId ?? '');
+          if (session instanceof Response) return session;
+          const history = await chat.history(actor, session);
+          if (!history.ok) return relayChat(history.refusal);
+          return json({ status: 200, body: { messages: history.value } });
+        }),
+      POST: async (request, params) => {
+        const body = await readJson(request);
+        if (body instanceof Response) return body;
+        const message = typeof body.message === 'string' ? body.message.trim() : '';
+        if (!message) return invalid('Write a message.');
+        return withChat(request, async (chat, actor) => {
+          const session = await chatSession(chat, actor, params.sessionId ?? '');
+          if (session instanceof Response) return session;
+          const added = await chat.addMessage(actor, session.id, message);
+          if (!added.ok) return relayChat(added.refusal);
+          const turn = await chat.generate(actor, session.id);
+          if (!turn.ok) return relayChat(turn.refusal);
+          return new Response(eventStream(relayTurn(turn.value)), {
+            status: 200,
+            headers: {
+              'Content-Type': 'text/event-stream',
+              'Cache-Control': 'no-store',
+              'X-Accel-Buffering': 'no',
+            },
+          });
+        });
+      },
+    },
+  };
 
   const routes: Record<string, Partial<Record<string, Serve>>> = {
     'sign-in/code': { POST: sendCode },
