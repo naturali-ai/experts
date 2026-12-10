@@ -42,10 +42,20 @@ const parseFrame = (frame: string): { event: string | null; data: string | null 
   return { event, data: data.length ? data.join('\n') : null };
 };
 
+// A text delta: no event name, `{"choices": [{"delta": {"content": "..."}}]}`.
+const readDelta = (data: unknown): string | null => {
+  if (!isRecord(data) || !Array.isArray(data.choices)) return null;
+  const choice: unknown = data.choices[0];
+  if (!isRecord(choice) || !isRecord(choice.delta)) return null;
+  return typeof choice.delta.content === 'string' ? choice.delta.content : null;
+};
+
 /**
- * Reads naturali's turn stream (an `accepted` frame, `progress` rows, then
- * `[DONE]`, an `end` frame or a terminal error) and yields the browser's
- * events: each ended step's text, then how the turn ended.
+ * Reads naturali's turn stream (an `accepted` frame, `progress` rows and the
+ * answer's text deltas, then `[DONE]`, an `end` frame or a terminal error)
+ * and yields the browser's events: the text as it is written, then how the
+ * turn ended. The deltas need only the session grant; a step's text is trace
+ * detail and is not read.
  */
 export async function* relayTurn(
   upstream: ReadableStream<Uint8Array>,
@@ -76,11 +86,14 @@ export async function* relayTurn(
         }
         if (frame.event === 'progress' && isRecord(data) && typeof data.type === 'string') {
           status = SETTLE_TYPES[data.type] ?? status;
-          const step = data.step;
-          if (isRecord(step) && typeof step.text === 'string' && step.text) {
-            yield { event: 'text', data: { text: step.text } };
-          }
           continue;
+        }
+        if (frame.event === null) {
+          const text = readDelta(data);
+          if (text !== null) {
+            if (text) yield { event: 'text', data: { text } };
+            continue;
+          }
         }
         if (frame.event === null && isRecord(data) && isRecord(data.error)) {
           const code = typeof data.error.code === 'string' ? data.error.code : 'GENERATION_FAILED';

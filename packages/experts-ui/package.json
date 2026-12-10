@@ -37,7 +37,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@naturali/sdk": "^0.360.0"
+    "@naturali/sdk": "^0.365.0"
   },
   "peerDependencies": {
     "react": "^19.0.0"

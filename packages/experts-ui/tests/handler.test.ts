@@ -440,6 +440,11 @@ const sse = (frames: string[]) =>
 const progress = (seq: number, row: Record<string, unknown>) =>
   `event: progress\nid: ${seq}\ndata: ${JSON.stringify({ seq, created_at: '2026-12-10T00:00:00Z', step: null, ...row })}\n\n`;
 
+// What the session grant alone sees: the answer's text arrives as deltas
+// with no event name, and every step is null.
+const delta = (content: string) =>
+  `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`;
+
 const sessionRecord = (overrides: Record<string, unknown> = {}) => ({
   id: 'sess_ana',
   srn: 'srn:sessions:sess_ana',
@@ -528,7 +533,7 @@ describe('chat', () => {
     ]);
   });
 
-  it('reads the session’s history from its conversation, every page', async () => {
+  it('reads the session’s history through the session, every page', async () => {
     const { cookie, handler } = await signedIn();
     replies.push(
       reply(200, sessionRecord()),
@@ -554,8 +559,8 @@ describe('chat', () => {
     });
     expect(calls.map((call) => call.url)).toEqual([
       `${NATURALI}/sessions/sess_ana`,
-      `${NATURALI}/conversations/conv_ana/messages?limit=100`,
-      `${NATURALI}/conversations/conv_ana/messages?limit=100&cursor=cur_2`,
+      `${NATURALI}/sessions/sess_ana/messages?limit=100`,
+      `${NATURALI}/sessions/sess_ana/messages?limit=100&cursor=cur_2`,
     ]);
     expect(calls.every((call) => call.authorization === ACTOR_TOKEN)).toBe(true);
   });
@@ -569,12 +574,11 @@ describe('chat', () => {
         `event: accepted\ndata: ${JSON.stringify({ status: 'accepted', session_id: 'sess_ana', generation_id: 'gen_1', trace_id: 'trace_1' })}\n\n`,
         ': heartbeat\n\n',
         progress(1, { type: 'generations.started' }),
-        progress(2, { type: 'generations.step_ended', step_index: 0, step: { index: 0, text: '' } }),
-        progress(3, {
-          type: 'generations.step_ended',
-          step_index: 1,
-          step: { index: 1, text: 'Open your case.' },
-        }),
+        delta('Open '),
+        progress(2, { type: 'generations.step_ended', step_index: 0 }),
+        delta('your case.'),
+        delta(''),
+        progress(3, { type: 'generations.step_ended', step_index: 1 }),
         progress(4, { type: 'generations.completed', status: 'completed' }),
         'data: [DONE]\n\n',
       ]),
@@ -585,7 +589,8 @@ describe('chat', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('text/event-stream');
     expect(await readEvents(response)).toEqual([
-      { event: 'text', data: { text: 'Open your case.' } },
+      { event: 'text', data: { text: 'Open ' } },
+      { event: 'text', data: { text: 'your case.' } },
       { event: 'done', data: { status: 'completed' } },
     ]);
     expect(calls).toEqual([
@@ -602,6 +607,31 @@ describe('chat', () => {
         authorization: ACTOR_TOKEN,
         body: { stream: true },
       },
+    ]);
+  });
+
+  it('renders the text deltas once, not a step’s text as well', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(
+      reply(200, sessionRecord()),
+      reply(201, { role: 'user', content: 'Hi' }),
+      sse([
+        delta('Hello.'),
+        progress(1, {
+          type: 'generations.step_ended',
+          step_index: 0,
+          step: { index: 0, text: 'Hello.' },
+        }),
+        progress(2, { type: 'generations.completed', status: 'completed' }),
+        'data: [DONE]\n\n',
+      ]),
+    );
+    const response = await handler.handler(
+      post('chat/sessions/sess_ana/messages', { message: 'Hi' }, cookie),
+    );
+    expect(await readEvents(response)).toEqual([
+      { event: 'text', data: { text: 'Hello.' } },
+      { event: 'done', data: { status: 'completed' } },
     ]);
   });
 

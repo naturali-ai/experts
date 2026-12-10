@@ -148,7 +148,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
         onEvent: (event, data) => {
           if (event === 'text' && typeof data === 'object' && data !== null && 'text' in data) {
             const chunk = typeof data.text === 'string' ? data.text : '';
-            streamed = streamed ? `${streamed}\n\n${chunk}` : chunk;
+            streamed += chunk;
             setReply(streamed);
           }
           if (event === 'error') failure = turnError(data);
