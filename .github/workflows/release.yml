@@ -46,4 +46,7 @@ jobs:
       - name: Publish
         if: steps.published.outputs.already == 'false'
         working-directory: packages/experts-ui
-        run: npm publish --access public --provenance
+        # Trusted publishing needs npm 11.5.1 or later.
+        run: |
+          npm install -g npm@^11.5.1
+          npm publish --access public --provenance
