@@ -1,0 +1,52 @@
+name: Release
+
+# Publishes @naturali/experts-ui when main carries a version npm does not have.
+# npm authenticates this workflow by OIDC (its trusted publisher), so no token
+# is stored; the filename is part of that trust and cannot change.
+on:
+  push:
+    branches: [main]
+    paths: [packages/experts-ui/package.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - name: Is this version already on npm?
+        id: published
+        working-directory: packages/experts-ui
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          STATUS=$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/@naturali%2fexperts-ui/$VERSION")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "already=$([ "$STATUS" = 200 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.published.outputs.already == 'false'
+        run: pnpm install --frozen-lockfile
+      - if: steps.published.outputs.already == 'false'
+        run: pnpm lint && pnpm typecheck && pnpm test
+      - if: steps.published.outputs.already == 'false'
+        run: pnpm --filter @naturali/experts-ui build
+      - name: Publish
+        if: steps.published.outputs.already == 'false'
+        working-directory: packages/experts-ui
+        # Trusted publishing needs npm 11.5.1 or later.
+        run: |
+          npm install -g npm@^11.5.1
+          npm publish --access public --provenance
