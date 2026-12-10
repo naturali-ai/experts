@@ -21,4 +21,5 @@ export const experts = () =>
     projectId: required('NATURALI_PROJECT_ID'),
     sessionSecret: required('EXPERTS_SESSION_SECRET'),
     policyIds: list('EXPERTS_POLICY_IDS'),
+    agentId: required('EXPERTS_AGENT_ID'),
   }));

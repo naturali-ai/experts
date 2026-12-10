@@ -373,3 +373,285 @@ describe('createExpertsHandler', () => {
     expect((await handler.handler(new Request(`${ORIGIN}/elsewhere/session`))).status).toBe(404);
   });
 });
+
+const AGENT_ID = 'agent_expert';
+const ACTOR_TOKEN = 'Bearer access_1';
+
+const sse = (frames: string[]) =>
+  new Response(
+    new ReadableStream({
+      start(controller) {
+        for (const frame of frames) controller.enqueue(new TextEncoder().encode(frame));
+        controller.close();
+      },
+    }),
+    { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+  );
+
+const progress = (seq: number, row: Record<string, unknown>) =>
+  `event: progress\nid: ${seq}\ndata: ${JSON.stringify({ seq, created_at: '2026-12-10T00:00:00Z', step: null, ...row })}\n\n`;
+
+const sessionRecord = (overrides: Record<string, unknown> = {}) => ({
+  id: 'sess_ana',
+  srn: 'srn:sessions:sess_ana',
+  agent_id: AGENT_ID,
+  conversation_id: 'conv_ana',
+  actor_id: 'actor_ana',
+  status: 'open',
+  ...overrides,
+});
+
+const readEvents = async (response: Response) => {
+  const text = await response.text();
+  return text
+    .split('\n\n')
+    .filter((frame) => frame.trim())
+    .map((frame) => {
+      const event = /^event: (.*)$/m.exec(frame)?.[1];
+      const data = /^data: (.*)$/m.exec(frame)?.[1];
+      return { event, data: data ? (JSON.parse(data) as unknown) : undefined };
+    });
+};
+
+describe('chat', () => {
+  const chatExperts = () => createExpertsHandler({ ...config, agentId: AGENT_ID });
+
+  const signedIn = async () => {
+    const { cookie, handler } = await verify(chatExperts());
+    calls = [];
+    return { cookie, handler };
+  };
+
+  it('finds the person’s open session with the Expert as the person', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(reply(200, { data: [sessionRecord()], next_cursor: null }));
+    const response = await handler.handler(get('chat/session', cookie));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ session: { id: 'sess_ana' } });
+    expect(calls).toHaveLength(1);
+    const url = new URL(calls[0]?.url ?? '');
+    expect(`${url.origin}${url.pathname}`).toBe(`${NATURALI}/sessions`);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      agent_id: AGENT_ID,
+      actor_id: 'actor_ana',
+      status: 'open',
+      limit: '1',
+    });
+    expect(calls[0]?.authorization).toBe(ACTOR_TOKEN);
+  });
+
+  it('answers no session when the person has none open', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(reply(200, { data: [], next_cursor: null }));
+    const response = await handler.handler(get('chat/session', cookie));
+    expect(await response.json()).toEqual({ session: null });
+  });
+
+  it('opens a new session for the person with the Expert’s agent', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(reply(201, sessionRecord({ id: 'sess_new' })));
+    const response = await handler.handler(post('chat/sessions', {}, cookie));
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({ session: { id: 'sess_new' } });
+    expect(calls).toEqual([
+      {
+        url: `${NATURALI}/sessions`,
+        method: 'POST',
+        authorization: ACTOR_TOKEN,
+        body: { agent_id: AGENT_ID, actor_id: 'actor_ana' },
+      },
+    ]);
+  });
+
+  it('reads the session’s history from its conversation, every page', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(
+      reply(200, sessionRecord()),
+      reply(200, {
+        data: [
+          { document_id: 'doc_1', role: 'user', position: 0, content: 'Hi' },
+          { document_id: 'doc_s', role: 'system', position: 1, content: 'internal' },
+        ],
+        next_cursor: 'cur_2',
+      }),
+      reply(200, {
+        data: [{ document_id: 'doc_2', role: 'assistant', position: 2, content: 'Hello, Ana.' }],
+        next_cursor: null,
+      }),
+    );
+    const response = await handler.handler(get('chat/sessions/sess_ana/messages', cookie));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      messages: [
+        { id: 'doc_1', role: 'user', content: 'Hi' },
+        { id: 'doc_2', role: 'assistant', content: 'Hello, Ana.' },
+      ],
+    });
+    expect(calls.map((call) => call.url)).toEqual([
+      `${NATURALI}/sessions/sess_ana`,
+      `${NATURALI}/conversations/conv_ana/messages?limit=100`,
+      `${NATURALI}/conversations/conv_ana/messages?limit=100&cursor=cur_2`,
+    ]);
+    expect(calls.every((call) => call.authorization === ACTOR_TOKEN)).toBe(true);
+  });
+
+  it('posts a message and streams the turn as it runs', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(
+      reply(200, sessionRecord()),
+      reply(201, { role: 'user', content: 'What next?', document_id: 'doc_3' }),
+      sse([
+        `event: accepted\ndata: ${JSON.stringify({ status: 'accepted', session_id: 'sess_ana', generation_id: 'gen_1', trace_id: 'trace_1' })}\n\n`,
+        ': heartbeat\n\n',
+        progress(1, { type: 'generations.started' }),
+        progress(2, { type: 'generations.step_ended', step_index: 0, step: { index: 0, text: '' } }),
+        progress(3, {
+          type: 'generations.step_ended',
+          step_index: 1,
+          step: { index: 1, text: 'Open your case.' },
+        }),
+        progress(4, { type: 'generations.completed', status: 'completed' }),
+        'data: [DONE]\n\n',
+      ]),
+    );
+    const response = await handler.handler(
+      post('chat/sessions/sess_ana/messages', { message: ' What next? ' }, cookie),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('text/event-stream');
+    expect(await readEvents(response)).toEqual([
+      { event: 'text', data: { text: 'Open your case.' } },
+      { event: 'done', data: { status: 'completed' } },
+    ]);
+    expect(calls).toEqual([
+      { url: `${NATURALI}/sessions/sess_ana`, method: 'GET', authorization: ACTOR_TOKEN, body: undefined },
+      {
+        url: `${NATURALI}/sessions/sess_ana/messages`,
+        method: 'POST',
+        authorization: ACTOR_TOKEN,
+        body: { message: 'What next?' },
+      },
+      {
+        url: `${NATURALI}/sessions/sess_ana/generate`,
+        method: 'POST',
+        authorization: ACTOR_TOKEN,
+        body: { stream: true },
+      },
+    ]);
+  });
+
+  it('ends the stream with the error naturali sends after it opened', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(
+      reply(200, sessionRecord()),
+      reply(201, { role: 'user', content: 'Hi' }),
+      sse([
+        progress(1, { type: 'generations.started' }),
+        `data: ${JSON.stringify({ error: { code: 'AI_PROVIDER_ERROR', message: 'Provider returned 500', meta: { generation_id: 'gen_1' } } })}\n\n`,
+      ]),
+    );
+    const response = await handler.handler(
+      post('chat/sessions/sess_ana/messages', { message: 'Hi' }, cookie),
+    );
+    expect(await readEvents(response)).toEqual([
+      { event: 'error', data: { error: { code: 'AI_PROVIDER_ERROR', message: 'Provider returned 500' } } },
+    ]);
+  });
+
+  it('reports a stream that stops without finishing', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(
+      reply(200, sessionRecord()),
+      reply(201, { role: 'user', content: 'Hi' }),
+      sse([progress(1, { type: 'generations.started' })]),
+    );
+    const response = await handler.handler(
+      post('chat/sessions/sess_ana/messages', { message: 'Hi' }, cookie),
+    );
+    expect(await readEvents(response)).toEqual([
+      { event: 'error', data: { error: { code: 'STREAM_INTERRUPTED', message: 'The answer stopped before it finished.' } } },
+    ]);
+  });
+
+  it('refuses an empty message without calling naturali', async () => {
+    const { cookie, handler } = await signedIn();
+    const response = await handler.handler(
+      post('chat/sessions/sess_ana/messages', { message: '  ' }, cookie),
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED' } });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('relays naturali’s 404 for a session that is not the person’s', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(refusal(404, 'RESOURCE_NOT_FOUND'));
+    const read = await handler.handler(get('chat/sessions/sess_bia/messages', cookie));
+    expect(read.status).toBe(404);
+    expect(await read.json()).toEqual({
+      error: { code: 'RESOURCE_NOT_FOUND', message: 'RESOURCE_NOT_FOUND message' },
+    });
+    replies.push(refusal(404, 'RESOURCE_NOT_FOUND'));
+    const write = await handler.handler(
+      post('chat/sessions/sess_bia/messages', { message: 'Hi' }, cookie),
+    );
+    expect(write.status).toBe(404);
+    expect(calls.map((call) => `${call.method} ${call.url} ${call.authorization}`)).toEqual([
+      `GET ${NATURALI}/sessions/sess_bia ${ACTOR_TOKEN}`,
+      `GET ${NATURALI}/sessions/sess_bia ${ACTOR_TOKEN}`,
+    ]);
+  });
+
+  it('answers 404 for a session with another agent', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(reply(200, sessionRecord({ agent_id: 'agent_other' })));
+    const response = await handler.handler(get('chat/sessions/sess_ana/messages', cookie));
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ error: { code: 'RESOURCE_NOT_FOUND' } });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('answers 404 for a malformed session id without calling naturali', async () => {
+    const { cookie, handler } = await signedIn();
+    const response = await handler.handler(get('chat/sessions/..%2Fsessions/messages', cookie));
+    expect(response.status).toBe(404);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('refuses the chat to someone not signed in', async () => {
+    const handler = chatExperts();
+    for (const request of [
+      get('chat/session'),
+      post('chat/sessions', {}),
+      get('chat/sessions/sess_ana/messages'),
+      post('chat/sessions/sess_ana/messages', { message: 'Hi' }),
+    ]) {
+      const response = await handler.handler(request);
+      expect(response.status).toBe(401);
+      expect(await response.json()).toMatchObject({ error: { code: 'UNAUTHENTICATED' } });
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it('chats with the refreshed token and carries the rotated cookie', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { cookie, handler } = await signedIn();
+    vi.setSystemTime(Date.now() + 601 * 1000);
+    replies.push(reply(200, signIn(2)), reply(200, { data: [], next_cursor: null }));
+    const response = await handler.handler(get('chat/session', cookie));
+    expect(response.status).toBe(200);
+    expect(calls.map((call) => call.authorization)).toEqual([
+      `Bearer ${API_KEY}`,
+      'Bearer access_2',
+    ]);
+    expect(calls[0]?.url).toBe(`${NATURALI}/actor-tokens/refresh`);
+    expect(response.headers.get('set-cookie')).toMatch(/^experts_session=[A-Za-z0-9_-]+; /);
+  });
+
+  it('serves no chat without an agentId', async () => {
+    const { cookie, handler } = await verify();
+    calls = [];
+    expect((await handler.handler(get('chat/session', cookie))).status).toBe(404);
+    expect(calls).toHaveLength(0);
+  });
+});

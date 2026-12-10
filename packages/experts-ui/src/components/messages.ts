@@ -46,3 +46,44 @@ export const DEFAULT_ERROR_MESSAGES: ErrorMessages = {
   NETWORK_ERROR: 'We could not reach the server. Check your connection and try again.',
   DEFAULT: 'Something went wrong. Try again.',
 };
+
+export type ChatMessages = {
+  title: string;
+  newConversation: string;
+  empty: string;
+  you: string;
+  expert: string;
+  thinking: string;
+  messageLabel: string;
+  messagePlaceholder: string;
+  send: string;
+  sending: string;
+  loading: string;
+};
+
+export const DEFAULT_CHAT_MESSAGES: ChatMessages = {
+  title: 'Chat',
+  newConversation: 'New conversation',
+  empty: 'Ask anything to start.',
+  you: 'You',
+  expert: 'Expert',
+  thinking: 'Thinking…',
+  messageLabel: 'Message',
+  messagePlaceholder: 'Write a message',
+  send: 'Send',
+  sending: 'Sending…',
+  loading: 'Loading…',
+};
+
+export const DEFAULT_CHAT_ERROR_MESSAGES: ErrorMessages = {
+  UNAUTHENTICATED: 'Sign in to chat.',
+  RESOURCE_NOT_FOUND: 'This conversation is not available. Start a new one.',
+  SESSION_CLOSED: 'This conversation has ended. Start a new one.',
+  SESSION_EXPIRED: 'This conversation has ended. Start a new one.',
+  GENERATION_ALREADY_IN_PROGRESS: 'The expert is still answering. Wait a moment.',
+  QUOTA_EXCEEDED: 'Too many messages. Wait a minute and try again.',
+  STREAM_INTERRUPTED: 'The answer stopped before it finished. Try again.',
+  GENERATION_FAILED: 'The expert could not answer. Try again.',
+  NETWORK_ERROR: 'We could not reach the server. Check your connection and try again.',
+  DEFAULT: 'Something went wrong. Try again.',
+};

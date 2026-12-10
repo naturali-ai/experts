@@ -18,8 +18,8 @@ the project API key and the actor's refresh token stay on your server.
 | Entry                             | Exports                                                                      |
 | --------------------------------- | ---------------------------------------------------------------------------- |
 | `@naturali/experts-ui/server`     | `createExpertsHandler(config)`: the route handler, `getSession`, `withActor` |
-| `@naturali/experts-ui/react`      | `useSignIn()`: headless sign-in state and actions                            |
-| `@naturali/experts-ui/components` | `<SignIn/>`, `DEFAULT_SIGN_IN_MESSAGES`, `DEFAULT_ERROR_MESSAGES`            |
+| `@naturali/experts-ui/react`      | `useSignIn()`, `useChat()`: headless state and actions                       |
+| `@naturali/experts-ui/components` | `<SignIn/>`, `<Chat/>` and their default strings                             |
 | `@naturali/experts-ui/styles.css` | The default theme                                                            |
 
 ## Install
@@ -41,6 +41,7 @@ const experts = createExpertsHandler({
   projectId: process.env.NATURALI_PROJECT_ID!,
   sessionSecret: process.env.EXPERTS_SESSION_SECRET!,
   policyIds: process.env.EXPERTS_POLICY_IDS!.split(","),
+  agentId: process.env.EXPERTS_AGENT_ID,
 });
 
 export const { GET, POST } = experts;
@@ -52,6 +53,23 @@ export const { GET, POST } = experts;
 | `POST /api/experts/sign-in/verify` | Redeems `{ email, code }`, sets the session cookie |
 | `POST /api/experts/sign-out`       | Clears the session cookie                          |
 | `GET /api/experts/session`         | `{ actor: { id } }` or `{ actor: null }`           |
+
+With `agentId`, the chat routes, each called as the signed-in person:
+
+| Route                                       | Does                                                         |
+| ------------------------------------------- | ------------------------------------------------------------ |
+| `GET /api/experts/chat/session`             | The person's latest open session with the agent, or `null`   |
+| `POST /api/experts/chat/sessions`           | Opens a new session: `{ session: { id } }`                   |
+| `GET /api/experts/chat/sessions/{id}/messages`  | The session's history: `{ messages: [{ id, role, content }] }` |
+| `POST /api/experts/chat/sessions/{id}/messages` | Posts `{ message }` and streams the answer (`text/event-stream`) |
+
+The stream sends `text` events (`{ text }`, each step's text as it ends), then
+`done` (`{ status }`) or `error` (`{ error: { code, message } }`). Every chat
+call carries the person's access token, never the project key, so naturali
+answers `404` for a session that is not theirs.
+
+`agentId` is the agent the chat talks to: for an Expert, its generated agent
+(`generated.agent_id`). Without it the handler serves sign-in only.
 
 `policyIds` is required: the policies (`pol_…`) every request made with the
 person's access token acts under, at least one. For an Expert, it is the
@@ -103,6 +121,27 @@ Override any string with `messages` and the text for any error code with
 
 For your own markup, use `useSignIn()` from `@naturali/experts-ui/react`.
 
+## Render `<Chat/>`
+
+```tsx
+import { Chat } from "@naturali/experts-ui/components";
+
+export default function Page() {
+  return <Chat messages={{ title: "Ask the expert" }} />;
+}
+```
+
+It resumes the person's open session with its history, streams each answer as
+it arrives, and opens a new session on "New conversation". Override strings
+with `messages` and error text with `errorMessages`; for your own markup, use
+`useChat()` from `@naturali/experts-ui/react`.
+
+The person's policies must grant the chat: `agents:ListSessions`,
+`agents:CreateSession`, `agents:GetSession`, `agents:SendSessionMessage` on the
+agent's sessions, `conversations:GetConversation` for the history and
+`traces:GetTrace` for the streamed text (without it the answer appears when the
+turn ends).
+
 ## Theme
 
 Set the CSS variables on `:root` or on any parent of the component:
@@ -130,6 +169,7 @@ The full list is at the top of `packages/experts-ui/styles.css`.
 | `NATURALI_PROJECT_ID`    | The project's id (`proj_…`)                               |
 | `EXPERTS_SESSION_SECRET` | At least 32 random characters (`openssl rand -base64 32`) |
 | `EXPERTS_POLICY_IDS`     | Comma-separated policy ids the person's token acts under  |
+| `EXPERTS_AGENT_ID`       | The Expert's agent (`generated.agent_id`); enables chat   |
 
 A key bounded by policies needs `actor-auth:SendActorSignInCode`,
 `actor-auth:VerifyActorSignInCode`, `actors:ListActors`, `actors:GetActor`,
