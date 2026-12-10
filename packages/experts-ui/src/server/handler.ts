@@ -3,6 +3,8 @@ import { errorResponse, json } from './errors.js';
 import { createNaturali, type Refusal } from './naturali.js';
 import { createSessionStore, type SessionResult } from './session.js';
 
+const NATURALI_API_AUDIENCE = 'https://api.naturali.ai';
+
 export type ExpertsConfig = {
   /** The project API key (`nat_sk_…`). Used only for sign-in and refresh. */
   apiKey: string;
@@ -12,7 +14,10 @@ export type ExpertsConfig = {
   sessionSecret: string;
   /** Where the handler is mounted. Default `/api/experts`. */
   basePath?: string;
-  /** The `aud` of the actor's access tokens. Default: the request's origin. */
+  /**
+   * The `aud` of the actor's access tokens: the API they are presented to.
+   * Default `https://api.naturali.ai`, the only audience it accepts them for.
+   */
   audience?: string;
   /** Default `experts_session`. */
   cookieName?: string;
@@ -124,7 +129,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     const verified = await naturali.verifyCode({
       email,
       code,
-      audience: config.audience ?? new URL(request.url).origin,
+      audience: config.audience ?? NATURALI_API_AUDIENCE,
     });
     if (!verified.ok) return relay(verified.refusal);
     return json({

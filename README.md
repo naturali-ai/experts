@@ -53,7 +53,7 @@ export const { GET, POST } = experts;
 | `GET /api/experts/session`         | `{ actor: { id } }` or `{ actor: null }`           |
 
 Options: `basePath` (default `/api/experts`), `audience` (the access token's
-`aud`, default the request's origin), `cookieName` (default
+`aud`, default `https://api.naturali.ai`, the API that accepts it), `cookieName` (default
 `experts_session`), `secureCookie` (default `true`).
 
 Call naturali as the signed-in person from any other route:

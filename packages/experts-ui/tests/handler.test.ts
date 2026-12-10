@@ -149,7 +149,7 @@ describe('createExpertsHandler', () => {
         url: `${NATURALI}/actor-auth/code/verify`,
         method: 'POST',
         authorization: `Bearer ${API_KEY}`,
-        body: { email: 'ana@example.com', code: '482913', audience: ORIGIN },
+        body: { email: 'ana@example.com', code: '482913', audience: 'https://api.naturali.ai' },
       },
     ]);
     expect(response.status).toBe(200);
