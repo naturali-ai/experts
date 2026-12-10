@@ -1,0 +1,129 @@
+/* @naturali/experts-ui default theme. Override any variable on :root or on a
+   parent of the component. */
+:root {
+  --experts-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --experts-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --experts-color-background: #ffffff;
+  --experts-color-surface: #ffffff;
+  --experts-color-text: #111827;
+  --experts-color-muted: #6b7280;
+  --experts-color-border: #d1d5db;
+  --experts-color-accent: #111827;
+  --experts-color-accent-text: #ffffff;
+  --experts-color-error: #b91c1c;
+  --experts-color-focus: #2563eb;
+  --experts-radius: 8px;
+  --experts-space: 16px;
+  --experts-max-width: 360px;
+}
+
+.experts-sign-in {
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--experts-space);
+  width: 100%;
+  max-width: var(--experts-max-width);
+  padding: calc(var(--experts-space) * 1.5);
+  font-family: var(--experts-font);
+  color: var(--experts-color-text);
+  background: var(--experts-color-surface);
+  border: 1px solid var(--experts-color-border);
+  border-radius: var(--experts-radius);
+}
+
+.experts-sign-in *,
+.experts-sign-in *::before,
+.experts-sign-in *::after {
+  box-sizing: inherit;
+}
+
+.experts-sign-in__title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.experts-sign-in__notice {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--experts-color-muted);
+}
+
+.experts-sign-in__error {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--experts-color-error);
+}
+
+.experts-sign-in__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: calc(var(--experts-space) / 2);
+}
+
+.experts-field {
+  display: grid;
+  gap: calc(var(--experts-space) / 4);
+}
+
+.experts-field__label {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.experts-input {
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  color: var(--experts-color-text);
+  background: var(--experts-color-background);
+  border: 1px solid var(--experts-color-border);
+  border-radius: var(--experts-radius);
+}
+
+.experts-input--code {
+  font-family: var(--experts-font-mono);
+  font-size: 1.25rem;
+  letter-spacing: 0.3em;
+}
+
+.experts-button {
+  padding: 10px 16px;
+  font: inherit;
+  font-weight: 500;
+  color: var(--experts-color-accent-text);
+  background: var(--experts-color-accent);
+  border: 1px solid var(--experts-color-accent);
+  border-radius: var(--experts-radius);
+  cursor: pointer;
+}
+
+.experts-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.experts-link {
+  padding: 0;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--experts-color-text);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.experts-link:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.experts-input:focus-visible,
+.experts-button:focus-visible,
+.experts-link:focus-visible {
+  outline: 2px solid var(--experts-color-focus);
+  outline-offset: 2px;
+}
