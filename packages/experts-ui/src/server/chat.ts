@@ -1,0 +1,138 @@
+import { NaturaliClient } from '@naturali/sdk';
+import { call, type Outcome } from './sdk.js';
+
+export type ChatSession = { id: string; agentId: string; conversationId: string };
+
+export type ChatMessage = { id: string; role: 'user' | 'assistant'; content: string };
+
+const HISTORY_PAGE_SIZE = 100;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const readSession = (data: unknown): ChatSession | null => {
+  if (
+    !isRecord(data) ||
+    typeof data.id !== 'string' ||
+    typeof data.agent_id !== 'string' ||
+    typeof data.conversation_id !== 'string'
+  ) {
+    return null;
+  }
+  return { id: data.id, agentId: data.agent_id, conversationId: data.conversation_id };
+};
+
+const readPage = <T>(args: {
+  data: unknown;
+  read: (item: unknown) => T | null;
+}): { items: T[]; nextCursor: string | null } | null => {
+  if (!isRecord(args.data) || !Array.isArray(args.data.data)) return null;
+  const items: T[] = [];
+  for (const item of args.data.data) {
+    const value = args.read(item);
+    if (value === null) return null;
+    items.push(value);
+  }
+  const next = args.data.next_cursor;
+  return { items, nextCursor: typeof next === 'string' && next ? next : null };
+};
+
+// System rows and rows without text are not the person's conversation.
+const readMessage = (item: unknown): ChatMessage | false | null => {
+  if (!isRecord(item) || typeof item.document_id !== 'string') return null;
+  if ((item.role !== 'user' && item.role !== 'assistant') || typeof item.content !== 'string') {
+    return false;
+  }
+  return { id: item.document_id, role: item.role, content: item.content };
+};
+
+/**
+ * naturali as the signed-in person: every call carries the actor's access
+ * token, so naturali confines it to that actor's sessions.
+ */
+export const createChat = (args: { projectId: string; agentId: string }) => {
+  const path = { project_id: args.projectId };
+  const client = (accessToken: string) => new NaturaliClient({ token: accessToken });
+
+  const currentSession = (actor: { actorId: string; accessToken: string }) =>
+    call({
+      run: () =>
+        client(actor.accessToken).sessions.listSessions({
+          path,
+          query: { agent_id: args.agentId, actor_id: actor.actorId, status: ['open'], limit: 1 },
+        }),
+      read: (data) => {
+        const page = readPage({ data, read: readSession });
+        return page ? { session: page.items[0] ?? null } : null;
+      },
+    });
+
+  const openSession = (actor: { actorId: string; accessToken: string }) =>
+    call({
+      run: () =>
+        client(actor.accessToken).sessions.createSession({
+          path,
+          body: { agent_id: args.agentId, actor_id: actor.actorId },
+        }),
+      read: readSession,
+    });
+
+  const getSession = (actor: { accessToken: string }, sessionId: string) =>
+    call({
+      run: () =>
+        client(actor.accessToken).sessions.getSession({
+          path: { ...path, session_id: sessionId },
+        }),
+      read: readSession,
+    });
+
+  // The sessions API serves no history read: a session's messages are its
+  // conversation's, read only here.
+  const history = async (
+    actor: { accessToken: string },
+    session: ChatSession,
+  ): Promise<Outcome<ChatMessage[]>> => {
+    const messages: ChatMessage[] = [];
+    let cursor: string | null = null;
+    do {
+      const page: Outcome<{ items: (ChatMessage | false)[]; nextCursor: string | null }> =
+        await call({
+          run: () =>
+            client(actor.accessToken).conversations.listConversationMessages({
+              path: { ...path, conversation_id: session.conversationId },
+              query: { limit: HISTORY_PAGE_SIZE, ...(cursor ? { cursor } : {}) },
+            }),
+          read: (data) => readPage({ data, read: readMessage }),
+        });
+      if (!page.ok) return page;
+      for (const item of page.value.items) if (item) messages.push(item);
+      cursor = page.value.nextCursor;
+    } while (cursor);
+    return { ok: true, value: messages };
+  };
+
+  const addMessage = (actor: { accessToken: string }, sessionId: string, message: string) =>
+    call({
+      run: () =>
+        client(actor.accessToken).sessions.addSessionMessage({
+          path: { ...path, session_id: sessionId },
+          body: { message },
+        }),
+      read: () => true as const,
+    });
+
+  const generate = (actor: { accessToken: string }, sessionId: string) =>
+    call({
+      run: () =>
+        client(actor.accessToken).sessions.generateSessionResponse({
+          path: { ...path, session_id: sessionId },
+          body: { stream: true },
+          parseAs: 'stream',
+        }),
+      read: (data) => (data instanceof ReadableStream ? (data as ReadableStream<Uint8Array>) : null),
+    });
+
+  return { agentId: args.agentId, currentSession, openSession, getSession, history, addMessage, generate };
+};
+
+export type Chat = ReturnType<typeof createChat>;

@@ -9,3 +9,12 @@ body {
   place-items: center;
   background: #f9fafb;
 }
+
+main {
+  display: grid;
+  justify-items: center;
+  gap: 24px;
+  width: 100%;
+  padding: 24px;
+  box-sizing: border-box;
+}

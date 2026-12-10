@@ -50,3 +50,65 @@ export const callExperts = async <T>(args: {
   if (response.status === 204) return { ok: true, data: undefined as T };
   return { ok: true, data: (await response.json()) as T };
 };
+
+const parseFrame = (frame: string): { event: string; data: unknown } | null => {
+  let event = 'message';
+  const data: string[] = [];
+  for (const line of frame.split('\n')) {
+    if (line.startsWith('event:')) event = line.slice(6).trim();
+    if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''));
+  }
+  if (!data.length) return null;
+  try {
+    return { event, data: JSON.parse(data.join('\n')) as unknown };
+  } catch {
+    return null;
+  }
+};
+
+/** POSTs `body` and calls `onEvent` for each server-sent event as it arrives. */
+export const streamExperts = async (args: {
+  basePath: string;
+  path: string;
+  body: unknown;
+  onEvent: (event: string, data: unknown) => void;
+}): Promise<ApiResult<void>> => {
+  let response: Response;
+  try {
+    response = await fetch(`${args.basePath}/${args.path}`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      body: JSON.stringify(args.body),
+    });
+  } catch {
+    return {
+      ok: false,
+      error: { status: 0, code: 'NETWORK_ERROR', message: 'The server could not be reached.' },
+    };
+  }
+  if (!response.ok || !response.body) return { ok: false, error: await readError(response) };
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let end = buffer.indexOf('\n\n');
+      while (end !== -1) {
+        const frame = parseFrame(buffer.slice(0, end));
+        buffer = buffer.slice(end + 2);
+        end = buffer.indexOf('\n\n');
+        if (frame) args.onEvent(frame.event, frame.data);
+      }
+    }
+  } catch {
+    return {
+      ok: false,
+      error: { status: 0, code: 'NETWORK_ERROR', message: 'The connection was lost.' },
+    };
+  }
+  return { ok: true, data: undefined };
+};

@@ -1,7 +1,10 @@
+import { createChat, type ChatSession } from './chat.js';
 import { MIN_SECRET_LENGTH } from './crypto.js';
 import { errorResponse, json } from './errors.js';
-import { createNaturali, type Refusal } from './naturali.js';
+import { createNaturali } from './naturali.js';
+import type { Refusal } from './sdk.js';
 import { createSessionStore, type SessionResult } from './session.js';
+import { eventStream, relayTurn } from './stream.js';
 
 const NATURALI_API_AUDIENCE = 'https://api.naturali.ai';
 
@@ -18,6 +21,11 @@ export type ExpertsConfig = {
    * hold every grant they carry.
    */
   policyIds: string[];
+  /**
+   * The agent the chat talks to (`agent_…`): for an Expert, its generated
+   * agent. Without it the handler serves no chat routes.
+   */
+  agentId?: string;
   /** Where the handler is mounted. Default `/api/experts`. */
   basePath?: string;
   /**
@@ -102,6 +110,19 @@ const readEmail = (body: Record<string, unknown>): string | null => {
   return EMAIL.test(email) ? email : null;
 };
 
+// naturali answers for the person's own request, so its refusal is relayed.
+const relayChat = (refusal: Refusal): Response =>
+  errorResponse({ status: refusal.status, code: refusal.code, message: refusal.message });
+
+const SESSION_ID = /^[A-Za-z0-9_-]{1,128}$/;
+
+const sessionNotFound = () =>
+  errorResponse({ status: 404, code: 'RESOURCE_NOT_FOUND', message: 'No such session.' });
+
+const notFound = () => errorResponse({ status: 404, code: 'NOT_FOUND', message: 'No such route.' });
+
+type Serve = (request: Request, params: Record<string, string>) => Promise<Response>;
+
 const invalid = (message: string) =>
   errorResponse({ status: 400, code: 'VALIDATION_FAILED', message });
 
@@ -179,34 +200,6 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     return json({ status: 204, headers: { 'Set-Cookie': sessions.clearCookie() } });
   };
 
-  const routes: Record<string, Partial<Record<string, (request: Request) => Promise<Response>>>> = {
-    'sign-in/code': { POST: sendCode },
-    'sign-in/verify': { POST: verifyCode },
-    'sign-out': { POST: signOut },
-    session: { GET: readSession },
-  };
-
-  /** Serves every route under `basePath`; mount it for GET and POST. */
-  const handler = async (request: Request): Promise<Response> => {
-    const { pathname } = new URL(request.url);
-    const route = pathname.startsWith(`${basePath}/`)
-      ? routes[pathname.slice(basePath.length + 1).replace(/\/+$/, '')]
-      : undefined;
-    if (!route) {
-      return errorResponse({ status: 404, code: 'NOT_FOUND', message: 'No such route.' });
-    }
-    const serve = route[request.method];
-    if (!serve) {
-      return errorResponse({
-        status: 405,
-        code: 'METHOD_NOT_ALLOWED',
-        message: 'Method not allowed.',
-        headers: { Allow: Object.keys(route).join(', ') },
-      });
-    }
-    return serve(request);
-  };
-
   /**
    * The signed-in actor for a request, refreshing an expired access token once.
    * Send `setCookie` back on the response when it is set.
@@ -231,6 +224,124 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     }
     const response = await run({ actorId: session.actorId, accessToken: session.accessToken });
     return withCookie(response, session.setCookie);
+  };
+
+  const chat = config.agentId
+    ? createChat({ projectId: config.projectId, agentId: config.agentId })
+    : null;
+
+  // A session of another agent is not this chat's, whatever naturali allows.
+  const chatSession = async (
+    actor: Actor,
+    sessionId: string,
+  ): Promise<ChatSession | Response> => {
+    if (!chat) return notFound();
+    const found = await chat.getSession(actor, sessionId);
+    if (!found.ok) return relayChat(found.refusal);
+    return found.value.agentId === chat.agentId ? found.value : sessionNotFound();
+  };
+
+  const chatRoutes: Record<string, Partial<Record<string, Serve>>> = chat
+    ? {
+        'chat/session': {
+          GET: (request) =>
+            withActor(request, async (actor) => {
+              const current = await chat.currentSession(actor);
+              if (!current.ok) return relayChat(current.refusal);
+              const session = current.value.session;
+              return json({ status: 200, body: { session: session ? { id: session.id } : null } });
+            }),
+        },
+        'chat/sessions': {
+          POST: async (request) => {
+            const body = await readJson(request);
+            if (body instanceof Response) return body;
+            return withActor(request, async (actor) => {
+              const opened = await chat.openSession(actor);
+              if (!opened.ok) return relayChat(opened.refusal);
+              return json({ status: 201, body: { session: { id: opened.value.id } } });
+            });
+          },
+        },
+        'chat/sessions/:sessionId/messages': {
+          GET: (request, params) =>
+            withActor(request, async (actor) => {
+              const session = await chatSession(actor, params.sessionId ?? '');
+              if (session instanceof Response) return session;
+              const history = await chat.history(actor, session);
+              if (!history.ok) return relayChat(history.refusal);
+              return json({ status: 200, body: { messages: history.value } });
+            }),
+          POST: async (request, params) => {
+            const body = await readJson(request);
+            if (body instanceof Response) return body;
+            const message = typeof body.message === 'string' ? body.message.trim() : '';
+            if (!message) return invalid('Write a message.');
+            return withActor(request, async (actor) => {
+              const session = await chatSession(actor, params.sessionId ?? '');
+              if (session instanceof Response) return session;
+              const added = await chat.addMessage(actor, session.id, message);
+              if (!added.ok) return relayChat(added.refusal);
+              const turn = await chat.generate(actor, session.id);
+              if (!turn.ok) return relayChat(turn.refusal);
+              return new Response(eventStream(relayTurn(turn.value)), {
+                status: 200,
+                headers: {
+                  'Content-Type': 'text/event-stream',
+                  'Cache-Control': 'no-store',
+                  'X-Accel-Buffering': 'no',
+                },
+              });
+            });
+          },
+        },
+      }
+    : {};
+
+  const routes: Record<string, Partial<Record<string, Serve>>> = {
+    'sign-in/code': { POST: sendCode },
+    'sign-in/verify': { POST: verifyCode },
+    'sign-out': { POST: signOut },
+    session: { GET: readSession },
+    ...chatRoutes,
+  };
+
+  const match = (path: string) => {
+    const exact = routes[path];
+    if (exact) return { route: exact, params: {} };
+    const segments = path.split('/');
+    for (const [pattern, route] of Object.entries(routes)) {
+      const parts = pattern.split('/');
+      if (parts.length !== segments.length) continue;
+      const params: Record<string, string> = {};
+      const matches = parts.every((part, index) => {
+        const segment = segments[index] ?? '';
+        if (!part.startsWith(':')) return part === segment;
+        params[part.slice(1)] = segment;
+        return SESSION_ID.test(segment);
+      });
+      if (matches) return { route, params };
+    }
+    return null;
+  };
+
+  /** Serves every route under `basePath`; mount it for GET and POST. */
+  const handler = async (request: Request): Promise<Response> => {
+    const { pathname } = new URL(request.url);
+    const matched = pathname.startsWith(`${basePath}/`)
+      ? match(pathname.slice(basePath.length + 1).replace(/\/+$/, ''))
+      : null;
+    if (!matched) return notFound();
+    const serve = matched.route[request.method];
+    if (!serve) {
+      return errorResponse({
+        status: 405,
+        code: 'METHOD_NOT_ALLOWED',
+        message: 'Method not allowed.',
+        headers: { Allow: Object.keys(matched.route).join(', ') },
+      });
+    }
+    return serve(request, matched.params);
   };
 
   return { handler, GET: handler, POST: handler, getSession, withActor };

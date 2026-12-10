@@ -15,6 +15,9 @@
   --experts-radius: 8px;
   --experts-space: 16px;
   --experts-max-width: 360px;
+  --experts-chat-max-width: 720px;
+  --experts-chat-height: 560px;
+  --experts-color-user-bubble: #f3f4f6;
 }
 
 .experts-sign-in {
@@ -60,6 +63,101 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: calc(var(--experts-space) / 2);
+}
+
+.experts-chat {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--experts-space);
+  width: 100%;
+  max-width: var(--experts-chat-max-width);
+  height: var(--experts-chat-height);
+  padding: calc(var(--experts-space) * 1.5);
+  font-family: var(--experts-font);
+  color: var(--experts-color-text);
+  background: var(--experts-color-surface);
+  border: 1px solid var(--experts-color-border);
+  border-radius: var(--experts-radius);
+}
+
+.experts-chat *,
+.experts-chat *::before,
+.experts-chat *::after {
+  box-sizing: inherit;
+}
+
+.experts-chat__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--experts-space);
+}
+
+.experts-chat__title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.experts-chat__notice {
+  flex: 1;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--experts-color-muted);
+}
+
+.experts-chat__messages {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  gap: calc(var(--experts-space) * 0.75);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.experts-chat__message {
+  display: grid;
+  gap: calc(var(--experts-space) / 4);
+  max-width: 85%;
+}
+
+.experts-chat__message--user {
+  justify-self: end;
+  padding: 8px 12px;
+  background: var(--experts-color-user-bubble);
+  border-radius: var(--experts-radius);
+}
+
+.experts-chat__author {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--experts-color-muted);
+}
+
+.experts-chat__content {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.experts-chat__error {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--experts-color-error);
+}
+
+.experts-chat__form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: calc(var(--experts-space) / 2);
+}
+
+.experts-chat__input {
+  resize: vertical;
 }
 
 .experts-field {
