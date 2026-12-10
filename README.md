@@ -40,6 +40,7 @@ const experts = createExpertsHandler({
   apiKey: process.env.NATURALI_API_KEY!,
   projectId: process.env.NATURALI_PROJECT_ID!,
   sessionSecret: process.env.EXPERTS_SESSION_SECRET!,
+  policyIds: process.env.EXPERTS_POLICY_IDS!.split(","),
 });
 
 export const { GET, POST } = experts;
@@ -51,6 +52,12 @@ export const { GET, POST } = experts;
 | `POST /api/experts/sign-in/verify` | Redeems `{ email, code }`, sets the session cookie |
 | `POST /api/experts/sign-out`       | Clears the session cookie                          |
 | `GET /api/experts/session`         | `{ actor: { id } }` or `{ actor: null }`           |
+
+`policyIds` is required: the policies (`pol_…`) every request made with the
+person's access token acts under, at least one. For an Expert, it is the
+Expert's generated actor policy. The project key must hold every grant they
+carry; a refused policy answers `502 SIGN_IN_UNAVAILABLE` and is logged on the
+server.
 
 Options: `basePath` (default `/api/experts`), `audience` (the access token's
 `aud`, default `https://api.naturali.ai`, the API that accepts it), `cookieName` (default
@@ -122,11 +129,12 @@ The full list is at the top of `packages/experts-ui/styles.css`.
 | `NATURALI_API_KEY`       | A project API key (`nat_sk_…`); server only               |
 | `NATURALI_PROJECT_ID`    | The project's id (`proj_…`)                               |
 | `EXPERTS_SESSION_SECRET` | At least 32 random characters (`openssl rand -base64 32`) |
+| `EXPERTS_POLICY_IDS`     | Comma-separated policy ids the person's token acts under  |
 
 A key bounded by policies needs `actor-auth:SendActorSignInCode`,
 `actor-auth:VerifyActorSignInCode`, `actors:ListActors`, `actors:GetActor`,
 `actors:CreateActor`, `actors:CreateActorToken` and
-`actors:RefreshActorToken`.
+`actors:RefreshActorToken`, and every grant the `policyIds` policies carry.
 
 ## Develop
 

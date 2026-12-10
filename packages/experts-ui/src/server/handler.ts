@@ -12,6 +12,12 @@ export type ExpertsConfig = {
   projectId: string;
   /** At least 32 characters; encrypts the session cookie. */
   sessionSecret: string;
+  /**
+   * The policies the person's access token acts under (`pol_…`), at least one;
+   * for an Expert, the Expert's generated actor policy. The project key must
+   * hold every grant they carry.
+   */
+  policyIds: string[];
   /** Where the handler is mounted. Default `/api/experts`. */
   basePath?: string;
   /**
@@ -28,21 +34,29 @@ export type ExpertsConfig = {
 export type Actor = { actorId: string; accessToken: string };
 
 // Refusals a person can act on reach the browser with naturali's code; any
-// other refusal concerns the server's credentials and is not the browser's.
+// other refusal concerns the server's configuration and is not the browser's.
 const PERSON_FACING_CODES = new Set([
   'INVALID_TOKEN',
   'EXPIRED_TOKEN',
   'TOO_MANY_ATTEMPTS',
   'QUOTA_EXCEEDED',
-  'VALIDATION_FAILED',
   'ACTOR_ISSUER_NOT_CONFIGURED',
 ]);
+// Only the fields the person typed; a refused `audience` or `policy_ids` is
+// the server's.
+const PERSON_FIELDS = new Set(['email', 'code']);
+
+const isPersonFacing = (refusal: Refusal): boolean =>
+  PERSON_FACING_CODES.has(refusal.code) ||
+  (refusal.code === 'VALIDATION_FAILED' &&
+    refusal.field !== undefined &&
+    PERSON_FIELDS.has(refusal.field));
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const relay = (refusal: Refusal): Response => {
-  if (PERSON_FACING_CODES.has(refusal.code)) {
-    return errorResponse(refusal);
+  if (isPersonFacing(refusal)) {
+    return errorResponse({ status: refusal.status, code: refusal.code, message: refusal.message });
   }
   console.error(`experts-ui: naturali refused a sign-in call (${refusal.status} ${refusal.code})`);
   return errorResponse({
@@ -95,6 +109,14 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   for (const name of ['apiKey', 'projectId', 'sessionSecret'] as const) {
     if (!config[name]) throw new Error(`createExpertsHandler: \`${name}\` is required.`);
   }
+  if (
+    !Array.isArray(config.policyIds) ||
+    config.policyIds.length === 0 ||
+    !config.policyIds.every((id) => typeof id === 'string' && id.length > 0)
+  ) {
+    throw new Error('createExpertsHandler: `policyIds` must name at least one policy.');
+  }
+  const policyIds = [...config.policyIds];
   if (config.sessionSecret.length < MIN_SECRET_LENGTH) {
     throw new Error(
       `createExpertsHandler: \`sessionSecret\` must be at least ${MIN_SECRET_LENGTH} characters.`,
@@ -130,6 +152,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       email,
       code,
       audience: config.audience ?? NATURALI_API_AUDIENCE,
+      policyIds,
     });
     if (!verified.ok) return relay(verified.refusal);
     return json({

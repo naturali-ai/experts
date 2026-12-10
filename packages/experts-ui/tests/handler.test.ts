@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createExpertsHandler } from '../src/server/index.js';
+import { createExpertsHandler, type ExpertsConfig } from '../src/server/index.js';
 
 const API_KEY = 'nat_sk_test_project_key';
 const PROJECT_ID = 'proj_test';
 const SECRET = 'a-session-secret-of-at-least-32-characters';
 const ORIGIN = 'https://app.example.com';
 const NATURALI = `https://api.naturali.ai/v1/projects/${PROJECT_ID}`;
+const POLICY_IDS = ['pol_expert_actor'];
 
 type Call = { url: string; method: string; authorization: string | null; body: unknown };
 
@@ -18,8 +19,16 @@ const reply = (status: number, body?: unknown) =>
     headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
   });
 
-const refusal = (status: number, code: string) =>
-  reply(status, { error: { code, message: `${code} message`, hint: 'hint', docs_url: 'https://naturali.ai/docs' } });
+const refusal = (status: number, code: string, meta?: Record<string, unknown>) =>
+  reply(status, {
+    error: {
+      code,
+      message: `${code} message`,
+      hint: 'hint',
+      docs_url: 'https://naturali.ai/docs',
+      ...(meta ? { meta } : {}),
+    },
+  });
 
 const signIn = (n: number, overrides: Record<string, unknown> = {}) => ({
   actor_id: 'actor_ana',
@@ -58,8 +67,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const experts = () =>
-  createExpertsHandler({ apiKey: API_KEY, projectId: PROJECT_ID, sessionSecret: SECRET });
+const config = {
+  apiKey: API_KEY,
+  projectId: PROJECT_ID,
+  sessionSecret: SECRET,
+  policyIds: POLICY_IDS,
+};
+
+const experts = () => createExpertsHandler(config);
 
 const post = (path: string, body: unknown, cookie?: string) =>
   new Request(`${ORIGIN}/api/experts/${path}`, {
@@ -91,13 +106,16 @@ const verify = async (handler = experts()) => {
 };
 
 describe('createExpertsHandler', () => {
-  it('refuses a missing key or a short secret', () => {
-    expect(() =>
-      createExpertsHandler({ apiKey: '', projectId: PROJECT_ID, sessionSecret: SECRET }),
-    ).toThrow(/apiKey/);
-    expect(() =>
-      createExpertsHandler({ apiKey: API_KEY, projectId: PROJECT_ID, sessionSecret: 'short' }),
-    ).toThrow(/32 characters/);
+  it('refuses a missing key, a short secret or no policy ids', () => {
+    expect(() => createExpertsHandler({ ...config, apiKey: '' })).toThrow(/apiKey/);
+    expect(() => createExpertsHandler({ ...config, sessionSecret: 'short' })).toThrow(
+      /32 characters/,
+    );
+    expect(() => createExpertsHandler({ ...config, policyIds: [] })).toThrow(/policyIds/);
+    expect(() => createExpertsHandler({ ...config, policyIds: [''] })).toThrow(/policyIds/);
+    const withoutPolicies: Partial<ExpertsConfig> = { ...config };
+    delete withoutPolicies.policyIds;
+    expect(() => createExpertsHandler(withoutPolicies as ExpertsConfig)).toThrow(/policyIds/);
   });
 
   it('sends a code with the project key', async () => {
@@ -149,7 +167,12 @@ describe('createExpertsHandler', () => {
         url: `${NATURALI}/actor-auth/code/verify`,
         method: 'POST',
         authorization: `Bearer ${API_KEY}`,
-        body: { email: 'ana@example.com', code: '482913', audience: 'https://api.naturali.ai' },
+        body: {
+          email: 'ana@example.com',
+          code: '482913',
+          audience: 'https://api.naturali.ai',
+          policy_ids: POLICY_IDS,
+        },
       },
     ]);
     expect(response.status).toBe(200);
@@ -197,6 +220,31 @@ describe('createExpertsHandler', () => {
     expect(await response.json()).toMatchObject({ error: { code: 'SIGN_IN_UNAVAILABLE' } });
   });
 
+  it.each([
+    [403, 'POLICY_GRANT_NOT_HELD', undefined],
+    [400, 'POLICY_NOT_FOUND', undefined],
+    [400, 'POLICY_OUTSIDE_PROJECT', undefined],
+    [400, 'VALIDATION_FAILED', { field: 'policy_ids' }],
+  ])('hides a refusal of the configured policies (%s %s)', async (status, code, meta) => {
+    replies.push(refusal(status, code, meta));
+    const response = await experts().handler(
+      post('sign-in/verify', { email: 'ana@example.com', code: '482913' }),
+    );
+    expect(response.status).toBe(502);
+    const text = await response.text();
+    expect(JSON.parse(text)).toMatchObject({ error: { code: 'SIGN_IN_UNAVAILABLE' } });
+    expect(text).not.toContain(code);
+    expect(text).not.toContain('policy');
+    expect(response.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('passes a refusal of the address through', async () => {
+    replies.push(refusal(400, 'VALIDATION_FAILED', { field: 'email' }));
+    const response = await experts().handler(post('sign-in/code', { email: 'ana@example.com' }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED' } });
+  });
+
   it('answers 502 when naturali cannot be reached', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('fetch failed'))));
     const response = await experts().handler(post('sign-in/code', { email: 'ana@example.com' }));
@@ -235,11 +283,7 @@ describe('createExpertsHandler', () => {
 
   it('does not accept a cookie sealed with another secret', async () => {
     const { cookie } = await verify();
-    const other = createExpertsHandler({
-      apiKey: API_KEY,
-      projectId: PROJECT_ID,
-      sessionSecret: `${SECRET}-other`,
-    });
+    const other = createExpertsHandler({ ...config, sessionSecret: `${SECRET}-other` });
     expect((await other.getSession(get('session', cookie))).signedIn).toBe(false);
   });
 

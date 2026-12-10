@@ -8,7 +8,13 @@ export type Tokens = {
   refreshExpiresAt: number | null;
 };
 
-export type Refusal = { status: number; code: string; message: string };
+export type Refusal = {
+  status: number;
+  code: string;
+  message: string;
+  /** naturali's `meta.field`: the request field the refusal names. */
+  field?: string;
+};
 
 export type Outcome<T> = { ok: true; value: T } | { ok: false; refusal: Refusal };
 
@@ -33,7 +39,12 @@ const readRefusal = (args: { status: number; error: unknown }): Refusal => {
       'message' in envelope.error && typeof envelope.error.message === 'string'
         ? envelope.error.message
         : envelope.error.code;
-    return { status: args.status, code: envelope.error.code, message };
+    const meta = 'meta' in envelope.error ? envelope.error.meta : undefined;
+    const field =
+      typeof meta === 'object' && meta !== null && 'field' in meta && typeof meta.field === 'string'
+        ? meta.field
+        : undefined;
+    return { status: args.status, code: envelope.error.code, message, ...(field ? { field } : {}) };
   }
   return { status: args.status, code: 'UPSTREAM_ERROR', message: 'naturali refused the request.' };
 };
@@ -101,9 +112,18 @@ export const createNaturali = (args: { apiKey: string; projectId: string }) => {
         run: () => client.actorAuth.sendActorSignInCode({ path, body }),
         read: () => true as const,
       }),
-    verifyCode: (body: { email: string; code: string; audience: string }) =>
+    verifyCode: (body: { email: string; code: string; audience: string; policyIds: string[] }) =>
       call({
-        run: () => client.actorAuth.verifyActorSignInCode({ path, body }),
+        run: () =>
+          client.actorAuth.verifyActorSignInCode({
+            path,
+            body: {
+              email: body.email,
+              code: body.code,
+              audience: body.audience,
+              policy_ids: body.policyIds,
+            },
+          }),
         read: (data) => readTokens({ data }),
       }),
     refresh: (body: { refreshToken: string; actorId: string }) =>
