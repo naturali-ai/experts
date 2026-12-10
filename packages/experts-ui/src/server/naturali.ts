@@ -35,12 +35,31 @@ const readTokens = (args: {
   return { actorId, accessToken, refreshToken, expiresIn, refreshExpiresAt };
 };
 
+export type ExpertIds = { agentId: string; actorPolicyId: string };
+
+// `null` until the Expert's deploy has generated both.
+const readExpert = (data: unknown): ExpertIds | null => {
+  if (typeof data !== 'object' || data === null || !('generated' in data)) return null;
+  const generated = data.generated;
+  if (typeof generated !== 'object' || generated === null) return null;
+  const agentId = 'agent_id' in generated ? generated.agent_id : undefined;
+  const actorPolicyId = 'actor_policy_id' in generated ? generated.actor_policy_id : undefined;
+  if (typeof agentId !== 'string' || !agentId) return null;
+  if (typeof actorPolicyId !== 'string' || !actorPolicyId) return null;
+  return { agentId, actorPolicyId };
+};
+
 // Every call here carries the project API key; nothing else in the package
 // holds it.
 export const createNaturali = (args: { apiKey: string; projectId: string }) => {
   const client = new NaturaliClient({ token: args.apiKey });
   const path = { project_id: args.projectId };
   return {
+    getExpert: (expertId: string) =>
+      call({
+        run: () => client.experts.getExpert({ path: { ...path, expert_id: expertId } }),
+        read: readExpert,
+      }),
     sendCode: (body: { email: string }) =>
       call({
         run: () => client.actorAuth.sendActorSignInCode({ path, body }),

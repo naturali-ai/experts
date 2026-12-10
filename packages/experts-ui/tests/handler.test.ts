@@ -6,7 +6,8 @@ const PROJECT_ID = 'proj_test';
 const SECRET = 'a-session-secret-of-at-least-32-characters';
 const ORIGIN = 'https://app.example.com';
 const NATURALI = `https://api.naturali.ai/v1/projects/${PROJECT_ID}`;
-const POLICY_IDS = ['pol_expert_actor'];
+const EXPERT_ID = 'exp_coach';
+const ACTOR_POLICY_ID = 'pol_expert_actor';
 
 type Call = { url: string; method: string; authorization: string | null; body: unknown };
 
@@ -29,6 +30,26 @@ const refusal = (status: number, code: string, meta?: Record<string, unknown>) =
       ...(meta ? { meta } : {}),
     },
   });
+
+const expert = (generated: Record<string, unknown> = {}) => ({
+  id: EXPERT_ID,
+  name: 'coach',
+  status: 'deployed',
+  generated: {
+    agent_id: AGENT_ID,
+    case_tool_id: 'tool_case',
+    policy_id: 'pol_expert',
+    actor_policy_id: ACTOR_POLICY_ID,
+    ...generated,
+  },
+});
+
+const expertRead = {
+  url: `${NATURALI}/experts/${EXPERT_ID}`,
+  method: 'GET',
+  authorization: `Bearer ${API_KEY}`,
+  body: undefined,
+};
 
 const signIn = (n: number, overrides: Record<string, unknown> = {}) => ({
   actor_id: 'actor_ana',
@@ -71,7 +92,7 @@ const config = {
   apiKey: API_KEY,
   projectId: PROJECT_ID,
   sessionSecret: SECRET,
-  policyIds: POLICY_IDS,
+  expertId: EXPERT_ID,
 };
 
 const experts = () => createExpertsHandler(config);
@@ -98,7 +119,7 @@ const cookieOf = (response: Response) => {
 };
 
 const verify = async (handler = experts()) => {
-  replies.push(reply(200, signIn(1)));
+  replies.push(reply(200, expert()), reply(200, signIn(1)));
   const response = await handler.handler(
     post('sign-in/verify', { email: 'Ana@Example.com ', code: '482 913' }),
   );
@@ -106,16 +127,15 @@ const verify = async (handler = experts()) => {
 };
 
 describe('createExpertsHandler', () => {
-  it('refuses a missing key, a short secret or no policy ids', () => {
+  it('refuses a missing key, a short secret or no Expert', () => {
     expect(() => createExpertsHandler({ ...config, apiKey: '' })).toThrow(/apiKey/);
     expect(() => createExpertsHandler({ ...config, sessionSecret: 'short' })).toThrow(
       /32 characters/,
     );
-    expect(() => createExpertsHandler({ ...config, policyIds: [] })).toThrow(/policyIds/);
-    expect(() => createExpertsHandler({ ...config, policyIds: [''] })).toThrow(/policyIds/);
-    const withoutPolicies: Partial<ExpertsConfig> = { ...config };
-    delete withoutPolicies.policyIds;
-    expect(() => createExpertsHandler(withoutPolicies as ExpertsConfig)).toThrow(/policyIds/);
+    expect(() => createExpertsHandler({ ...config, expertId: '' })).toThrow(/expertId/);
+    const withoutExpert: Partial<ExpertsConfig> = { ...config };
+    delete withoutExpert.expertId;
+    expect(() => createExpertsHandler(withoutExpert as ExpertsConfig)).toThrow(/expertId/);
   });
 
   it('sends a code with the project key', async () => {
@@ -163,6 +183,7 @@ describe('createExpertsHandler', () => {
   it('verifies a code, sets the session cookie and answers only the actor', async () => {
     const { response } = await verify();
     expect(calls).toEqual([
+      expertRead,
       {
         url: `${NATURALI}/actor-auth/code/verify`,
         method: 'POST',
@@ -171,7 +192,7 @@ describe('createExpertsHandler', () => {
           email: 'ana@example.com',
           code: '482913',
           audience: 'https://api.naturali.ai',
-          policy_ids: POLICY_IDS,
+          policy_ids: [ACTOR_POLICY_ID],
         },
       },
     ]);
@@ -189,6 +210,34 @@ describe('createExpertsHandler', () => {
     expect(setCookie).toContain(`Max-Age=${30 * 24 * 60 * 60}`);
   });
 
+  it('reads the Expert once and signs everyone in under its actor policy', async () => {
+    const { handler } = await verify();
+    calls = [];
+    replies.push(reply(200, signIn(2)));
+    await handler.handler(post('sign-in/verify', { email: 'ana@example.com', code: '111111' }));
+    expect(calls.map((call) => call.url)).toEqual([`${NATURALI}/actor-auth/code/verify`]);
+    expect(calls[0]?.body).toMatchObject({ policy_ids: [ACTOR_POLICY_ID] });
+  });
+
+  it.each([
+    ['an Expert with no actor policy', () => reply(200, expert({ actor_policy_id: null }))],
+    ['an Expert that is not found', () => refusal(404, 'RESOURCE_NOT_FOUND')],
+  ])('hides %s behind SIGN_IN_UNAVAILABLE and reads it again', async (_, answer) => {
+    const handler = experts();
+    replies.push(answer());
+    const refused = await handler.handler(
+      post('sign-in/verify', { email: 'ana@example.com', code: '482913' }),
+    );
+    expect(refused.status).toBe(502);
+    const text = await refused.text();
+    expect(JSON.parse(text)).toMatchObject({ error: { code: 'SIGN_IN_UNAVAILABLE' } });
+    expect(text).not.toContain(EXPERT_ID);
+    expect(calls.map((call) => call.url)).toEqual([`${NATURALI}/experts/${EXPERT_ID}`]);
+
+    const { response } = await verify(handler);
+    expect(response.status).toBe(200);
+  });
+
   it('keeps the project key and the tokens out of the cookie', async () => {
     const { cookie } = await verify();
     const value = cookie.split('=')[1] ?? '';
@@ -200,7 +249,7 @@ describe('createExpertsHandler', () => {
   });
 
   it('passes a wrong or spent code through as 401 INVALID_TOKEN and sets no cookie', async () => {
-    replies.push(refusal(401, 'INVALID_TOKEN'));
+    replies.push(reply(200, expert()), refusal(401, 'INVALID_TOKEN'));
     const response = await experts().handler(
       post('sign-in/verify', { email: 'ana@example.com', code: '000000' }),
     );
@@ -212,7 +261,7 @@ describe('createExpertsHandler', () => {
   });
 
   it('hides a refusal of the server credential behind SIGN_IN_UNAVAILABLE', async () => {
-    replies.push(refusal(401, 'UNAUTHORIZED'));
+    replies.push(reply(200, expert()), refusal(401, 'UNAUTHORIZED'));
     const response = await experts().handler(
       post('sign-in/verify', { email: 'ana@example.com', code: '482913' }),
     );
@@ -226,7 +275,7 @@ describe('createExpertsHandler', () => {
     [400, 'POLICY_OUTSIDE_PROJECT', undefined],
     [400, 'VALIDATION_FAILED', { field: 'policy_ids' }],
   ])('hides a refusal of the configured policies (%s %s)', async (status, code, meta) => {
-    replies.push(refusal(status, code, meta));
+    replies.push(reply(200, expert()), refusal(status, code, meta));
     const response = await experts().handler(
       post('sign-in/verify', { email: 'ana@example.com', code: '482913' }),
     );
@@ -414,10 +463,8 @@ const readEvents = async (response: Response) => {
 };
 
 describe('chat', () => {
-  const chatExperts = () => createExpertsHandler({ ...config, agentId: AGENT_ID });
-
   const signedIn = async () => {
-    const { cookie, handler } = await verify(chatExperts());
+    const { cookie, handler } = await verify();
     calls = [];
     return { cookie, handler };
   };
@@ -445,6 +492,24 @@ describe('chat', () => {
     replies.push(reply(200, { data: [], next_cursor: null }));
     const response = await handler.handler(get('chat/session', cookie));
     expect(await response.json()).toEqual({ session: null });
+  });
+
+  it('reads the Expert before the first chat call of a fresh handler', async () => {
+    const { cookie } = await signedIn();
+    replies.push(reply(200, expert()), reply(200, { data: [], next_cursor: null }));
+    const response = await experts().handler(get('chat/session', cookie));
+    expect(response.status).toBe(200);
+    expect(calls[0]).toEqual(expertRead);
+    expect(calls[1]?.url).toContain(`agent_id=${AGENT_ID}`);
+    expect(calls[1]?.authorization).toBe(ACTOR_TOKEN);
+  });
+
+  it('answers 502 EXPERT_UNAVAILABLE when the Expert cannot be read', async () => {
+    const { cookie } = await signedIn();
+    replies.push(refusal(404, 'RESOURCE_NOT_FOUND'));
+    const response = await experts().handler(get('chat/session', cookie));
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({ error: { code: 'EXPERT_UNAVAILABLE' } });
   });
 
   it('opens a new session for the person with the Expert’s agent', async () => {
@@ -619,7 +684,7 @@ describe('chat', () => {
   });
 
   it('refuses the chat to someone not signed in', async () => {
-    const handler = chatExperts();
+    const handler = experts();
     for (const request of [
       get('chat/session'),
       post('chat/sessions', {}),
@@ -646,12 +711,5 @@ describe('chat', () => {
     ]);
     expect(calls[0]?.url).toBe(`${NATURALI}/actor-tokens/refresh`);
     expect(response.headers.get('set-cookie')).toMatch(/^experts_session=[A-Za-z0-9_-]+; /);
-  });
-
-  it('serves no chat without an agentId', async () => {
-    const { cookie, handler } = await verify();
-    calls = [];
-    expect((await handler.handler(get('chat/session', cookie))).status).toBe(404);
-    expect(calls).toHaveLength(0);
   });
 });

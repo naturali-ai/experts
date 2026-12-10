@@ -40,8 +40,7 @@ const experts = createExpertsHandler({
   apiKey: process.env.NATURALI_API_KEY!,
   projectId: process.env.NATURALI_PROJECT_ID!,
   sessionSecret: process.env.EXPERTS_SESSION_SECRET!,
-  policyIds: process.env.EXPERTS_POLICY_IDS!.split(","),
-  agentId: process.env.EXPERTS_AGENT_ID,
+  expertId: process.env.EXPERTS_EXPERT_ID!,
 });
 
 export const { GET, POST } = experts;
@@ -54,7 +53,7 @@ export const { GET, POST } = experts;
 | `POST /api/experts/sign-out`       | Clears the session cookie                          |
 | `GET /api/experts/session`         | `{ actor: { id } }` or `{ actor: null }`           |
 
-With `agentId`, the chat routes, each called as the signed-in person:
+The chat routes, each called as the signed-in person:
 
 | Route                                       | Does                                                         |
 | ------------------------------------------- | ------------------------------------------------------------ |
@@ -68,14 +67,14 @@ The stream sends `text` events (`{ text }`, each step's text as it ends), then
 call carries the person's access token, never the project key, so naturali
 answers `404` for a session that is not theirs.
 
-`agentId` is the agent the chat talks to: for an Expert, its generated agent
-(`generated.agent_id`). Without it the handler serves sign-in only.
-
-`policyIds` is required: the policies (`pol_…`) every request made with the
-person's access token acts under, at least one. For an Expert, it is the
-Expert's generated actor policy. The project key must hold every grant they
-carry; a refused policy answers `502 SIGN_IN_UNAVAILABLE` and is logged on the
-server.
+`expertId` is the Expert people talk to. The handler reads it once with the
+project key: the chat talks to its generated agent (`generated.agent_id`), and
+a person's access token acts under its generated actor policy
+(`generated.actor_policy_id`) only, which reaches that person's sessions and
+cases of this Expert and nothing else. An Expert that cannot be read, or is not
+deployed yet, answers `502 SIGN_IN_UNAVAILABLE` on sign-in and
+`502 EXPERT_UNAVAILABLE` on the chat, logged on the server; the next request
+reads it again.
 
 Options: `basePath` (default `/api/experts`), `audience` (the access token's
 `aud`, default `https://api.naturali.ai`, the API that accepts it), `cookieName` (default
@@ -168,13 +167,13 @@ The full list is at the top of `packages/experts-ui/styles.css`.
 | `NATURALI_API_KEY`       | A project API key (`nat_sk_…`); server only               |
 | `NATURALI_PROJECT_ID`    | The project's id (`proj_…`)                               |
 | `EXPERTS_SESSION_SECRET` | At least 32 random characters (`openssl rand -base64 32`) |
-| `EXPERTS_POLICY_IDS`     | Comma-separated policy ids the person's token acts under  |
-| `EXPERTS_AGENT_ID`       | The Expert's agent (`generated.agent_id`); enables chat   |
+| `EXPERTS_EXPERT_ID`      | The Expert people talk to (`exp_…`)                       |
 
-A key bounded by policies needs `actor-auth:SendActorSignInCode`,
+A key bounded by policies needs `experts:GetExpert`,
+`actor-auth:SendActorSignInCode`,
 `actor-auth:VerifyActorSignInCode`, `actors:ListActors`, `actors:GetActor`,
 `actors:CreateActor`, `actors:CreateActorToken` and
-`actors:RefreshActorToken`, and every grant the `policyIds` policies carry.
+`actors:RefreshActorToken`, and every grant the Expert's actor policy carries.
 
 ## Develop
 

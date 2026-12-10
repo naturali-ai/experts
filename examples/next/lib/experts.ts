@@ -6,12 +6,6 @@ const required = (name: string): string => {
   return value;
 };
 
-const list = (name: string): string[] =>
-  required(name)
-    .split(',')
-    .map((id) => id.trim())
-    .filter(Boolean);
-
 let handler: ReturnType<typeof createExpertsHandler> | undefined;
 
 // Created on first request so `next build` runs without the env vars.
@@ -20,6 +14,5 @@ export const experts = () =>
     apiKey: required('NATURALI_API_KEY'),
     projectId: required('NATURALI_PROJECT_ID'),
     sessionSecret: required('EXPERTS_SESSION_SECRET'),
-    policyIds: list('EXPERTS_POLICY_IDS'),
-    agentId: required('EXPERTS_AGENT_ID'),
+    expertId: required('EXPERTS_EXPERT_ID'),
   }));
