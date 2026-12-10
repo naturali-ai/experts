@@ -95,10 +95,11 @@ describe('<Chat/>', () => {
     await user.type(screen.getByLabelText('Message'), 'What next?{Enter}');
 
     expect(await screen.findByText('What next?')).toBeTruthy();
-    turn.send('text', { text: 'Open your case.' });
+    turn.send('text', { text: 'Open your ca' });
+    turn.send('text', { text: 'se.' });
     expect(await screen.findByText('Open your case.')).toBeTruthy();
-    turn.send('text', { text: 'Then upload the form.' });
-    expect(await screen.findByText(/Then upload the form\./)).toBeTruthy();
+    turn.send('text', { text: ' Then upload the form.' });
+    expect(await screen.findByText('Open your case. Then upload the form.')).toBeTruthy();
     turn.send('done', { status: 'completed' });
     turn.close();
 

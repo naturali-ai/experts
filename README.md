@@ -136,10 +136,9 @@ with `messages` and error text with `errorMessages`; for your own markup, use
 `useChat()` from `@naturali/experts-ui/react`.
 
 The person's policies must grant the chat: `agents:ListSessions`,
-`agents:CreateSession`, `agents:GetSession`, `agents:SendSessionMessage` on the
-agent's sessions, `conversations:GetConversation` for the history and
-`traces:GetTrace` for the streamed text (without it the answer appears when the
-turn ends).
+`agents:CreateSession`, `agents:GetSession` and `agents:SendSessionMessage` on
+the agent's sessions. The history is read through the session and the answer
+streams as it is written with these alone.
 
 ## Theme
 

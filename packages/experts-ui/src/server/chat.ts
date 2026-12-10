@@ -1,7 +1,7 @@
 import { NaturaliClient } from '@naturali/sdk';
 import { call, type Outcome } from './sdk.js';
 
-export type ChatSession = { id: string; agentId: string; conversationId: string };
+export type ChatSession = { id: string; agentId: string };
 
 export type ChatMessage = { id: string; role: 'user' | 'assistant'; content: string };
 
@@ -14,12 +14,11 @@ const readSession = (data: unknown): ChatSession | null => {
   if (
     !isRecord(data) ||
     typeof data.id !== 'string' ||
-    typeof data.agent_id !== 'string' ||
-    typeof data.conversation_id !== 'string'
+    typeof data.agent_id !== 'string'
   ) {
     return null;
   }
-  return { id: data.id, agentId: data.agent_id, conversationId: data.conversation_id };
+  return { id: data.id, agentId: data.agent_id };
 };
 
 const readPage = <T>(args: {
@@ -86,8 +85,6 @@ export const createChat = (args: { projectId: string; agentId: string }) => {
       read: readSession,
     });
 
-  // The sessions API serves no history read: a session's messages are its
-  // conversation's, read only here.
   const history = async (
     actor: { accessToken: string },
     session: ChatSession,
@@ -98,8 +95,8 @@ export const createChat = (args: { projectId: string; agentId: string }) => {
       const page: Outcome<{ items: (ChatMessage | false)[]; nextCursor: string | null }> =
         await call({
           run: () =>
-            client(actor.accessToken).conversations.listConversationMessages({
-              path: { ...path, conversation_id: session.conversationId },
+            client(actor.accessToken).sessions.listSessionMessages({
+              path: { ...path, session_id: session.id },
               query: { limit: HISTORY_PAGE_SIZE, ...(cursor ? { cursor } : {}) },
             }),
           read: (data) => readPage({ data, read: readMessage }),
