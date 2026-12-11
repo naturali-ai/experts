@@ -1,15 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { useChat, type UseChatOptions } from '../react/index.js';
-import {
-  DEFAULT_CHAT_ERROR_MESSAGES,
-  DEFAULT_CHAT_MESSAGES,
-  type ChatMessages,
-  type ErrorMessages,
-} from './messages.js';
+import { useChat, useOptionalExperts, type UseChatOptions } from '../react/index.js';
+import { SendIcon } from './icons.js';
+import type { ChatMessages, ErrorMessages } from './messages.js';
+import { RichText } from './RichText.js';
+import { errorText, useChatText } from './strings.js';
 
-export type ChatProps = UseChatOptions & {
+export type ChatProps = Pick<UseChatOptions, 'basePath'> & {
   /** Overrides any of the default strings. */
   messages?: Partial<ChatMessages>;
   /** Overrides the text shown for an error code. */
@@ -17,10 +15,23 @@ export type ChatProps = UseChatOptions & {
   className?: string;
 };
 
+/**
+ * The conversation. Inside `<ExpertsProvider>` it shows the selected session
+ * and selects each session it opens; on its own it resumes the person's
+ * latest open session.
+ */
 export const Chat = (props: ChatProps) => {
-  const chat = useChat({ basePath: props.basePath });
-  const text = { ...DEFAULT_CHAT_MESSAGES, ...props.messages };
-  const errors = { ...DEFAULT_CHAT_ERROR_MESSAGES, ...props.errorMessages };
+  const experts = useOptionalExperts();
+  const chat = useChat(
+    experts
+      ? {
+          basePath: experts.basePath,
+          sessionId: experts.sessionId,
+          onSessionOpened: experts.sessionOpened,
+        }
+      : { basePath: props.basePath },
+  );
+  const { text, errors } = useChatText(props.messages, props.errorMessages);
   const [draft, setDraft] = useState('');
   const end = useRef<HTMLLIElement>(null);
 
@@ -28,13 +39,27 @@ export const Chat = (props: ChatProps) => {
     end.current?.scrollIntoView?.({ block: 'end' });
   }, [chat.messages, chat.reply]);
 
-  const errorText = chat.error
-    ? (errors[chat.error.code] ?? errors.DEFAULT ?? DEFAULT_CHAT_ERROR_MESSAGES.DEFAULT)
-    : null;
-  const error = errorText ? (
+  const message = errorText(errors, chat.error?.code);
+  const error = message ? (
     <p role="alert" className="experts-chat__error">
-      {errorText}
+      {message}
     </p>
+  ) : null;
+
+  const newConversation = experts
+    ? chat.sessionId
+      ? () => experts.selectSession(null)
+      : null
+    : () => void chat.newConversation();
+  const newButton = newConversation ? (
+    <button
+      type="button"
+      className="experts-link"
+      disabled={chat.pending}
+      onClick={newConversation}
+    >
+      {text.newConversation}
+    </button>
   ) : null;
 
   const className = ['experts-chat', props.className].filter(Boolean).join(' ');
@@ -45,17 +70,20 @@ export const Chat = (props: ChatProps) => {
         {chat.status === 'loading' ? (
           <p className="experts-chat__notice">{text.loading}</p>
         ) : (
-          error
+          <div className="experts-chat__notice">
+            {error}
+            {experts ? newButton : null}
+          </div>
         )}
       </section>
     );
   }
 
   const submit = async () => {
-    const message = draft;
-    if (!message.trim() || chat.pending) return;
+    const draftMessage = draft;
+    if (!draftMessage.trim() || chat.pending) return;
     setDraft('');
-    if (!(await chat.send(message))) setDraft((current) => current || message);
+    if (!(await chat.send(draftMessage))) setDraft((current) => current || draftMessage);
   };
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -70,46 +98,56 @@ export const Chat = (props: ChatProps) => {
     }
   };
 
+  const title = experts
+    ? chat.sessionId
+      ? (experts.session?.name ?? text.title)
+      : text.newTitle
+    : text.title;
+  const empty = chat.messages.length === 0 && chat.reply === null;
+
   return (
     <section className={className}>
       <header className="experts-chat__header">
-        <h2 className="experts-chat__title">{text.title}</h2>
-        <button
-          type="button"
-          className="experts-link"
-          disabled={chat.pending}
-          onClick={() => void chat.newConversation()}
-        >
-          {text.newConversation}
-        </button>
+        <h2 className="experts-chat__title">{title}</h2>
+        {newButton}
       </header>
-      {chat.messages.length === 0 && chat.reply === null ? (
-        <p className="experts-chat__notice">{text.empty}</p>
-      ) : (
-        <ol className="experts-chat__messages" aria-live="polite">
-          {chat.messages.map((message) => (
-            <li
-              key={message.id}
-              className={`experts-chat__message experts-chat__message--${message.role}`}
-            >
-              <span className="experts-chat__author">
-                {message.role === 'user' ? text.you : text.expert}
-              </span>
-              <p className="experts-chat__content">{message.content}</p>
-            </li>
-          ))}
-          {chat.reply !== null ? (
-            <li
-              className="experts-chat__message experts-chat__message--assistant"
-              aria-busy="true"
-            >
-              <span className="experts-chat__author">{text.expert}</span>
-              <p className="experts-chat__content">{chat.reply || text.thinking}</p>
-            </li>
-          ) : null}
-          <li ref={end} className="experts-chat__end" aria-hidden="true" />
-        </ol>
-      )}
+      <div className="experts-chat__scroll">
+        {empty ? (
+          <p className="experts-chat__notice experts-chat__empty">{text.empty}</p>
+        ) : (
+          <ol className="experts-chat__messages" aria-live="polite">
+            {chat.messages.map((item) => (
+              <li
+                key={item.id}
+                className={`experts-chat__message experts-chat__message--${item.role}`}
+              >
+                <span className="experts-chat__author">
+                  {item.role === 'user' ? text.you : text.expert}
+                </span>
+                <p className="experts-chat__content">
+                  <RichText text={item.content} />
+                </p>
+              </li>
+            ))}
+            {chat.reply !== null ? (
+              <li
+                className="experts-chat__message experts-chat__message--assistant"
+                aria-busy="true"
+              >
+                <span className="experts-chat__author">{text.expert}</span>
+                {chat.reply ? (
+                  <p className="experts-chat__content">
+                    <RichText text={chat.reply} />
+                  </p>
+                ) : (
+                  <p className="experts-chat__thinking">{text.thinking}</p>
+                )}
+              </li>
+            ) : null}
+            <li ref={end} className="experts-chat__end" aria-hidden="true" />
+          </ol>
+        )}
+      </div>
       {error}
       <form className="experts-chat__form" onSubmit={onSubmit}>
         <label className="experts-field">
@@ -124,8 +162,13 @@ export const Chat = (props: ChatProps) => {
             onKeyDown={onKeyDown}
           />
         </label>
-        <button type="submit" className="experts-button" disabled={chat.pending}>
-          {chat.pending ? text.sending : text.send}
+        <button
+          type="submit"
+          className="experts-button experts-chat__send"
+          disabled={chat.pending}
+          aria-label={chat.pending ? text.sending : text.send}
+        >
+          <SendIcon />
         </button>
       </form>
     </section>

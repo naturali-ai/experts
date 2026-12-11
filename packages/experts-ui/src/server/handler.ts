@@ -119,6 +119,23 @@ const relayChat = (refusal: Refusal): Response =>
   errorResponse({ status: refusal.status, code: refusal.code, message: refusal.message });
 
 const SESSION_ID = /^[A-Za-z0-9_-]{1,128}$/;
+const SESSION_NAME_MAX = 80;
+const CURSOR_MAX = 512;
+
+// The fields the browser reads; the agent and the conversation stay server-side.
+const sessionBody = (session: ChatSession) => ({
+  id: session.id,
+  name: session.name,
+  status: session.status,
+  created_at: session.createdAt,
+  last_activity_at: session.lastActivityAt,
+});
+
+const readSessionName = (body: Record<string, unknown>): string | null => {
+  const name = typeof body.name === 'string' ? body.name.replace(/\s+/g, ' ').trim() : '';
+  if (!name) return null;
+  return name.length > SESSION_NAME_MAX ? `${name.slice(0, SESSION_NAME_MAX - 1)}…` : name;
+};
 
 const sessionNotFound = () =>
   errorResponse({ status: 404, code: 'RESOURCE_NOT_FOUND', message: 'No such session.' });
@@ -190,8 +207,8 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     if (!verified.ok) return relay(verified.refusal);
     return json({
       status: 200,
-      body: { actor: { id: verified.value.actorId } },
-      headers: { 'Set-Cookie': await sessions.sessionCookie(verified.value) },
+      body: { actor: { id: verified.value.actorId, email } },
+      headers: { 'Set-Cookie': await sessions.sessionCookie(verified.value, email) },
     });
   };
 
@@ -200,7 +217,9 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     return withCookie(
       json({
         status: 200,
-        body: { actor: session.signedIn ? { id: session.actorId } : null },
+        body: {
+          actor: session.signedIn ? { id: session.actorId, email: session.email } : null,
+        },
       }),
       session.setCookie,
     );
@@ -270,17 +289,29 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
           const current = await chat.currentSession(actor);
           if (!current.ok) return relayChat(current.refusal);
           const session = current.value.session;
-          return json({ status: 200, body: { session: session ? { id: session.id } : null } });
+          return json({ status: 200, body: { session: session ? sessionBody(session) : null } });
         }),
     },
     'chat/sessions': {
+      GET: async (request) => {
+        const cursor = new URL(request.url).searchParams.get('cursor') || null;
+        if (cursor && cursor.length > CURSOR_MAX) return invalid('The cursor is not valid.');
+        return withChat(request, async (chat, actor) => {
+          const page = await chat.listSessions(actor, cursor);
+          if (!page.ok) return relayChat(page.refusal);
+          return json({
+            status: 200,
+            body: { sessions: page.value.items.map(sessionBody), next_cursor: page.value.nextCursor },
+          });
+        });
+      },
       POST: async (request) => {
         const body = await readJson(request);
         if (body instanceof Response) return body;
         return withChat(request, async (chat, actor) => {
-          const opened = await chat.openSession(actor);
+          const opened = await chat.openSession(actor, readSessionName(body));
           if (!opened.ok) return relayChat(opened.refusal);
-          return json({ status: 201, body: { session: { id: opened.value.id } } });
+          return json({ status: 201, body: { session: sessionBody(opened.value) } });
         });
       },
     },

@@ -1,5 +1,6 @@
 export type SignInMessages = {
   title: string;
+  intro: string;
   emailLabel: string;
   emailPlaceholder: string;
   sendCode: string;
@@ -17,6 +18,7 @@ export type SignInMessages = {
 
 export const DEFAULT_SIGN_IN_MESSAGES: SignInMessages = {
   title: 'Sign in',
+  intro: 'Enter your email and we will send you a sign-in code.',
   emailLabel: 'Email',
   emailPlaceholder: 'you@example.com',
   sendCode: 'Email me a code',
@@ -49,6 +51,8 @@ export const DEFAULT_ERROR_MESSAGES: ErrorMessages = {
 
 export type ChatMessages = {
   title: string;
+  /** The title of a conversation that has no session yet. */
+  newTitle: string;
   newConversation: string;
   empty: string;
   you: string;
@@ -63,6 +67,7 @@ export type ChatMessages = {
 
 export const DEFAULT_CHAT_MESSAGES: ChatMessages = {
   title: 'Chat',
+  newTitle: 'New conversation',
   newConversation: 'New conversation',
   empty: 'Ask anything to start.',
   you: 'You',
@@ -86,4 +91,75 @@ export const DEFAULT_CHAT_ERROR_MESSAGES: ErrorMessages = {
   GENERATION_FAILED: 'The expert could not answer. Try again.',
   NETWORK_ERROR: 'We could not reach the server. Check your connection and try again.',
   DEFAULT: 'Something went wrong. Try again.',
+};
+
+export type ShellMessages = {
+  brand: string;
+  newSession: string;
+  search: string;
+  searchPlaceholder: string;
+  sessions: string;
+  noSessions: string;
+  noMatches: string;
+  sessionsUnavailable: string;
+  loadMore: string;
+  loading: string;
+  /** The name shown for a session that has none. */
+  untitled: (createdAt: string | null) => string;
+  formatDate: (iso: string) => string;
+  openMenu: string;
+  openTools: string;
+  close: string;
+  account: string;
+  signOut: string;
+  tools: string;
+  toolsEmpty: string;
+  started: string;
+  lastActivity: string;
+  status: string;
+  statuses: Record<'open' | 'closed' | 'expired', string>;
+  signInEyebrow: string;
+  signInHeadline: string;
+  signInTagline: string;
+};
+
+const formatDate = (iso: string) =>
+  new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
+    new Date(iso),
+  );
+
+export const DEFAULT_SHELL_MESSAGES: ShellMessages = {
+  brand: 'Experts',
+  newSession: 'New conversation',
+  search: 'Search',
+  searchPlaceholder: 'Search conversations',
+  sessions: 'Conversations',
+  noSessions: 'No conversations yet.',
+  noMatches: 'No conversation matches.',
+  sessionsUnavailable: 'The conversations could not be loaded.',
+  loadMore: 'Show more',
+  loading: 'Loading…',
+  untitled: (createdAt) => (createdAt ? `Conversation of ${formatDate(createdAt)}` : 'Conversation'),
+  formatDate,
+  openMenu: 'Open the menu',
+  openTools: 'Open the session panel',
+  close: 'Close',
+  account: 'Account',
+  signOut: 'Sign out',
+  tools: 'Session',
+  toolsEmpty: 'Start a conversation to see it here.',
+  started: 'Started',
+  lastActivity: 'Last activity',
+  status: 'Status',
+  statuses: { open: 'Open', closed: 'Closed', expired: 'Expired' },
+  signInEyebrow: 'Access',
+  signInHeadline: 'Talk to the expert.',
+  signInTagline: 'Sign in with a code sent to your email.',
+};
+
+/** Every string of `<ExpertsApp/>`, by part. */
+export type ExpertsMessages = {
+  shell: Partial<ShellMessages>;
+  chat: Partial<ChatMessages>;
+  signIn: Partial<SignInMessages>;
 };

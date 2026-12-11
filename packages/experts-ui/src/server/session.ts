@@ -9,12 +9,15 @@ export type StoredSession = {
   accessExpiresAt: number;
   refreshToken: string;
   refreshExpiresAt: number;
+  /** The address the person signed in with. */
+  email?: string;
 };
 
 export type SessionResult =
   | {
       signedIn: true;
       actorId: string;
+      email: string | null;
       accessToken: string;
       /** A `Set-Cookie` value to send back, when the tokens were refreshed. */
       setCookie: string | null;
@@ -44,7 +47,8 @@ const isStoredSession = (value: unknown): value is StoredSession =>
   'refreshToken' in value &&
   typeof value.refreshToken === 'string' &&
   'refreshExpiresAt' in value &&
-  typeof value.refreshExpiresAt === 'number';
+  typeof value.refreshExpiresAt === 'number' &&
+  (!('email' in value) || typeof value.email === 'string');
 
 export const createSessionStore = (args: {
   secret: string;
@@ -70,9 +74,10 @@ export const createSessionStore = (args: {
       secure: args.secureCookie,
     });
 
-  const fromTokens = (tokens: Tokens): StoredSession => {
+  const fromTokens = (tokens: Tokens, email: string | null): StoredSession => {
     const now = Date.now();
     return {
+      ...(email ? { email } : {}),
       v: 1,
       actorId: tokens.actorId,
       accessToken: tokens.accessToken,
@@ -82,8 +87,8 @@ export const createSessionStore = (args: {
     };
   };
 
-  const sessionCookie = async (tokens: Tokens): Promise<string> => {
-    const session = fromTokens(tokens);
+  const sessionCookie = async (tokens: Tokens, email: string | null): Promise<string> => {
+    const session = fromTokens(tokens, email);
     const value = await seal({ key: await key, value: session, context: args.cookieName });
     return serializeCookie({
       name: args.cookieName,
@@ -120,6 +125,7 @@ export const createSessionStore = (args: {
       return {
         signedIn: true,
         actorId: stored.actorId,
+        email: stored.email ?? null,
         accessToken: stored.accessToken,
         setCookie: null,
       };
@@ -129,8 +135,9 @@ export const createSessionStore = (args: {
     return {
       signedIn: true,
       actorId: refreshed.value.actorId,
+      email: stored.email ?? null,
       accessToken: refreshed.value.accessToken,
-      setCookie: await sessionCookie(refreshed.value),
+      setCookie: await sessionCookie(refreshed.value, stored.email ?? null),
     };
   };
 

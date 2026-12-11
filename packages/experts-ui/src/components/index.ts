@@ -1,11 +1,23 @@
+export { ExpertsApp, type ExpertsAppComponents, type ExpertsAppProps } from './ExpertsApp.js';
+export { AppShell, type AppShellProps } from './AppShell.js';
+export { Brand } from './Brand.js';
+export { SessionActions, type SessionActionsProps } from './SessionActions.js';
+export { SessionList, type SessionListProps } from './SessionList.js';
+export { AccountMenu, type AccountMenuProps } from './AccountMenu.js';
+export { SessionTools, type SessionToolsProps } from './SessionTools.js';
+export { SignedIn, SignedOut } from './SignedIn.js';
+export { SignInPage, type SignInPageProps } from './SignInPage.js';
 export { Chat, type ChatProps } from './Chat.js';
 export { SignIn, type SignInProps } from './SignIn.js';
 export {
   DEFAULT_CHAT_ERROR_MESSAGES,
   DEFAULT_CHAT_MESSAGES,
   DEFAULT_ERROR_MESSAGES,
+  DEFAULT_SHELL_MESSAGES,
   DEFAULT_SIGN_IN_MESSAGES,
   type ChatMessages,
   type ErrorMessages,
+  type ExpertsMessages,
+  type ShellMessages,
   type SignInMessages,
 } from './messages.js';

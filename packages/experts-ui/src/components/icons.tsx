@@ -1,0 +1,62 @@
+const base = {
+  width: 18,
+  height: 18,
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.75,
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+  'aria-hidden': true,
+  className: 'experts-icon',
+};
+
+export const PlusIcon = () => (
+  <svg {...base}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+
+export const SearchIcon = () => (
+  <svg {...base}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m20 20-4.2-4.2" />
+  </svg>
+);
+
+export const ChevronIcon = () => (
+  <svg {...base}>
+    <path d="m7 15 5-5 5 5" />
+  </svg>
+);
+
+export const LogoutIcon = () => (
+  <svg {...base}>
+    <path d="M14 4H5v16h9M10 12h10M16.5 8.5 20 12l-3.5 3.5" />
+  </svg>
+);
+
+export const MenuIcon = () => (
+  <svg {...base}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </svg>
+);
+
+export const PanelIcon = () => (
+  <svg {...base}>
+    <rect x="3" y="4" width="18" height="16" />
+    <path d="M15 4v16" />
+  </svg>
+);
+
+export const CloseIcon = () => (
+  <svg {...base}>
+    <path d="m6 6 12 12M18 6 6 18" />
+  </svg>
+);
+
+export const SendIcon = () => (
+  <svg {...base}>
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </svg>
+);

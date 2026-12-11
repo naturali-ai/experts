@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callExperts, streamExperts, type ExpertsError } from './api.js';
+import type { SessionSummary } from './sessions.js';
 
 export type ChatStatus = 'loading' | 'ready' | 'unavailable';
 
@@ -10,6 +11,13 @@ export type ChatMessage = { id: string; role: 'user' | 'assistant'; content: str
 export type UseChatOptions = {
   /** Where `createExpertsHandler` is mounted. Default `/api/experts`. */
   basePath?: string;
+  /**
+   * The session to show; `null` opens a new one on the first message. Leave it
+   * out to resume the person's latest open session.
+   */
+  sessionId?: string | null;
+  /** Called with each session the chat opens, before its first answer streams. */
+  onSessionOpened?: (session: SessionSummary) => void;
 };
 
 export type UseChat = {
@@ -24,8 +32,33 @@ export type UseChat = {
   newConversation: () => Promise<boolean>;
 };
 
-type SessionBody = { session: { id: string } | null };
+type SessionBody = { session: SessionSummary | null };
 type MessagesBody = { messages: ChatMessage[] };
+
+// What is on screen belongs to one key: the session shown, or LATEST while
+// the hook resumes the latest session itself. A reply that lands after the
+// key moved on is dropped.
+const LATEST = '#latest';
+
+type View = {
+  key: string | null;
+  status: ChatStatus;
+  sessionId: string | null;
+  messages: ChatMessage[];
+  reply: string | null;
+  pending: boolean;
+  error: ExpertsError | null;
+};
+
+const viewOf = (key: string | null, sessionId: string | null): View => ({
+  key,
+  status: 'loading',
+  sessionId,
+  messages: [],
+  reply: null,
+  pending: false,
+  error: null,
+});
 
 const turnError = (data: unknown): ExpertsError => {
   if (
@@ -48,97 +81,137 @@ const turnError = (data: unknown): ExpertsError => {
 
 export const useChat = (options: UseChatOptions = {}): UseChat => {
   const basePath = (options.basePath ?? '/api/experts').replace(/\/+$/, '');
-  const [status, setStatus] = useState<ChatStatus>('loading');
-  const [sessionId, setSessionId] = useState<string | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [reply, setReply] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<ExpertsError | null>(null);
-  const active = useRef(true);
+  const controlled = options.sessionId !== undefined;
+  const key = controlled ? (options.sessionId ?? null) : LATEST;
+  const [view, setView] = useState<View>(() => viewOf(null, null));
+  const shown = useRef<{ key: string | null } | null>(null);
+  const mounted = useRef(true);
+  const callbacks = useRef(options);
+  useEffect(() => {
+    callbacks.current = options;
+  });
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const patch = useCallback((at: string | null, next: (view: View) => Partial<View>) => {
+    if (!mounted.current) return;
+    setView((current) => (current.key === at ? { ...current, ...next(current) } : current));
+  }, []);
 
   const loadHistory = useCallback(
-    async (id: string) => {
+    async (at: string | null, id: string) => {
       const result = await callExperts<MessagesBody>({
         basePath,
         path: `chat/sessions/${encodeURIComponent(id)}/messages`,
         method: 'GET',
       });
-      if (!active.current) return false;
       if (!result.ok) {
-        setError(result.error);
+        patch(at, () => ({ error: result.error }));
         return false;
       }
-      setMessages(result.data.messages);
+      patch(at, () => ({ messages: result.data.messages }));
       return true;
     },
-    [basePath],
+    [basePath, patch],
   );
 
   useEffect(() => {
-    active.current = true;
+    // The session this hook opened itself is already on screen.
+    if (shown.current && shown.current.key === key) return;
+    shown.current = { key };
+    let active = true;
     void (async () => {
-      const current = await callExperts<SessionBody>({ basePath, path: 'chat/session', method: 'GET' });
-      if (!active.current) return;
-      if (!current.ok) {
-        setError(current.error);
-        setStatus('unavailable');
+      let id: string | null = key === LATEST ? null : key;
+      setView(viewOf(key, id));
+      if (key === LATEST) {
+        const current = await callExperts<SessionBody>({ basePath, path: 'chat/session', method: 'GET' });
+        if (!active) return;
+        if (!current.ok) {
+          patch(key, () => ({ error: current.error, status: 'unavailable' }));
+          return;
+        }
+        id = current.data.session?.id ?? null;
+        patch(key, () => ({ sessionId: id }));
+      }
+      if (id && !(await loadHistory(key, id))) {
+        if (active) patch(key, () => ({ status: 'unavailable' }));
         return;
       }
-      const id = current.data.session?.id ?? null;
-      setSessionId(id);
-      if (id && !(await loadHistory(id))) {
-        if (active.current) setStatus('unavailable');
-        return;
-      }
-      if (active.current) setStatus('ready');
+      if (active) patch(key, () => ({ status: 'ready' }));
     })();
     return () => {
-      active.current = false;
+      active = false;
+      // A remount (StrictMode) loads again; a move to a session this hook opened does not.
+      if (shown.current?.key === key) shown.current = null;
     };
-  }, [basePath, loadHistory]);
+  }, [basePath, key, loadHistory, patch]);
 
-  const open = useCallback(async () => {
-    const opened = await callExperts<SessionBody>({ basePath, path: 'chat/sessions', method: 'POST' });
-    if (!opened.ok || !opened.data.session) {
-      setError(
-        opened.ok
+  const open = useCallback(
+    async (at: string | null, name: string | null): Promise<SessionSummary | null> => {
+      const opened = await callExperts<SessionBody>({
+        basePath,
+        path: 'chat/sessions',
+        method: 'POST',
+        body: name ? { name } : {},
+      });
+      if (!opened.ok || !opened.data.session) {
+        const error = opened.ok
           ? { status: 502, code: 'UNKNOWN_ERROR', message: 'No session was opened.' }
-          : opened.error,
-      );
-      return null;
-    }
-    return opened.data.session.id;
-  }, [basePath]);
+          : opened.error;
+        patch(at, () => ({ error, pending: false }));
+        return null;
+      }
+      return opened.data.session;
+    },
+    [basePath, patch],
+  );
+
+  // A controlled chat moves its view to the session it opened, so the parent
+  // selecting that session does not reload it.
+  const adopt = useCallback(
+    (at: string | null, session: SessionSummary, next: Partial<View>): string | null => {
+      const moved = controlled ? session.id : at;
+      if (controlled) shown.current = { key: moved };
+      patch(at, () => ({ ...next, key: moved, sessionId: session.id }));
+      callbacks.current.onSessionOpened?.(session);
+      return moved;
+    },
+    [controlled, patch],
+  );
 
   const newConversation = useCallback(async () => {
-    setPending(true);
-    setError(null);
-    const id = await open();
-    setPending(false);
-    if (!id) return false;
-    setSessionId(id);
-    setMessages([]);
-    setReply(null);
+    const at = view.key;
+    patch(at, () => ({ pending: true, error: null }));
+    const session = await open(at, null);
+    if (!session) return false;
+    adopt(at, session, { messages: [], reply: null, pending: false, status: 'ready' });
     return true;
-  }, [open]);
+  }, [adopt, open, patch, view.key]);
 
   const send = useCallback(
     async (message: string) => {
       const text = message.trim();
       if (!text) return false;
-      setPending(true);
-      setError(null);
-      const id = sessionId ?? (await open());
+      let at = view.key;
+      patch(at, () => ({ pending: true, error: null }));
+      let id = view.sessionId;
       if (!id) {
-        setPending(false);
-        return false;
+        const session = await open(at, text);
+        if (!session) return false;
+        id = session.id;
+        at = adopt(at, session, {});
       }
-      setSessionId(id);
-      setMessages((previous) => [
-        ...previous,
-        { id: `pending-${Date.now()}`, role: 'user', content: text },
-      ]);
-      setReply('');
+      patch(at, (current) => ({
+        messages: [
+          ...current.messages,
+          { id: `pending-${Date.now()}`, role: 'user', content: text },
+        ],
+        reply: '',
+      }));
       let streamed = '';
       let failure: ExpertsError | null = null;
       const result = await streamExperts({
@@ -149,7 +222,8 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
           if (event === 'text' && typeof data === 'object' && data !== null && 'text' in data) {
             const chunk = typeof data.text === 'string' ? data.text : '';
             streamed += chunk;
-            setReply(streamed);
+            const sofar = streamed;
+            patch(at, () => ({ reply: sofar }));
           }
           if (event === 'error') failure = turnError(data);
           if (
@@ -165,22 +239,32 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
       });
       if (!result.ok) failure = result.error;
       // The stored conversation is the record: it replaces the streamed text.
-      const reloaded = await loadHistory(id);
-      if (!active.current) return false;
-      if (!reloaded && streamed) {
-        const answer = streamed;
-        setMessages((previous) => [
-          ...previous,
-          { id: `reply-${Date.now()}`, role: 'assistant', content: answer },
-        ]);
-      }
-      setReply(null);
-      setPending(false);
-      if (failure) setError(failure);
+      const reloaded = await loadHistory(at, id);
+      const answer = streamed;
+      const ended = failure;
+      patch(at, (current) => ({
+        messages:
+          !reloaded && answer
+            ? [...current.messages, { id: `reply-${Date.now()}`, role: 'assistant', content: answer }]
+            : current.messages,
+        reply: null,
+        pending: false,
+        error: ended ?? current.error,
+      }));
       return failure === null;
     },
-    [basePath, loadHistory, open, sessionId],
+    [adopt, basePath, loadHistory, open, patch, view.key, view.sessionId],
   );
 
-  return { status, sessionId, messages, reply, pending, error, send, newConversation };
+  const current = view.key === key;
+  return {
+    status: current ? view.status : 'loading',
+    sessionId: current ? view.sessionId : key === LATEST ? null : key,
+    messages: current ? view.messages : [],
+    reply: current ? view.reply : null,
+    pending: current ? view.pending : false,
+    error: current ? view.error : null,
+    send,
+    newConversation,
+  };
 };
