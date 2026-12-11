@@ -1,16 +1,18 @@
 name: Release
 
-# Publishes @naturali/experts-ui when main carries a version npm does not have.
-# npm authenticates this workflow by OIDC (its trusted publisher), so no token
-# is stored; the filename is part of that trust and cannot change.
+# Every push to main releases @naturali/experts-ui when its commits ask for one:
+# the conventional-commit titles touching the package since its last version
+# change pick the bump (.github/scripts/nextVersion.mjs). A version in
+# package.json that npm lacks is published as is. npm authenticates this
+# workflow by OIDC (its trusted publisher), so no token is stored; the filename
+# is part of that trust and cannot change.
 on:
   push:
     branches: [main]
-    paths: [packages/experts-ui/package.json]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   id-token: write
 
 concurrency:
@@ -22,31 +24,67 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
           registry-url: https://registry.npmjs.org
-      - name: Is this version already on npm?
-        id: published
+      - name: Pick the version
+        id: version
         working-directory: packages/experts-ui
         run: |
           set -euo pipefail
-          VERSION=$(node -p "require('./package.json').version")
-          STATUS=$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/@naturali%2fexperts-ui/$VERSION")
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "already=$([ "$STATUS" = 200 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-      - if: steps.published.outputs.already == 'false'
+          published() {
+            [ "$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/@naturali%2fexperts-ui/$1")" = 200 ]
+          }
+          CURRENT=$(node -p "require('./package.json').version")
+          if ! published "$CURRENT"; then
+            NEXT=$CURRENT
+          else
+            SINCE=$(git log -1 --format=%H -G'"version"' -- package.json)
+            NEXT=$(git log -z --format=%B "$SINCE..HEAD" -- . \
+              | node ../../.github/scripts/nextVersion.mjs "$CURRENT")
+          fi
+          echo "current=$CURRENT" >> "$GITHUB_OUTPUT"
+          echo "next=$NEXT" >> "$GITHUB_OUTPUT"
+          echo "publish=$([ -n "$NEXT" ] && ! published "$NEXT" && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "Release: ${NEXT:-none} (package.json $CURRENT)"
+      - if: steps.version.outputs.next != ''
         run: pnpm install --frozen-lockfile
-      - if: steps.published.outputs.already == 'false'
+      - name: Set the version
+        if: steps.version.outputs.next != steps.version.outputs.current && steps.version.outputs.next != ''
+        working-directory: packages/experts-ui
+        run: npm version "${{ steps.version.outputs.next }}" --no-git-tag-version
+      - if: steps.version.outputs.publish == 'true'
         run: pnpm lint && pnpm typecheck && pnpm test
-      - if: steps.published.outputs.already == 'false'
+      - if: steps.version.outputs.publish == 'true'
         run: pnpm --filter @naturali/experts-ui build
       - name: Publish
-        if: steps.published.outputs.already == 'false'
+        if: steps.version.outputs.publish == 'true'
         working-directory: packages/experts-ui
         # Trusted publishing needs npm 11.5.1 or later.
         run: |
           npm install -g npm@^11.5.1
           npm publish --access public --provenance
+      # A push by this workflow's token starts no other workflow, so the bump
+      # commit releases nothing. Published first: a failed publish bumps nothing.
+      - name: Commit the version and tag it
+        if: steps.version.outputs.next != ''
+        env:
+          VERSION: ${{ steps.version.outputs.next }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if ! git diff --quiet -- packages/experts-ui/package.json; then
+            git commit -m "chore(release): @naturali/experts-ui v$VERSION" -- packages/experts-ui/package.json
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+          if ! git ls-remote --exit-code --tags origin "experts-ui-v$VERSION" >/dev/null; then
+            git tag "experts-ui-v$VERSION"
+            git push origin "experts-ui-v$VERSION"
+          fi
