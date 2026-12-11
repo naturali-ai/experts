@@ -5,7 +5,11 @@ import { callExperts, type ExpertsError } from './api.js';
 
 export type SignInStatus = 'loading' | 'signed-out' | 'code-sent' | 'signed-in';
 
-export type SignedInActor = { id: string };
+export type SignedInActor = {
+  id: string;
+  /** The address the person signed in with; `null` when the session does not carry it. */
+  email: string | null;
+};
 
 export type UseSignInOptions = {
   /** Where `createExpertsHandler` is mounted. Default `/api/experts`. */

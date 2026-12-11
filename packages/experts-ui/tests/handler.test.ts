@@ -198,7 +198,7 @@ describe('createExpertsHandler', () => {
     ]);
     expect(response.status).toBe(200);
     const text = await response.clone().text();
-    expect(JSON.parse(text)).toEqual({ actor: { id: 'actor_ana' } });
+    expect(JSON.parse(text)).toEqual({ actor: { id: 'actor_ana', email: 'ana@example.com' } });
     expect(text).not.toContain('asrt_');
     expect(text).not.toContain('access_1');
     const setCookie = response.headers.get('set-cookie') ?? '';
@@ -304,13 +304,14 @@ describe('createExpertsHandler', () => {
     const { cookie, handler } = await verify();
     calls = [];
     const response = await handler.handler(get('session', cookie));
-    expect(await response.json()).toEqual({ actor: { id: 'actor_ana' } });
+    expect(await response.json()).toEqual({ actor: { id: 'actor_ana', email: 'ana@example.com' } });
     expect(response.headers.get('set-cookie')).toBeNull();
     expect(calls).toHaveLength(0);
     const session = await handler.getSession(get('session', cookie));
     expect(session).toEqual({
       signedIn: true,
       actorId: 'actor_ana',
+      email: 'ana@example.com',
       accessToken: 'access_1',
       setCookie: null,
     });
@@ -344,7 +345,7 @@ describe('createExpertsHandler', () => {
     replies.push(reply(200, { ...signIn(2), id: 'atok_1', created: undefined }));
     const response = await handler.handler(get('session', cookie));
     const text = await response.clone().text();
-    expect(JSON.parse(text)).toEqual({ actor: { id: 'actor_ana' } });
+    expect(JSON.parse(text)).toEqual({ actor: { id: 'actor_ana', email: 'ana@example.com' } });
     expect(text).not.toContain('asrt_');
     expect(calls).toEqual([
       {
@@ -359,7 +360,12 @@ describe('createExpertsHandler', () => {
 
     calls = [];
     const session = await handler.getSession(get('session', rotated));
-    expect(session).toMatchObject({ signedIn: true, accessToken: 'access_2', setCookie: null });
+    expect(session).toMatchObject({
+      signedIn: true,
+      email: 'ana@example.com',
+      accessToken: 'access_2',
+      setCookie: null,
+    });
     expect(calls).toHaveLength(0);
   });
 
@@ -452,6 +458,18 @@ const sessionRecord = (overrides: Record<string, unknown> = {}) => ({
   conversation_id: 'conv_ana',
   actor_id: 'actor_ana',
   status: 'open',
+  name: null,
+  created_at: '2026-12-10T10:00:00.000Z',
+  last_activity_at: '2026-12-10T10:05:00.000Z',
+  ...overrides,
+});
+
+const summary = (overrides: Record<string, unknown> = {}) => ({
+  id: 'sess_ana',
+  name: null,
+  status: 'open',
+  created_at: '2026-12-10T10:00:00.000Z',
+  last_activity_at: '2026-12-10T10:05:00.000Z',
   ...overrides,
 });
 
@@ -479,7 +497,7 @@ describe('chat', () => {
     replies.push(reply(200, { data: [sessionRecord()], next_cursor: null }));
     const response = await handler.handler(get('chat/session', cookie));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ session: { id: 'sess_ana' } });
+    expect(await response.json()).toEqual({ session: summary() });
     expect(calls).toHaveLength(1);
     const url = new URL(calls[0]?.url ?? '');
     expect(`${url.origin}${url.pathname}`).toBe(`${NATURALI}/sessions`);
@@ -522,7 +540,7 @@ describe('chat', () => {
     replies.push(reply(201, sessionRecord({ id: 'sess_new' })));
     const response = await handler.handler(post('chat/sessions', {}, cookie));
     expect(response.status).toBe(201);
-    expect(await response.json()).toEqual({ session: { id: 'sess_new' } });
+    expect(await response.json()).toEqual({ session: summary({ id: 'sess_new' }) });
     expect(calls).toEqual([
       {
         url: `${NATURALI}/sessions`,
@@ -531,6 +549,52 @@ describe('chat', () => {
         body: { agent_id: AGENT_ID, actor_id: 'actor_ana' },
       },
     ]);
+  });
+
+  it('lists the person’s open sessions with the Expert as the person', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(
+      reply(200, {
+        data: [sessionRecord({ name: 'Horas extras' }), sessionRecord({ id: 'sess_old' })],
+        next_cursor: 'cur_2',
+      }),
+    );
+    const response = await handler.handler(get('chat/sessions?cursor=cur_1', cookie));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      sessions: [summary({ name: 'Horas extras' }), summary({ id: 'sess_old' })],
+      next_cursor: 'cur_2',
+    });
+    const url = new URL(calls[0]?.url ?? '');
+    expect(`${url.origin}${url.pathname}`).toBe(`${NATURALI}/sessions`);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      agent_id: AGENT_ID,
+      actor_id: 'actor_ana',
+      status: 'open',
+      limit: '50',
+      cursor: 'cur_1',
+    });
+    expect(calls[0]?.authorization).toBe(ACTOR_TOKEN);
+  });
+
+  it('refuses an oversized cursor without calling naturali', async () => {
+    const { cookie, handler } = await signedIn();
+    const response = await handler.handler(get(`chat/sessions?cursor=${'c'.repeat(513)}`, cookie));
+    expect(response.status).toBe(400);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('names a new session with the name sent, on one line and bounded', async () => {
+    const { cookie, handler } = await signedIn();
+    const long = `Minha cliente\n saiu   da empresa ${'x'.repeat(100)}`;
+    replies.push(reply(201, sessionRecord({ id: 'sess_new', name: 'stored' })));
+    const response = await handler.handler(post('chat/sessions', { name: long }, cookie));
+    expect(response.status).toBe(201);
+    const name = (calls[0]?.body as { name: string }).name;
+    expect(name.startsWith('Minha cliente saiu da empresa x')).toBe(true);
+    expect(name).toHaveLength(80);
+    expect(name.endsWith('…')).toBe(true);
+    expect(await response.json()).toEqual({ session: summary({ id: 'sess_new', name: 'stored' }) });
   });
 
   it('reads the session’s history through the session, every page', async () => {
@@ -717,6 +781,7 @@ describe('chat', () => {
     const handler = experts();
     for (const request of [
       get('chat/session'),
+      get('chat/sessions'),
       post('chat/sessions', {}),
       get('chat/sessions/sess_ana/messages'),
       post('chat/sessions/sess_ana/messages', { message: 'Hi' }),

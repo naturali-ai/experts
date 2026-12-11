@@ -13,14 +13,20 @@ the project API key and the actor's refresh token stay on your server.
 | `packages/experts-ui` | `@naturali/experts-ui`                        |
 | `examples/next`       | Next.js (app router) app mounting the handler |
 
-`@naturali/experts-ui` has two layers:
-
 | Entry                             | Exports                                                                      |
 | --------------------------------- | ---------------------------------------------------------------------------- |
 | `@naturali/experts-ui/server`     | `createExpertsHandler(config)`: the route handler, `getSession`, `withActor` |
-| `@naturali/experts-ui/react`      | `useSignIn()`, `useChat()`: headless state and actions                       |
-| `@naturali/experts-ui/components` | `<SignIn/>`, `<Chat/>` and their default strings                             |
+| `@naturali/experts-ui/react`      | `<ExpertsProvider>`, `useExperts()`, `useSignIn()`, `useChat()`, `useSessions()` |
+| `@naturali/experts-ui/components` | `<ExpertsApp/>`, its parts, `<SignIn/>`, `<Chat/>` and their default strings |
 | `@naturali/experts-ui/styles.css` | The default theme                                                            |
+
+Three levels, each built only from the one below it:
+
+| Level | Use                                          | When                               |
+| ----- | -------------------------------------------- | ---------------------------------- |
+| Page  | `<ExpertsApp/>`                              | The whole app, as it is            |
+| Parts | `<ExpertsProvider>` and the parts            | Your own layout or routes          |
+| Hooks | `useExperts()`, `useChat()`, `useSignIn()`   | Your own markup                    |
 
 ## Install
 
@@ -51,16 +57,20 @@ export const { GET, POST } = experts;
 | `POST /api/experts/sign-in/code`   | Emails a code to `{ email }`                       |
 | `POST /api/experts/sign-in/verify` | Redeems `{ email, code }`, sets the session cookie |
 | `POST /api/experts/sign-out`       | Clears the session cookie                          |
-| `GET /api/experts/session`         | `{ actor: { id } }` or `{ actor: null }`           |
+| `GET /api/experts/session`         | `{ actor: { id, email } }` or `{ actor: null }`    |
 
 The chat routes, each called as the signed-in person:
 
 | Route                                       | Does                                                         |
 | ------------------------------------------- | ------------------------------------------------------------ |
 | `GET /api/experts/chat/session`             | The person's latest open session with the agent, or `null`   |
-| `POST /api/experts/chat/sessions`           | Opens a new session: `{ session: { id } }`                   |
+| `GET /api/experts/chat/sessions`            | The person's open sessions, newest first: `{ sessions, next_cursor }`; pass `?cursor=` for the next page |
+| `POST /api/experts/chat/sessions`           | Opens a new session, named by an optional `{ name }`: `{ session }` |
 | `GET /api/experts/chat/sessions/{id}/messages`  | The session's history: `{ messages: [{ id, role, content }] }` |
 | `POST /api/experts/chat/sessions/{id}/messages` | Posts `{ message }` and streams the answer (`text/event-stream`) |
+
+A session is `{ id, name, status, created_at, last_activity_at }`. A name is
+kept on one line and cut at 80 characters.
 
 The stream sends `text` events (`{ text }`, each step's text as it ends), then
 `done` (`{ status }`) or `error` (`{ error: { code, message } }`). Every chat
@@ -96,6 +106,119 @@ export const GET = (request: Request) =>
 
 An expired access token is refreshed once on the server; the rotated cookie is
 set on the response. A refused refresh signs the person out.
+
+## Render the whole app
+
+```tsx
+// app/page.tsx
+import { ExpertsApp } from "@naturali/experts-ui/components";
+
+export default function Page() {
+  return <ExpertsApp />;
+}
+```
+
+```tsx
+// app/layout.tsx
+import "@naturali/experts-ui/styles.css";
+```
+
+A signed-out person gets the sign-in page; a signed-in one gets three columns
+that fill the viewport: actions, their sessions and the account menu; the
+chat; the open session's panel. On narrow screens the sidebars are drawers.
+The open session is the page URL's `?session=`, so any route works and a
+session can be linked to. The first message of a new conversation opens a
+session named by it.
+
+Strings, by part, and the error text for any code:
+
+```tsx
+<ExpertsApp
+  messages={{
+    shell: { brand: "Labrora", newSession: "Novo caso", sessions: "Casos" },
+    chat: { empty: "Conte o caso." },
+    signIn: { title: "Entrar" },
+  }}
+  errorMessages={{ INVALID_TOKEN: "Código incorreto." }}
+/>
+```
+
+Replace a part with `components`, or remove an optional one with `null`. A
+part takes no props: it reads what it needs from `useExperts()`.
+
+```tsx
+"use client";
+
+import { useExperts } from "@naturali/experts-ui/react";
+
+const Ficha = () => {
+  const { session } = useExperts();
+  return session ? <aside>{session.name}</aside> : null;
+};
+
+<ExpertsApp components={{ SessionTools: Ficha, Brand: Logo }} />;
+```
+
+| Part             | Default                                      |
+| ---------------- | -------------------------------------------- |
+| `Brand`          | `messages.shell.brand` in the display face   |
+| `SignInPage`     | The brand's panel beside `<SignIn/>`; gets `brand` |
+| `SessionActions` | New conversation and the session search      |
+| `SessionList`    | The person's open sessions                   |
+| `AccountMenu`    | The person's email and "Sign out"            |
+| `Chat`           | `<Chat/>`                                    |
+| `SessionTools`   | The open session's details; `null` renders two columns |
+
+## Compose your own page
+
+`<ExpertsProvider>` holds what the parts share: the person (`auth`), their
+sessions, the open session and the search. It renders nothing; the layout is
+yours. With `sessionId` and `onSelectSession` your routes hold the open
+session instead of `?session=`:
+
+```tsx
+// app/(app)/layout.tsx
+"use client";
+
+import { useParams, useRouter } from "next/navigation";
+import { ExpertsProvider } from "@naturali/experts-ui/react";
+import {
+  AccountMenu,
+  AppShell,
+  SessionActions,
+  SessionList,
+} from "@naturali/experts-ui/components";
+
+export default function Layout({ children }: { children: React.ReactNode }) {
+  const { id } = useParams<{ id?: string }>();
+  const router = useRouter();
+  return (
+    <ExpertsProvider
+      sessionId={id ?? null}
+      onSelectSession={(next) => router.push(next ? `/sessions/${next}` : "/")}
+      onSignedOut={() => router.push("/login")}
+    >
+      <AppShell left={<><SessionActions /><SessionList /><AccountMenu /></>}>
+        {children}
+      </AppShell>
+    </ExpertsProvider>
+  );
+}
+```
+
+```tsx
+// app/(app)/page.tsx and app/(app)/sessions/[id]/page.tsx
+import { Chat } from "@naturali/experts-ui/components";
+
+export default function Page() {
+  return <Chat />;
+}
+```
+
+`<SignedIn>` and `<SignedOut>` render their children by the person's state.
+Inside the provider `<Chat/>` shows the open session and `<SignIn/>` signs in
+the provider's person. To guard routes on the server, call
+`experts.getSession(request)` in `proxy.ts`.
 
 ## Render `<SignIn/>`
 
@@ -142,18 +265,20 @@ streams as it is written with these alone.
 
 ## Theme
 
-Set the CSS variables on `:root` or on any parent of the component:
+Paper, ink and one accent, with square corners. The theme names Inter,
+Instrument Serif and IBM Plex Mono and falls back to system faces; load the
+fonts yourself (in Next.js, `next/font`) and point the variables at them. Set
+the CSS variables on `:root` or on any parent of the components:
 
 ```css
 :root {
-  --experts-font: "Inter", sans-serif;
-  --experts-color-accent: #0f766e;
-  --experts-color-accent-text: #ffffff;
-  --experts-color-text: #111827;
-  --experts-color-muted: #6b7280;
-  --experts-color-border: #d1d5db;
-  --experts-color-error: #b91c1c;
-  --experts-radius: 8px;
+  --experts-font: var(--font-inter), sans-serif;
+  --experts-font-display: var(--font-instrument), serif;
+  --experts-font-mono: var(--font-plex-mono), monospace;
+  --experts-color-accent: #d9482b;
+  --experts-color-background: #fafaf7;
+  --experts-color-text: #111111;
+  --experts-radius: 0;
 }
 ```
 

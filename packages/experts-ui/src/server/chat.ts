@@ -1,14 +1,29 @@
 import { NaturaliClient } from '@naturali/sdk';
 import { call, type Outcome } from './sdk.js';
 
-export type ChatSession = { id: string; agentId: string };
+export type ChatSession = {
+  id: string;
+  agentId: string;
+  name: string | null;
+  status: 'open' | 'closed' | 'expired';
+  createdAt: string | null;
+  lastActivityAt: string | null;
+};
 
 export type ChatMessage = { id: string; role: 'user' | 'assistant'; content: string };
 
 const HISTORY_PAGE_SIZE = 100;
+const SESSIONS_PAGE_SIZE = 50;
+const isStatus = (value: unknown): value is ChatSession['status'] =>
+  value === 'open' || value === 'closed' || value === 'expired';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const readTime = (value: unknown): string | null => {
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : null;
+};
 
 const readSession = (data: unknown): ChatSession | null => {
   if (
@@ -18,7 +33,14 @@ const readSession = (data: unknown): ChatSession | null => {
   ) {
     return null;
   }
-  return { id: data.id, agentId: data.agent_id };
+  return {
+    id: data.id,
+    agentId: data.agent_id,
+    name: typeof data.name === 'string' && data.name ? data.name : null,
+    status: isStatus(data.status) ? data.status : 'open',
+    createdAt: readTime(data.created_at),
+    lastActivityAt: readTime(data.last_activity_at),
+  };
 };
 
 const readPage = <T>(args: {
@@ -66,12 +88,28 @@ export const createChat = (args: { projectId: string; agentId: string }) => {
       },
     });
 
-  const openSession = (actor: { actorId: string; accessToken: string }) =>
+  const listSessions = (actor: { actorId: string; accessToken: string }, cursor: string | null) =>
+    call({
+      run: () =>
+        client(actor.accessToken).sessions.listSessions({
+          path,
+          query: {
+            agent_id: args.agentId,
+            actor_id: actor.actorId,
+            status: ['open'],
+            limit: SESSIONS_PAGE_SIZE,
+            ...(cursor ? { cursor } : {}),
+          },
+        }),
+      read: (data) => readPage({ data, read: readSession }),
+    });
+
+  const openSession = (actor: { actorId: string; accessToken: string }, name: string | null) =>
     call({
       run: () =>
         client(actor.accessToken).sessions.createSession({
           path,
-          body: { agent_id: args.agentId, actor_id: actor.actorId },
+          body: { agent_id: args.agentId, actor_id: actor.actorId, ...(name ? { name } : {}) },
         }),
       read: readSession,
     });
@@ -129,7 +167,16 @@ export const createChat = (args: { projectId: string; agentId: string }) => {
       read: (data) => (data instanceof ReadableStream ? (data as ReadableStream<Uint8Array>) : null),
     });
 
-  return { agentId: args.agentId, currentSession, openSession, getSession, history, addMessage, generate };
+  return {
+    agentId: args.agentId,
+    currentSession,
+    listSessions,
+    openSession,
+    getSession,
+    history,
+    addMessage,
+    generate,
+  };
 };
 
 export type Chat = ReturnType<typeof createChat>;

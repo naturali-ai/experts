@@ -1,13 +1,15 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { useSignIn, type SignedInActor, type UseSignInOptions } from '../react/index.js';
 import {
-  DEFAULT_ERROR_MESSAGES,
-  DEFAULT_SIGN_IN_MESSAGES,
-  type ErrorMessages,
-  type SignInMessages,
-} from './messages.js';
+  useOptionalExperts,
+  useSignIn,
+  type SignedInActor,
+  type UseSignIn,
+  type UseSignInOptions,
+} from '../react/index.js';
+import type { ErrorMessages, SignInMessages } from './messages.js';
+import { errorText, useSignInText } from './strings.js';
 
 export type SignInProps = UseSignInOptions & {
   /** Overrides any of the default strings. */
@@ -17,20 +19,34 @@ export type SignInProps = UseSignInOptions & {
   className?: string;
 };
 
-export const SignIn = (props: SignInProps) => {
+type ViewProps = Pick<SignInProps, 'messages' | 'errorMessages' | 'className'> & {
+  signIn: UseSignIn;
+};
+
+const Standalone = (props: SignInProps) => {
   const signIn = useSignIn({
     basePath: props.basePath,
     onSignedIn: props.onSignedIn,
     onSignedOut: props.onSignedOut,
   });
-  const text = { ...DEFAULT_SIGN_IN_MESSAGES, ...props.messages };
-  const errors = { ...DEFAULT_ERROR_MESSAGES, ...props.errorMessages };
+  return <SignInView {...props} signIn={signIn} />;
+};
+
+/**
+ * The email-and-code form. Inside `<ExpertsProvider>` it signs in the
+ * provider's person; on its own it keeps its own state.
+ */
+export const SignIn = (props: SignInProps) => {
+  const experts = useOptionalExperts();
+  return experts ? <SignInView {...props} signIn={experts.auth} /> : <Standalone {...props} />;
+};
+
+const SignInView = (props: ViewProps) => {
+  const { signIn } = props;
+  const { text, errors } = useSignInText(props.messages, props.errorMessages);
   const [emailInput, setEmailInput] = useState('');
   const [code, setCode] = useState('');
-
-  const errorText = signIn.error
-    ? (errors[signIn.error.code] ?? errors.DEFAULT ?? DEFAULT_ERROR_MESSAGES.DEFAULT)
-    : null;
+  const message = errorText(errors, signIn.error?.code);
 
   const onSendCode = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -73,9 +89,9 @@ export const SignIn = (props: SignInProps) => {
     );
   }
 
-  const error = errorText ? (
+  const error = message ? (
     <p role="alert" className="experts-sign-in__error">
-      {errorText}
+      {message}
     </p>
   ) : null;
 
@@ -122,6 +138,7 @@ export const SignIn = (props: SignInProps) => {
   return (
     <form className={className} onSubmit={(event) => void onSendCode(event)}>
       <h2 className="experts-sign-in__title">{text.title}</h2>
+      <p className="experts-sign-in__notice">{text.intro}</p>
       <label className="experts-field">
         <span className="experts-field__label">{text.emailLabel}</span>
         <input

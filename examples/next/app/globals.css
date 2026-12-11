@@ -1,20 +1,9 @@
 :root {
-  --experts-color-accent: #0f766e;
+  --experts-font: var(--font-inter), system-ui, sans-serif;
+  --experts-font-display: var(--font-instrument), Georgia, serif;
+  --experts-font-mono: var(--font-plex-mono), ui-monospace, monospace;
 }
 
 body {
   margin: 0;
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  background: #f9fafb;
-}
-
-main {
-  display: grid;
-  justify-items: center;
-  gap: 24px;
-  width: 100%;
-  padding: 24px;
-  box-sizing: border-box;
 }

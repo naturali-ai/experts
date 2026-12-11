@@ -1,6 +1,6 @@
 {
   "name": "@naturali/experts-ui",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Sign-in and chat UI for naturali Experts: server handler, React hooks and styled components.",
   "license": "MIT",
   "type": "module",
