@@ -43,6 +43,7 @@ export type {
   CaseNodeView,
   CaseSummary,
   CaseView,
+  InputWrite,
   NodeKind,
   NodeState,
   PlaybookView,

@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import type { CaseSummary, CaseView, PlaybookView } from '../shared/cases.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { CaseSummary, CaseView, InputWrite, PlaybookView } from '../shared/cases.js';
 import { callExperts, type ExpertsError } from './api.js';
 import { useExperts } from './ExpertsProvider.js';
 
@@ -95,14 +95,129 @@ export const useCases = (playbookId: string): UseCases => {
   };
 };
 
-export type UseCase = { status: ReadStatus; case: CaseView | null; error: ExpertsError | null };
+export type UseCase = {
+  status: ReadStatus;
+  case: CaseView | null;
+  error: ExpertsError | null;
+  /** A write or confirmation is on its way. */
+  pending: boolean;
+  /** Why the last write or confirmation was refused; cleared by the next. */
+  actionError: ExpertsError | null;
+  /** Writes answers on the revisions read; a conflict reads the case again. `null` once written. */
+  write: (inputs: InputWrite[]) => Promise<ExpertsError | null>;
+  /** Approves or rejects a confirm node on its inputs' revisions as read. `null` once done. */
+  confirm: (args: {
+    nodeId: string;
+    decision: 'approve' | 'reject';
+    reason?: string;
+  }) => Promise<ExpertsError | null>;
+};
 
-/** One of the person's cases, laid out by its playbook version. */
+type CaseState = {
+  key: string | null;
+  status: ReadStatus;
+  case: CaseView | null;
+  error: ExpertsError | null;
+};
+
+const POLL_MS = 2000;
+const POLLS_MAX = 30;
+const WORKING = new Set(['running', 'waiting']);
+
+/**
+ * One of the person's cases, laid out by its playbook version. It is read
+ * again while a node is working, so a result shows once it is ready.
+ */
 export const useCase = (args: { playbookId: string; caseId: string }): UseCase => {
-  const read = useRead<{ case: CaseView }>(
-    `data/playbooks/${encodeURIComponent(args.playbookId)}/cases/${encodeURIComponent(args.caseId)}`,
+  const { basePath, auth } = useExperts();
+  const actorId = auth.status === 'signed-in' ? (auth.actor?.id ?? null) : null;
+  const path = `data/playbooks/${encodeURIComponent(args.playbookId)}/cases/${encodeURIComponent(args.caseId)}`;
+  const key = actorId ? `${actorId} ${path}` : null;
+  const [state, setState] = useState<CaseState>({ key: null, status: 'loading', case: null, error: null });
+  const [pending, setPending] = useState(false);
+  // Kept by key, so another case or actor never shows this one's refusal or count.
+  const [refused, setRefused] = useState<{ key: string; error: ExpertsError } | null>(null);
+  const [polled, setPolled] = useState<{ key: string; count: number } | null>(null);
+  const polls = polled && polled.key === key ? polled.count : 0;
+  const live = useRef(key);
+  useEffect(() => {
+    live.current = key;
+  });
+  const actionError = refused && refused.key === key ? refused.error : null;
+
+  const load = useCallback(
+    async (at: string) => {
+      const result = await callExperts<{ case: CaseView }>({ basePath, path, method: 'GET' });
+      if (live.current !== at) return;
+      setState((current) => {
+        if (result.ok) return { key: at, status: 'ready', case: result.data.case, error: null };
+        // A failed re-read keeps the case already shown.
+        return current.key === at && current.case
+          ? current
+          : { key: at, status: 'unavailable', case: null, error: result.error };
+      });
+    },
+    [basePath, path],
   );
-  return { status: read.status, case: read.data?.case ?? null, error: read.error };
+
+  useEffect(() => {
+    if (key) void load(key);
+  }, [key, load]);
+
+  const shown = state.key === key && key ? state : null;
+  const working = !!shown?.case?.nodes.some((node) => WORKING.has(node.state));
+  useEffect(() => {
+    if (!key || !working || polls >= POLLS_MAX) return;
+    const timer = setTimeout(() => {
+      setPolled({ key, count: polls + 1 });
+      void load(key);
+    }, POLL_MS);
+    return () => clearTimeout(timer);
+  }, [key, load, polls, working, shown?.case]);
+
+  const act = useCallback(
+    async (target: string, body: unknown): Promise<ExpertsError | null> => {
+      if (!key) return { status: 0, code: 'UNAUTHENTICATED', message: 'Sign in first.' };
+      setPending(true);
+      setRefused(null);
+      const result = await callExperts<{ case: CaseView }>({ basePath, path: `${path}/${target}`, method: 'POST', body });
+      setPending(false);
+      if (result.ok) {
+        setState({ key, status: 'ready', case: result.data.case, error: null });
+        setPolled(null);
+        return null;
+      }
+      setRefused({ key, error: result.error });
+      if (result.error.code === 'PLAYBOOK_INPUT_CONFLICT') await load(key);
+      return result.error;
+    },
+    [basePath, key, load, path],
+  );
+
+  const write = useCallback((inputs: InputWrite[]) => act('inputs', { inputs }), [act]);
+
+  const confirm = useCallback(
+    (target: { nodeId: string; decision: 'approve' | 'reject'; reason?: string }) => {
+      const node = shown?.case?.nodes.find((item) => item.id === target.nodeId);
+      const expected = Object.fromEntries((node?.fields ?? []).map((field) => [field.name, field.revision]));
+      return act(`nodes/${encodeURIComponent(target.nodeId)}/confirmation`, {
+        decision: target.decision,
+        ...(target.reason ? { reason: target.reason } : {}),
+        expected_revisions: expected,
+      });
+    },
+    [act, shown?.case],
+  );
+
+  return {
+    status: shown ? shown.status : 'loading',
+    case: shown?.case ?? null,
+    error: shown?.error ?? null,
+    pending,
+    actionError,
+    write,
+    confirm,
+  };
 };
 
 export type UseOpenCase = {

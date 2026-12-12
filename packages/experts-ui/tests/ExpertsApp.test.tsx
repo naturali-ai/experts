@@ -419,6 +419,160 @@ const october = {
   ],
 };
 
+const field = (overrides: Record<string, unknown>) => ({
+  name: 'revenue',
+  title: 'Revenue',
+  description: null,
+  type: 'number',
+  options: null,
+  minimum: 0,
+  maximum: null,
+  pattern: null,
+  editable: true,
+  value: 30000,
+  revision: 1,
+  ...overrides,
+});
+
+const answerable = (nodes: Record<string, unknown>[]) => ({ ...october, nodes });
+
+const salesNode = (fields: Record<string, unknown>[]) => ({
+  id: 'sales',
+  title: 'Sales',
+  kind: 'collect',
+  state: 'done',
+  final: false,
+  missing: [],
+  fields,
+  output: null,
+  presentation: null,
+  upstream: null,
+});
+
+describe('answering on the data page', () => {
+  const openCase = (view: unknown) => {
+    window.history.replaceState(null, '', '/?view=data&playbook=pbk_month&case=pbk_case_oct');
+    routes['GET session'] = [signedIn];
+    routes['GET chat/sessions'] = [{ status: 200, body: { sessions: [], next_cursor: null } }];
+    routes['GET data/playbooks'] = [playbooks];
+    routes['GET data/playbooks/pbk_month/cases/pbk_case_oct'] = [{ status: 200, body: { case: view } }];
+  };
+  const posted = () => requests.filter((r) => r.method === 'POST').map((r) => ({ path: r.path, body: r.body }));
+
+  it('edits an answer on the revision read and shows the case naturali answers', async () => {
+    const user = userEvent.setup();
+    openCase(answerable([salesNode([field({}), field({ name: 'month', title: 'Month', type: 'string', editable: false, value: '2026-10' })])]));
+    routes['POST data/playbooks/pbk_month/cases/pbk_case_oct/inputs'] = [
+      { status: 200, body: { case: answerable([salesNode([field({ value: 31000, revision: 5 })])]) } },
+    ];
+    render(<ExpertsApp />);
+
+    expect(screen.queryByRole('button', { name: 'Edit Month' })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Edit Revenue' }));
+    const input = screen.getByLabelText('Revenue');
+    await user.clear(input);
+    await user.type(input, '31000{Enter}');
+
+    expect(await screen.findByText('31,000')).toBeTruthy();
+    expect(screen.queryByLabelText('Revenue')).toBeNull();
+    expect(posted()).toEqual([
+      {
+        path: 'data/playbooks/pbk_month/cases/pbk_case_oct/inputs',
+        body: { inputs: [{ node_id: 'sales', name: 'revenue', value: 31000, expected_revision: 1 }] },
+      },
+    ]);
+  });
+
+  it('reads the case again when the answer changed in a conversation', async () => {
+    const user = userEvent.setup();
+    openCase(answerable([salesNode([field({})])]));
+    routes['GET data/playbooks/pbk_month/cases/pbk_case_oct']?.push({
+      status: 200,
+      body: { case: answerable([salesNode([field({ value: 32000, revision: 2 })])]) },
+    });
+    routes['POST data/playbooks/pbk_month/cases/pbk_case_oct/inputs'] = [
+      { status: 409, body: { error: { code: 'PLAYBOOK_INPUT_CONFLICT', message: 'moved' } } },
+    ];
+    render(<ExpertsApp />);
+
+    await user.click(await screen.findByRole('button', { name: 'Edit Revenue' }));
+    await user.clear(screen.getByLabelText('Revenue'));
+    await user.type(screen.getByLabelText('Revenue'), '31000{Enter}');
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'This answer changed in a conversation. Here is the one saved now.',
+    );
+    expect(await screen.findByText('32,000')).toBeTruthy();
+  });
+
+  it('answers a choice, several choices and a yes or no', async () => {
+    const user = userEvent.setup();
+    const view = answerable([
+      salesNode([
+        field({ name: 'regime', title: 'Regime', type: 'string', options: { simple: 'Simple', real: null }, value: null, revision: null, minimum: null }),
+        field({ name: 'channels', title: 'Channels', type: 'array', options: { store: 'Physical store', online: null }, value: ['store'], revision: 2, minimum: null }),
+        field({ name: 'has_system', title: 'Has a system', type: 'boolean', value: false, revision: 3, minimum: null }),
+      ]),
+    ]);
+    openCase(view);
+    const same = { status: 200, body: { case: view } };
+    routes['POST data/playbooks/pbk_month/cases/pbk_case_oct/inputs'] = [same, same, same];
+    render(<ExpertsApp />);
+
+    await user.click(await screen.findByRole('button', { name: 'Edit Regime' }));
+    await user.selectOptions(screen.getByLabelText('Regime'), 'Real');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(await screen.findByRole('button', { name: 'Edit Channels' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Online' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(await screen.findByRole('button', { name: 'Edit Has a system' }));
+    await user.click(screen.getByRole('radio', { name: 'Yes' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(posted()).toHaveLength(3));
+
+    expect(posted().map((write) => (write.body as { inputs: unknown[] }).inputs[0])).toEqual([
+      { node_id: 'sales', name: 'regime', value: 'real', expected_revision: null },
+      { node_id: 'sales', name: 'channels', value: ['store', 'online'], expected_revision: 2 },
+      { node_id: 'sales', name: 'has_system', value: true, expected_revision: 3 },
+    ]);
+  });
+
+  it('approves a confirm node, and rejects one with a reason', async () => {
+    const user = userEvent.setup();
+    const review = {
+      id: 'review',
+      title: 'Review',
+      kind: 'confirm',
+      state: 'ready',
+      final: false,
+      missing: [],
+      fields: [field({ editable: false, revision: 3 })],
+      output: null,
+      presentation: null,
+      upstream: null,
+    };
+    openCase(answerable([review]));
+    routes['POST data/playbooks/pbk_month/cases/pbk_case_oct/nodes/review/confirmation'] = [
+      { status: 409, body: { error: { code: 'PLAYBOOK_NODE_NOT_CONFIRMABLE', message: 'no' } } },
+      { status: 200, body: { case: answerable([{ ...review, state: 'rejected' }]) } },
+    ];
+    render(<ExpertsApp />);
+
+    expect(await screen.findByText('Waiting for your approval')).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: 'Approve' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('This step cannot be confirmed yet.');
+    await user.click(screen.getByRole('button', { name: 'Reject' }));
+    await user.type(screen.getByLabelText('What is wrong?'), 'Revenue is wrong');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(await screen.findByText('Rejected')).toBeTruthy();
+    expect(posted().map((write) => write.body)).toEqual([
+      { decision: 'approve', expected_revisions: { revenue: 3 } },
+      { decision: 'reject', reason: 'Revenue is wrong', expected_revisions: { revenue: 3 } },
+    ]);
+  });
+});
+
 describe('the data page', () => {
   it('lists each playbook’s cases and opens one, laid out node by node', async () => {
     const user = userEvent.setup();

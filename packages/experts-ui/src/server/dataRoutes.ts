@@ -1,6 +1,6 @@
-import type { PlaybookView } from '../shared/cases.js';
+import type { InputWrite, PlaybookView } from '../shared/cases.js';
 import type { Cases } from './cases.js';
-import { caseView, isRecord, type Definition } from './definitions.js';
+import { caseView, isConfirm, isEditable, isRecord, type Definition } from './definitions.js';
 import { errorResponse, json } from './errors.js';
 import type { ExpertIds, Naturali } from './naturali.js';
 import type { Outcome, Refusal } from './sdk.js';
@@ -31,6 +31,41 @@ const relay = (refusal: Refusal) =>
   });
 
 const SUBJECT_MAX = 200;
+const REASON_MAX = 2000;
+const WRITES_MAX = 50;
+const ID_MAX = 128;
+
+const id = (value: unknown): value is string =>
+  typeof value === 'string' && value.length > 0 && value.length <= ID_MAX;
+
+const revision = (value: unknown): value is number | null =>
+  value === null || (typeof value === 'number' && Number.isInteger(value) && value >= 0);
+
+const readWrites = (value: unknown): InputWrite[] | null => {
+  if (!Array.isArray(value) || !value.length || value.length > WRITES_MAX) return null;
+  const writes: InputWrite[] = [];
+  for (const item of value) {
+    if (!isRecord(item) || !id(item.node_id) || !id(item.name)) return null;
+    if (!('value' in item) || !revision(item.expected_revision)) return null;
+    writes.push({
+      node_id: item.node_id,
+      name: item.name,
+      value: item.value,
+      expected_revision: item.expected_revision,
+    });
+  }
+  return writes;
+};
+
+const readRevisions = (value: unknown): Record<string, number | null> | null => {
+  if (!isRecord(value)) return null;
+  const revisions: Record<string, number | null> = {};
+  for (const [name, read] of Object.entries(value)) {
+    if (!revision(read)) return null;
+    revisions[name] = read;
+  }
+  return revisions;
+};
 
 const invalid = (message: string) =>
   errorResponse({ status: 400, code: 'VALIDATION_FAILED', message });
@@ -116,6 +151,41 @@ export const createDataRoutes = (args: {
     return read.value.find((playbook) => playbook.id === playbookId) ?? notFound();
   };
 
+  type CaseRead = { id: string; data: unknown; definition: Definition };
+
+  // The case, read with the person's token, of the Expert's playbook the path names.
+  const readCase = async (
+    actor: Actor,
+    params: Record<string, string>,
+  ): Promise<CaseRead | Response> => {
+    const playbook = await ofExpert(params.playbookId ?? '');
+    if (playbook instanceof Response) return playbook;
+    const read = await args.cases.get(actor, params.caseId ?? '');
+    if (!read.ok) return relay(read.refusal);
+    if (read.value.playbookId !== playbook.id) return notFound();
+    const layout = await definition(playbook.id, read.value.playbookVersion);
+    if (!layout.ok) {
+      console.error(
+        `experts-ui: a playbook version could not be read (${layout.refusal.status} ${layout.refusal.code})`,
+      );
+      return unavailable();
+    }
+    return { id: params.caseId ?? '', data: read.value.data, definition: layout.value };
+  };
+
+  const caseResponse = (read: { data: unknown; definition: Definition }) => {
+    const view = caseView({ data: read.data, definition: read.definition });
+    if (!view) return unavailable();
+    return json({ status: 200, body: { case: view } });
+  };
+
+  // A write keeps the case on its version, so its definition is the one read.
+  const reread = async (actor: Actor, params: Record<string, string>, layout: Definition) => {
+    const read = await args.cases.get(actor, params.caseId ?? '');
+    if (!read.ok) return relay(read.refusal);
+    return caseResponse({ data: read.value.data, definition: layout });
+  };
+
   return {
     'data/playbooks': {
       GET: (request) =>
@@ -171,22 +241,58 @@ export const createDataRoutes = (args: {
     'data/playbooks/:playbookId/cases/:caseId': {
       GET: (request, params) =>
         args.withActor(request, async (actor) => {
-          const playbook = await ofExpert(params.playbookId ?? '');
-          if (playbook instanceof Response) return playbook;
-          const read = await args.cases.get(actor, params.caseId ?? '');
-          if (!read.ok) return relay(read.refusal);
-          if (read.value.playbookId !== playbook.id) return notFound();
-          const layout = await definition(playbook.id, read.value.playbookVersion);
-          if (!layout.ok) {
-            console.error(
-              `experts-ui: a playbook version could not be read (${layout.refusal.status} ${layout.refusal.code})`,
-            );
-            return unavailable();
-          }
-          const view = caseView({ data: read.value.data, definition: layout.value });
-          if (!view) return unavailable();
-          return json({ status: 200, body: { case: view } });
+          const read = await readCase(actor, params);
+          if (read instanceof Response) return read;
+          return caseResponse(read);
         }),
+    },
+    'data/playbooks/:playbookId/cases/:caseId/inputs': {
+      POST: async (request, params) => {
+        const body = await readBody(request);
+        if (body instanceof Response) return body;
+        const inputs = readWrites(body.inputs);
+        if (!inputs) return invalid('List the answers to write, each on the revision read.');
+        return args.withActor(request, async (actor) => {
+          const read = await readCase(actor, params);
+          if (read instanceof Response) return read;
+          if (!inputs.every((input) => isEditable(read.definition, input.node_id, input.name))) {
+            return invalid('Only the person’s own answers are written here.');
+          }
+          const written = await args.cases.write(actor, read.id, inputs);
+          if (!written.ok) return relay(written.refusal);
+          return reread(actor, params, read.definition);
+        });
+      },
+    },
+    'data/playbooks/:playbookId/cases/:caseId/nodes/:nodeId/confirmation': {
+      POST: async (request, params) => {
+        const body = await readBody(request);
+        if (body instanceof Response) return body;
+        const decision = body.decision;
+        if (decision !== 'approve' && decision !== 'reject') {
+          return invalid('Approve or reject the node.');
+        }
+        const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+        if (decision === 'reject' && !reason) return invalid('Say why it is rejected.');
+        if (reason.length > REASON_MAX) return invalid('The reason is too long.');
+        const expectedRevisions = readRevisions(body.expected_revisions);
+        if (!expectedRevisions) return invalid('Name the revision of each input read.');
+        return args.withActor(request, async (actor) => {
+          const read = await readCase(actor, params);
+          if (read instanceof Response) return read;
+          const nodeId = params.nodeId ?? '';
+          if (!isConfirm(read.definition, nodeId)) return invalid('Only a confirm node is confirmed.');
+          const confirmed = await args.cases.confirm(actor, {
+            caseId: read.id,
+            nodeId,
+            decision,
+            reason: decision === 'reject' ? reason : null,
+            expectedRevisions,
+          });
+          if (!confirmed.ok) return relay(confirmed.refusal);
+          return reread(actor, params, read.definition);
+        });
+      },
     },
   };
 };
