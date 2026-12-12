@@ -118,9 +118,6 @@ export type ShellMessages = {
   lastActivity: string;
   status: string;
   statuses: Record<'open' | 'closed' | 'expired', string>;
-  signInEyebrow: string;
-  signInHeadline: string;
-  signInTagline: string;
 };
 
 const formatDate = (iso: string) =>
@@ -152,9 +149,6 @@ export const DEFAULT_SHELL_MESSAGES: ShellMessages = {
   lastActivity: 'Last activity',
   status: 'Status',
   statuses: { open: 'Open', closed: 'Closed', expired: 'Expired' },
-  signInEyebrow: 'Access',
-  signInHeadline: 'Talk to the expert.',
-  signInTagline: 'Sign in with a code sent to your email.',
 };
 
 export type DataMessages = {

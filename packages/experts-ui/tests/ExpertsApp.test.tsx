@@ -88,14 +88,14 @@ describe('<ExpertsApp/>', () => {
     ];
     render(<ExpertsApp />);
 
-    expect(await screen.findByText('Talk to the expert.')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy();
     await user.type(screen.getByLabelText('Email'), 'ana@example.com{Enter}');
     await user.type(await screen.findByLabelText('Code'), '482913{Enter}');
 
     expect(await screen.findByRole('button', { name: /Overtime/ })).toBeTruthy();
     expect(screen.getByText('Ask anything to start.')).toBeTruthy();
     expect(screen.getAllByText('ana@example.com').length).toBeGreaterThan(0);
-    expect(screen.queryByText('Talk to the expert.')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull();
   });
 
   it('opens a session from the list, keeps it in the URL and shows its details', async () => {
@@ -244,7 +244,7 @@ describe('<ExpertsApp/>', () => {
     await screen.findByText('No conversations yet.');
 
     await user.click(screen.getByRole('menuitem', { name: 'Sign out', hidden: true }));
-    expect(await screen.findByText('Talk to the expert.')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy();
   });
 
   it('takes strings by part and replaces or removes parts', async () => {
