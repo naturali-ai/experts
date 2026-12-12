@@ -70,7 +70,23 @@ export type CaseField = {
    * `anyOf`, of the input or its `items`), each with its `title` or `null`.
    */
   options: Record<string, string | null> | null;
+  /** The schema's bounds of a number, and pattern of a string. */
+  minimum: number | null;
+  maximum: number | null;
+  pattern: string | null;
+  /** The person answers it on this page: a collect node's manual input of a type it draws. */
+  editable: boolean;
   value: unknown;
+  /** The revision read, sent back with a write or a confirmation; `null` while unset. */
+  revision: number | null;
+};
+
+/** One answer to write, on the revision read. */
+export type InputWrite = {
+  node_id: string;
+  name: string;
+  value: unknown;
+  expected_revision: number | null;
 };
 
 export type CaseNodeView = {

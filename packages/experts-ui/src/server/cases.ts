@@ -1,5 +1,5 @@
 import { NaturaliClient } from '@naturali/sdk';
-import type { CaseSummary } from '../shared/cases.js';
+import type { CaseSummary, InputWrite } from '../shared/cases.js';
 import { isRecord } from './definitions.js';
 import { call } from './sdk.js';
 
@@ -94,7 +94,40 @@ export const createCases = (args: { projectId: string }) => {
     return read.ok ? { ok: true as const, value: { summary: read.value, created } } : read;
   };
 
-  return { list, get, create };
+  const write = (actor: { accessToken: string }, caseId: string, inputs: InputWrite[]) =>
+    call({
+      run: () =>
+        client(actor.accessToken).playbooks.writePlaybookCaseInputs({
+          path: { ...path, case_id: caseId },
+          body: { inputs },
+        }),
+      read: () => true as const,
+    });
+
+  const confirm = (
+    actor: { accessToken: string },
+    args: {
+      caseId: string;
+      nodeId: string;
+      decision: 'approve' | 'reject';
+      reason: string | null;
+      expectedRevisions: Record<string, number | null>;
+    },
+  ) =>
+    call({
+      run: () =>
+        client(actor.accessToken).playbooks.confirmPlaybookCaseNode({
+          path: { ...path, case_id: args.caseId, node: args.nodeId },
+          body: {
+            decision: args.decision,
+            ...(args.reason ? { reason: args.reason } : {}),
+            expected_revisions: args.expectedRevisions,
+          },
+        }),
+      read: () => true as const,
+    });
+
+  return { list, get, create, write, confirm };
 };
 
 export type Cases = ReturnType<typeof createCases>;

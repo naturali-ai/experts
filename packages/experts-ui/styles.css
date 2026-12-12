@@ -1017,6 +1017,48 @@
   font-style: italic;
 }
 
+.experts-data__fields dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.experts-data__edit {
+  font-size: 0.875rem;
+  font-style: normal;
+}
+
+.experts-data__fields > .experts-data__editing {
+  display: block;
+}
+
+.experts-data__editor {
+  display: grid;
+  gap: 8px;
+  max-width: 28rem;
+}
+
+.experts-data__choices {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.experts-data__choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.experts-data__node > .experts-data__actions,
+.experts-data__node .experts-data__actions {
+  margin-top: 4px;
+}
+
 .experts-presentation {
   display: grid;
   gap: 16px;

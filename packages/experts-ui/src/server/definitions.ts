@@ -26,7 +26,23 @@ type DefinitionInput = {
   description: string | null;
   type: string | null;
   options: Record<string, string | null> | null;
+  minimum: number | null;
+  maximum: number | null;
+  pattern: string | null;
+  /** Filled by a person (`source: manual`, the default), not read from a node or the case. */
+  manual: boolean;
 };
+
+const number = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null;
+
+const EDITABLE_TYPES = new Set(['string', 'number', 'integer', 'boolean']);
+
+// What the person's view can draw an editor for; anything else is answered in a conversation.
+const editable = (kind: NodeKind, input: DefinitionInput): boolean =>
+  kind === 'collect' &&
+  input.manual &&
+  (EDITABLE_TYPES.has(input.type ?? '') || (input.type === 'array' && input.options !== null));
 
 const readOptions = (schema: Record<string, unknown>): Record<string, string | null> | null => {
   const source = isRecord(schema.items) ? schema.items : schema;
@@ -67,6 +83,10 @@ const readInput = (value: unknown): DefinitionInput | null => {
     description: text(value.description),
     type: text(schema.type),
     options: readOptions(schema),
+    minimum: number(schema.minimum),
+    maximum: number(schema.maximum),
+    pattern: text(schema.pattern),
+    manual: value.source === undefined || value.source === 'manual',
   };
 };
 
@@ -172,18 +192,27 @@ const outputOf = (node: Record<string, unknown>): unknown =>
   isRecord(node.output) ? node.output.value : null;
 
 const fieldsOf = (definition: DefinitionNode, node: Record<string, unknown>): CaseField[] => {
-  const values = new Map<string, unknown>();
+  const read = new Map<string, Record<string, unknown>>();
   for (const input of Array.isArray(node.inputs) ? node.inputs : []) {
-    if (isRecord(input) && typeof input.name === 'string') values.set(input.name, input.value);
+    if (isRecord(input) && typeof input.name === 'string') read.set(input.name, input);
   }
-  return definition.inputs.map((input) => ({
-    name: input.name,
-    title: input.title,
-    description: input.description,
-    type: input.type,
-    options: input.options,
-    value: values.get(input.name) ?? null,
-  }));
+  return definition.inputs.map((input) => {
+    const current = read.get(input.name);
+    const revision = current ? number(current.revision) : null;
+    return {
+      name: input.name,
+      title: input.title,
+      description: input.description,
+      type: input.type,
+      options: input.options,
+      minimum: input.minimum,
+      maximum: input.maximum,
+      pattern: input.pattern,
+      editable: editable(definition.kind, input),
+      value: current?.value ?? null,
+      revision: revision !== null && Number.isInteger(revision) ? revision : null,
+    };
+  });
 };
 
 // An execute node's inputs are wiring between nodes, and a collect node's
@@ -225,3 +254,14 @@ export const caseView = (args: { data: unknown; definition: Definition }): CaseV
     nodes: args.definition.nodes.map((node) => nodeView(node, nodes.get(node.id) ?? {})),
   };
 };
+
+/** Whether the person may write `name` of `nodeId` in a case of this definition. */
+export const isEditable = (definition: Definition, nodeId: string, name: string): boolean => {
+  const node = definition.nodes.find((item) => item.id === nodeId);
+  const input = node?.inputs.find((item) => item.name === name);
+  return !!node && !!input && editable(node.kind, input);
+};
+
+/** Whether `nodeId` is a confirm node of this definition. */
+export const isConfirm = (definition: Definition, nodeId: string): boolean =>
+  definition.nodes.some((node) => node.id === nodeId && node.kind === 'confirm');

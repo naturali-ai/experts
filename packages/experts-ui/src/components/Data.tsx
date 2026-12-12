@@ -10,7 +10,9 @@ import {
   type CaseNodeView,
   type ExpertsError,
   type PlaybookView,
+  type UseCase,
 } from '../react/index.js';
+import { actionText, ConfirmActions, FieldEditor, fieldLabel, readable } from './CaseAnswers.js';
 import { BackIcon } from './icons.js';
 import type { DataMessages } from './messages.js';
 import { Presentation } from './Presentation.js';
@@ -21,11 +23,7 @@ export type DataProps = {
   className?: string;
 };
 
-/** `receita_bruta` → `Receita bruta`. */
-export const readable = (name: string): string => {
-  const words = name.replace(/[_-]+/g, ' ').trim();
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : name;
-};
+export { readable };
 
 const playbookTitle = (playbook: PlaybookView, text: DataMessages) =>
   text.playbookTitles[playbook.name] ?? readable(playbook.name);
@@ -228,26 +226,64 @@ const Overview = (props: { text: DataMessages }) => {
   );
 };
 
-const NodeBody = (props: { node: CaseNodeView; text: DataMessages }) => {
-  const { node, text } = props;
-  if (node.state === 'failed' || node.state === 'rejected') {
-    return <Notice>{node.state === 'failed' ? text.failed : text.rejected}</Notice>;
-  }
-  if (node.fields.length) {
-    return (
-      <dl className="experts-data__fields">
-        {node.fields.map((field) => {
-          const value = formatValue(field.value, text, field.options);
+type Answering = {
+  answers: UseCase;
+  /** The field being edited, as `node/name`. */
+  editing: string | null;
+  setEditing: (field: string | null) => void;
+};
+
+const Fields = (props: { node: CaseNodeView; text: DataMessages; answering: Answering }) => {
+  const { node, text, answering } = props;
+  return (
+    <dl className="experts-data__fields">
+      {node.fields.map((field) => {
+        const key = `${node.id}/${field.name}`;
+        if (answering.editing === key) {
           return (
-            <div key={field.name}>
-              <dt>{field.title ?? readable(field.name)}</dt>
-              <dd data-empty={value === null || undefined}>{value ?? text.notAnswered}</dd>
+            <div key={field.name} className="experts-data__editing">
+              <FieldEditor
+                nodeId={node.id}
+                field={field}
+                answers={answering.answers}
+                text={text}
+                onDone={() => answering.setEditing(null)}
+              />
             </div>
           );
-        })}
-      </dl>
-    );
+        }
+        const value = formatValue(field.value, text, field.options);
+        const label = fieldLabel(field);
+        return (
+          <div key={field.name}>
+            <dt>{label}</dt>
+            <dd data-empty={value === null || undefined}>
+              <span>{value ?? text.notAnswered}</span>
+              {field.editable ? (
+                <button
+                  type="button"
+                  className="experts-link experts-data__edit"
+                  aria-label={text.editField(label)}
+                  disabled={answering.answers.pending}
+                  onClick={() => answering.setEditing(key)}
+                >
+                  {text.edit}
+                </button>
+              ) : null}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+};
+
+const NodeBody = (props: { node: CaseNodeView; text: DataMessages; answering: Answering }) => {
+  const { node, text } = props;
+  if (node.state === 'failed' || (node.state === 'rejected' && node.kind !== 'confirm')) {
+    return <Notice>{node.state === 'failed' ? text.failed : text.rejected}</Notice>;
   }
+  if (node.fields.length) return <Fields node={node} text={text} answering={props.answering} />;
   if (node.presentation) return <Presentation presentation={node.presentation} text={text} />;
   const rows = outputRows(node.output, text);
   if (!rows.length) return null;
@@ -263,20 +299,41 @@ const NodeBody = (props: { node: CaseNodeView; text: DataMessages }) => {
   );
 };
 
-const Node = (props: { node: CaseNodeView; text: DataMessages }) => {
-  const { node, text } = props;
+const CONFIRMABLE = new Set(['ready', 'rejected']);
+
+const Node = (props: {
+  node: CaseNodeView;
+  text: DataMessages;
+  answering: Answering;
+  /** Why the last write or confirmation on this node was refused. */
+  refusal: ExpertsError | null;
+  onAct: () => void;
+}) => {
+  const { node, text, answering, refusal } = props;
   const labels = new Map(node.fields.map((field) => [field.name, field.title ?? readable(field.name)]));
   const missing = node.state === 'blocked' ? node.missing.map((name) => labels.get(name) ?? readable(name)) : [];
   return (
     <section className="experts-data__node" data-state={node.state} data-final={node.final || undefined}>
       <header className="experts-data__node-header">
         <h2 className="experts-data__heading">{node.title ?? readable(node.id)}</h2>
-        <span className="experts-data__state">{text.states[node.state]}</span>
+        <span className="experts-data__state">
+          {node.kind === 'confirm' && node.state === 'ready' ? text.toConfirm : text.states[node.state]}
+        </span>
       </header>
       {node.upstream ? (
         <p className="experts-data__description">{text.fromUpstream(readable(node.upstream))}</p>
       ) : null}
-      <NodeBody node={node} text={text} />
+      <div onClickCapture={props.onAct} onSubmitCapture={props.onAct}>
+        <NodeBody node={node} text={text} answering={answering} />
+        {node.kind === 'confirm' && CONFIRMABLE.has(node.state) ? (
+          <ConfirmActions node={node} answers={answering.answers} text={text} />
+        ) : null}
+      </div>
+      {refusal ? (
+        <p role="alert" className="experts-data__error">
+          {actionText(refusal, text)}
+        </p>
+      ) : null}
       {missing.length ? (
         <p className="experts-data__missing">
           {text.stillNeeded}: {missing.join(', ')}
@@ -291,6 +348,9 @@ const CaseDetail = (props: { playbookId: string; caseId: string; text: DataMessa
   const { openData, ask } = useExperts();
   const playbooks = usePlaybooks();
   const read = useCase({ playbookId: props.playbookId, caseId: props.caseId });
+  const [editing, setEditing] = useState<string | null>(null);
+  const [actedOn, setActedOn] = useState<string | null>(null);
+  const answering: Answering = { answers: read, editing, setEditing };
   const playbook = playbooks.playbooks.find((item) => item.id === props.playbookId) ?? null;
   const title = playbook ? playbookTitle(playbook, text) : null;
   const found = read.case;
@@ -334,7 +394,14 @@ const CaseDetail = (props: { playbookId: string; caseId: string; text: DataMessa
             ) : null}
           </header>
           {found.nodes.map((node) => (
-            <Node key={node.id} node={node} text={text} />
+            <Node
+              key={node.id}
+              node={node}
+              text={text}
+              answering={answering}
+              refusal={actedOn === node.id && !read.pending ? read.actionError : null}
+              onAct={() => setActedOn(node.id)}
+            />
           ))}
         </>
       ) : null}

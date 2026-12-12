@@ -190,6 +190,23 @@ export type DataMessages = {
   continueInChat: string;
   /** The first message of the conversation that continues a case. */
   continuePrompt: (args: { playbook: string; subject: string | null }) => string;
+  edit: string;
+  /** The edit button's accessible name; `field` is its label. */
+  editField: (field: string) => string;
+  save: string;
+  choose: string;
+  answerInvalid: string;
+  /** The answer moved in a conversation since it was read. */
+  conflict: string;
+  saveFailed: string;
+  /** A confirm node's state while it waits for the person. */
+  toConfirm: string;
+  approve: string;
+  reject: string;
+  rejectReason: string;
+  sendRejection: string;
+  notConfirmable: string;
+  confirmFailed: string;
   formatNumber: (value: number) => string;
   /** `currency` is an ISO 4217 code. */
   formatCurrency: (value: number, currency: string) => string;
@@ -236,6 +253,20 @@ export const DEFAULT_DATA_MESSAGES: DataMessages = {
   continueInChat: 'Continue in the conversation',
   continuePrompt: ({ playbook, subject }) =>
     subject ? `Let’s continue my ${playbook}: ${subject}.` : `Let’s continue my ${playbook}.`,
+  edit: 'Edit',
+  editField: (field) => `Edit ${field}`,
+  save: 'Save',
+  choose: 'Choose…',
+  answerInvalid: 'Check this answer: it is not accepted as it is.',
+  conflict: 'This answer changed in a conversation. Here is the one saved now.',
+  saveFailed: 'The answer could not be saved.',
+  toConfirm: 'Waiting for your approval',
+  approve: 'Approve',
+  reject: 'Reject',
+  rejectReason: 'What is wrong?',
+  sendRejection: 'Send',
+  notConfirmable: 'This step cannot be confirmed yet.',
+  confirmFailed: 'This step could not be confirmed.',
   formatNumber: (value) => new Intl.NumberFormat().format(value),
   formatCurrency: (value, currency) =>
     new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(value),

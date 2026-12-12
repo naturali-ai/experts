@@ -834,7 +834,12 @@ const monthDefinition = {
       title: 'Sales',
       kind: 'collect',
       inputs: [
-        { name: 'revenue', schema: { type: 'number', title: 'Revenue' }, description: 'What was sold' },
+        {
+          name: 'revenue',
+          schema: { type: 'number', title: 'Revenue', minimum: 0 },
+          description: 'What was sold',
+          source: 'manual',
+        },
         { name: 'discounts', schema: { type: 'number' }, required: true },
         {
           name: 'channels',
@@ -844,6 +849,11 @@ const monthDefinition = {
           },
         },
         { name: 'regime', schema: { type: 'string', enum: ['simple', 'presumed'] } },
+        {
+          name: 'month',
+          schema: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}$' },
+          source: { case: 'subject' },
+        },
       ],
     },
     {
@@ -874,6 +884,7 @@ const caseRecord = (overrides: Record<string, unknown> = {}) => ({
       inputs: [
         { name: 'revenue', value: 30000, revision: 1 },
         { name: 'discounts', value: 0, revision: 2 },
+        { name: 'month', value: '2026-10', revision: 1 },
       ],
       output: { value: { revenue: 30000, discounts: 0 }, revision: 3 },
     },
@@ -1029,16 +1040,38 @@ describe('data', () => {
                 description: 'What was sold',
                 type: 'number',
                 options: null,
+                minimum: 0,
+                maximum: null,
+                pattern: null,
+                editable: true,
                 value: 30000,
+                revision: 1,
               },
-              { name: 'discounts', title: null, description: null, type: 'number', options: null, value: 0 },
+              {
+                name: 'discounts',
+                title: null,
+                description: null,
+                type: 'number',
+                options: null,
+                minimum: null,
+                maximum: null,
+                pattern: null,
+                editable: true,
+                value: 0,
+                revision: 2,
+              },
               {
                 name: 'channels',
                 title: null,
                 description: null,
                 type: 'array',
                 options: { store: 'Physical store', online: null },
+                minimum: null,
+                maximum: null,
+                pattern: null,
+                editable: true,
                 value: null,
+                revision: null,
               },
               {
                 name: 'regime',
@@ -1046,7 +1079,25 @@ describe('data', () => {
                 description: null,
                 type: 'string',
                 options: { simple: null, presumed: null },
+                minimum: null,
+                maximum: null,
+                pattern: null,
+                editable: true,
                 value: null,
+                revision: null,
+              },
+              {
+                name: 'month',
+                title: null,
+                description: null,
+                type: 'string',
+                options: null,
+                minimum: null,
+                maximum: null,
+                pattern: '^[0-9]{4}-[0-9]{2}$',
+                editable: false,
+                value: '2026-10',
+                revision: 1,
               },
             ],
             output: null,
@@ -1128,6 +1179,184 @@ describe('data', () => {
     const created = await experts().handler(post('data/playbooks/pbk_month/cases', { subject: '2026-11' }));
     expect(created.status).toBe(401);
     expect(calls).toHaveLength(0);
+  });
+
+  describe('answering and confirming', () => {
+    const reviewDefinition = {
+      ...monthDefinition,
+      nodes: [
+        ...monthDefinition.nodes,
+        {
+          id: 'review',
+          title: 'Review',
+          kind: 'confirm',
+          inputs: [
+            { name: 'revenue', schema: { type: 'number' }, source: { node_id: 'sales', field: 'output.revenue' } },
+          ],
+        },
+      ],
+    };
+    const reviewCase = (overrides: Record<string, unknown> = {}) =>
+      caseRecord({
+        nodes: [
+          ...caseRecord().nodes,
+          { id: 'review', state: 'ready', missing: [], inputs: [{ name: 'revenue', value: 30000, revision: 3 }] },
+        ],
+        ...overrides,
+      });
+    const caseRead = (definition: unknown = reviewDefinition) => {
+      replies.push(
+        reply(200, playbookRecord('pbk_entry')),
+        reply(200, playbookRecord('pbk_month')),
+        reply(200, reviewCase()),
+        reply(200, { playbook_id: 'pbk_month', version: 2, config: { definition } }),
+      );
+    };
+
+    it('writes the person’s answers with their token and answers the case again', async () => {
+      const { cookie, handler } = await signedIn();
+      caseRead();
+      replies.push(reply(200, reviewCase()), reply(200, reviewCase({ updated_at: '2026-12-10T11:00:00.000Z' })));
+      const writes = [{ node_id: 'sales', name: 'revenue', value: 31000, expected_revision: 1 }];
+      const response = await handler.handler(
+        post('data/playbooks/pbk_month/cases/pbk_case_oct/inputs', { inputs: writes }, cookie),
+      );
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as { case: { updated_at: string } };
+      expect(body.case.updated_at).toBe('2026-12-10T11:00:00.000Z');
+      expect(calls[4]).toEqual({
+        url: `${NATURALI}/playbook-cases/pbk_case_oct/inputs`,
+        method: 'POST',
+        authorization: ACTOR_TOKEN,
+        body: { inputs: writes },
+      });
+      expect(calls[5]?.url).toBe(`${NATURALI}/playbook-cases/pbk_case_oct?actor_id=actor_ana`);
+    });
+
+    it('writes no answer to a field the person does not fill', async () => {
+      const { cookie, handler } = await signedIn();
+      for (const [round, write] of [
+        { node_id: 'sales', name: 'month', value: '2026-11', expected_revision: 1 },
+        { node_id: 'result', name: 'revenue', value: 1, expected_revision: 3 },
+        { node_id: 'review', name: 'revenue', value: 1, expected_revision: 3 },
+        { node_id: 'sales', name: 'unknown', value: 1, expected_revision: null },
+      ].entries()) {
+        // The playbooks and the definition are read once, then cached.
+        if (round === 0) caseRead();
+        else replies.push(reply(200, reviewCase()));
+        const response = await handler.handler(
+          post('data/playbooks/pbk_month/cases/pbk_case_oct/inputs', { inputs: [write] }, cookie),
+        );
+        expect(response.status).toBe(400);
+        expect(await response.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED' } });
+      }
+      expect(calls.some((call) => call.method === 'POST')).toBe(false);
+    });
+
+    it('refuses a malformed write before calling naturali', async () => {
+      const { cookie, handler } = await signedIn();
+      for (const body of [
+        {},
+        { inputs: [] },
+        { inputs: [{ node_id: 'sales', name: 'revenue', value: 1 }] },
+        { inputs: [{ node_id: 'sales', name: 'revenue', expected_revision: 1 }] },
+        { inputs: [{ node_id: 7, name: 'revenue', value: 1, expected_revision: 1 }] },
+      ]) {
+        const response = await handler.handler(
+          post('data/playbooks/pbk_month/cases/pbk_case_oct/inputs', body, cookie),
+        );
+        expect(response.status).toBe(400);
+      }
+      expect(calls).toHaveLength(0);
+    });
+
+    it('relays a conflict when the answer moved since it was read', async () => {
+      const { cookie, handler } = await signedIn();
+      caseRead();
+      replies.push(refusal(409, 'PLAYBOOK_INPUT_CONFLICT', { conflicts: [{ node_id: 'sales', name: 'revenue' }] }));
+      const response = await handler.handler(
+        post(
+          'data/playbooks/pbk_month/cases/pbk_case_oct/inputs',
+          { inputs: [{ node_id: 'sales', name: 'revenue', value: 1, expected_revision: 0 }] },
+          cookie,
+        ),
+      );
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ error: { code: 'PLAYBOOK_INPUT_CONFLICT' } });
+    });
+
+    it('answers 404 for a case of another playbook without writing', async () => {
+      const { cookie, handler } = await signedIn();
+      replies.push(
+        reply(200, playbookRecord('pbk_entry')),
+        reply(200, playbookRecord('pbk_month')),
+        reply(200, caseRecord({ playbook_id: 'pbk_entry' })),
+      );
+      const response = await handler.handler(
+        post(
+          'data/playbooks/pbk_month/cases/pbk_case_oct/inputs',
+          { inputs: [{ node_id: 'sales', name: 'revenue', value: 1, expected_revision: 1 }] },
+          cookie,
+        ),
+      );
+      expect(response.status).toBe(404);
+      expect(calls).toHaveLength(3);
+    });
+
+    it('approves or rejects a confirm node on the revisions read', async () => {
+      const { cookie, handler } = await signedIn();
+      caseRead();
+      replies.push(reply(200, reviewCase()), reply(200, reviewCase()));
+      const response = await handler.handler(
+        post(
+          'data/playbooks/pbk_month/cases/pbk_case_oct/nodes/review/confirmation',
+          { decision: 'reject', reason: ' Revenue is wrong ', expected_revisions: { revenue: 3 } },
+          cookie,
+        ),
+      );
+      expect(response.status).toBe(200);
+      expect(calls[4]).toEqual({
+        url: `${NATURALI}/playbook-cases/pbk_case_oct/nodes/review/confirmation`,
+        method: 'POST',
+        authorization: ACTOR_TOKEN,
+        body: { decision: 'reject', reason: 'Revenue is wrong', expected_revisions: { revenue: 3 } },
+      });
+    });
+
+    it('confirms only a confirm node, and a rejection needs a reason', async () => {
+      const { cookie, handler } = await signedIn();
+      caseRead();
+      const notConfirm = await handler.handler(
+        post(
+          'data/playbooks/pbk_month/cases/pbk_case_oct/nodes/sales/confirmation',
+          { decision: 'approve', expected_revisions: {} },
+          cookie,
+        ),
+      );
+      expect(notConfirm.status).toBe(400);
+      for (const body of [
+        { decision: 'maybe', expected_revisions: {} },
+        { decision: 'reject', expected_revisions: { revenue: 3 } },
+        { decision: 'approve' },
+        { decision: 'approve', expected_revisions: { revenue: 'x' } },
+      ]) {
+        const response = await handler.handler(
+          post('data/playbooks/pbk_month/cases/pbk_case_oct/nodes/review/confirmation', body, cookie),
+        );
+        expect(response.status).toBe(400);
+      }
+      expect(calls.some((call) => call.method === 'POST')).toBe(false);
+    });
+
+    it('refuses answers and confirmations to someone not signed in', async () => {
+      for (const [path, body] of [
+        ['data/playbooks/pbk_month/cases/pbk_case_oct/inputs', { inputs: [{ node_id: 'sales', name: 'revenue', value: 1, expected_revision: 1 }] }],
+        ['data/playbooks/pbk_month/cases/pbk_case_oct/nodes/review/confirmation', { decision: 'approve', expected_revisions: {} }],
+      ] as const) {
+        expect((await experts().handler(post(path, body))).status).toBe(401);
+      }
+      expect(calls).toHaveLength(0);
+    });
   });
 
   describe('opening a case', () => {

@@ -86,14 +86,21 @@ Expert's playbooks:
 | `GET /api/experts/data/playbooks/{id}/cases`           | The person's cases in one, newest first: `{ cases, next_cursor }` |
 | `GET /api/experts/data/playbooks/{id}/cases/{case_id}` | One case laid out by its playbook version: `{ case }`             |
 | `POST /api/experts/data/playbooks/{id}/cases`          | Opens the person's case on `{ subject }`: `{ case }`              |
+| `POST /api/experts/data/playbooks/{id}/cases/{case_id}/inputs` | Writes `{ inputs: [{ node_id, name, value, expected_revision }] }`: `{ case }` |
+| `POST /api/experts/data/playbooks/{id}/cases/{case_id}/nodes/{node_id}/confirmation` | `{ decision, reason?, expected_revisions }` on a confirm node: `{ case }` |
 
 A playbook is `{ id, name, description, entry, per_actor, subject }`:
 `per_actor` is a playbook with one case per person (`subject.per: actor`), and
 `subject` its `definition.subject.description`. A case's `nodes` follow its
 version's definition, each `{ id, title, kind, state, final, missing, fields,
 output, presentation, upstream }`. A collect node lists its `fields`: each
-input's `name`, value, and its schema's `title`, `type` and `options` (`enum`
-values, or the `const` of each `oneOf`/`anyOf`, with its `title`). An execute or
+input's `name`, value, `revision`, and its schema's `title`, `type`, `options`
+(`enum` values, or the `const` of each `oneOf`/`anyOf`, with its `title`),
+`minimum`, `maximum` and `pattern`. A field is `editable` when it is a collect
+node's manual input of a type the page draws (text, number, yes or no, a choice
+or several); the inputs route writes nothing else. Writes and confirmations
+carry the revisions read, so an answer changed in a conversation since is
+`409 PLAYBOOK_INPUT_CONFLICT` and nothing is written. An execute or
 upstream node carries its `output`. Definitions are read with the project key,
 since a person's token reaches no playbook; cases with the person's token, so
 naturali answers `404` for a case that is not theirs. A playbook that is not
@@ -260,7 +267,9 @@ const Ficha = () => {
 sessions, the open session, the page (`page`, `openData()`, `openMcp()`) and
 the search. `useMcp()` reads the Expert's MCP server and disconnects a client.
 `usePlaybooks()`, `useCases(playbookId)` and `useCase({ playbookId, caseId })`
-read the data routes; `useOpenCase()` opens a case and shows it. `ask(message)`
+read the data routes; `useCase` also `write`s answers and `confirm`s a confirm
+node, and reads the case again while a node is working. `useOpenCase()` opens
+a case and shows it. `ask(message)`
 opens a new conversation whose first message `<Chat/>` sends, as "Continue in
 the conversation" does for a case. It renders nothing; the layout is
 yours. With `sessionId` and `onSelectSession` your routes hold the open
