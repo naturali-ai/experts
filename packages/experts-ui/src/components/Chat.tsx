@@ -39,6 +39,14 @@ export const Chat = (props: ChatProps) => {
     end.current?.scrollIntoView?.({ block: 'end' });
   }, [chat.messages, chat.reply]);
 
+  const fresh = chat.status === 'ready' && !chat.sessionId && !chat.pending;
+  const { send } = chat;
+  useEffect(() => {
+    if (!fresh || !experts) return;
+    const asked = experts.takeAsked();
+    if (asked) void send(asked);
+  }, [experts, fresh, send]);
+
   const message = errorText(errors, chat.error?.code);
   const error = message ? (
     <p role="alert" className="experts-chat__error">

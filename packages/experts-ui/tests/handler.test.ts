@@ -1125,6 +1125,104 @@ describe('data', () => {
       const response = await experts().handler(get(path));
       expect(response.status).toBe(401);
     }
+    const created = await experts().handler(post('data/playbooks/pbk_month/cases', { subject: '2026-11' }));
+    expect(created.status).toBe(401);
     expect(calls).toHaveLength(0);
+  });
+
+  describe('opening a case', () => {
+    const playbooksRead = () =>
+      replies.push(reply(200, playbookRecord('pbk_entry')), reply(200, playbookRecord('pbk_month')));
+
+    it('opens the person’s case on the subject with their token, or answers the one they have', async () => {
+      const { cookie, handler } = await signedIn();
+      playbooksRead();
+      replies.push(reply(201, caseRecord({ id: 'pbk_case_nov', subject: '2026-11' })));
+      const response = await handler.handler(
+        post('data/playbooks/pbk_month/cases', { subject: ' 2026-11 ' }, cookie),
+      );
+      expect(response.status).toBe(201);
+      expect(await response.json()).toEqual({
+        case: {
+          id: 'pbk_case_nov',
+          playbook_id: 'pbk_month',
+          subject: '2026-11',
+          created_at: '2026-12-10T10:00:00.000Z',
+          updated_at: '2026-12-10T10:05:00.000Z',
+        },
+      });
+      expect(calls[2]).toEqual({
+        url: `${NATURALI}/playbooks/pbk_month/cases`,
+        method: 'POST',
+        authorization: ACTOR_TOKEN,
+        body: { subject: '2026-11', actor_id: 'actor_ana', reuse_existing: true },
+      });
+
+      replies.push(reply(200, caseRecord()));
+      const existing = await handler.handler(
+        post('data/playbooks/pbk_month/cases', { subject: '2026-10' }, cookie),
+      );
+      expect(existing.status).toBe(200);
+    });
+
+    it('opens the case of a playbook with one case per person on the person', async () => {
+      const { cookie, handler } = await signedIn();
+      playbooksRead();
+      replies.push(reply(201, caseRecord({ id: 'pbk_case_entry', playbook_id: 'pbk_entry', subject: 'actor_ana' })));
+      const response = await handler.handler(post('data/playbooks/pbk_entry/cases', {}, cookie));
+      expect(response.status).toBe(201);
+      expect(calls[2]?.body).toEqual({ subject: 'actor_ana', actor_id: 'actor_ana', reuse_existing: true });
+    });
+
+    it('asks for the subject before opening a case', async () => {
+      const { cookie, handler } = await signedIn();
+      playbooksRead();
+      for (const body of [{}, { subject: '  ' }, { subject: 7 }, { subject: 'x'.repeat(201) }]) {
+        const response = await handler.handler(post('data/playbooks/pbk_month/cases', body, cookie));
+        expect(response.status).toBe(400);
+        expect(await response.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED' } });
+      }
+      expect(calls).toHaveLength(2);
+    });
+
+    it('answers 404 for a playbook that is not the Expert’s', async () => {
+      const { cookie, handler } = await signedIn();
+      playbooksRead();
+      const response = await handler.handler(
+        post('data/playbooks/pbk_other/cases', { subject: 'x' }, cookie),
+      );
+      expect(response.status).toBe(404);
+      expect(calls).toHaveLength(2);
+    });
+
+    it('names the playbook whose case comes first', async () => {
+      const { cookie, handler } = await signedIn();
+      playbooksRead();
+      replies.push(
+        refusal(400, 'PLAYBOOK_CASE_UPSTREAM_INVALID', { upstream: 'onboarding', playbook_id: 'pbk_entry' }),
+      );
+      const response = await handler.handler(
+        post('data/playbooks/pbk_month/cases', { subject: '2026-11' }, cookie),
+      );
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({
+        error: {
+          code: 'PLAYBOOK_CASE_UPSTREAM_INVALID',
+          message: 'PLAYBOOK_CASE_UPSTREAM_INVALID message',
+          playbook_id: 'pbk_entry',
+        },
+      });
+    });
+
+    it('relays naturali’s refusal of a subject', async () => {
+      const { cookie, handler } = await signedIn();
+      playbooksRead();
+      replies.push(refusal(400, 'VALIDATION_FAILED', { field: 'subject' }));
+      const response = await handler.handler(
+        post('data/playbooks/pbk_month/cases', { subject: 'novembro' }, cookie),
+      );
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED' } });
+    });
   });
 });

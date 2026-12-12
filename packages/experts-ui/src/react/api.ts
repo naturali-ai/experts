@@ -1,4 +1,10 @@
-export type ExpertsError = { status: number; code: string; message: string };
+export type ExpertsError = {
+  status: number;
+  code: string;
+  message: string;
+  /** The playbook a refusal names, such as the one whose case comes first. */
+  playbookId?: string;
+};
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ExpertsError };
 
@@ -18,7 +24,16 @@ const readError = async (response: Response): Promise<ExpertsError> => {
         'message' in body.error && typeof body.error.message === 'string'
           ? body.error.message
           : body.error.code;
-      return { status: response.status, code: body.error.code, message };
+      const playbookId =
+        'playbook_id' in body.error && typeof body.error.playbook_id === 'string'
+          ? body.error.playbook_id
+          : undefined;
+      return {
+        status: response.status,
+        code: body.error.code,
+        message,
+        ...(playbookId ? { playbookId } : {}),
+      };
     }
   } catch {
     // Falls through to the generic error below.

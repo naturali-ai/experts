@@ -480,6 +480,94 @@ describe('the data page', () => {
     expect(called()).toContain('GET data/playbooks/pbk_month/cases/pbk_case_x');
   });
 
+  it('opens a case on the subject the person names and shows it', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', '/?view=data');
+    routes['GET session'] = [signedIn];
+    routes['GET chat/sessions'] = [{ status: 200, body: { sessions: [], next_cursor: null } }];
+    routes['GET data/playbooks'] = [playbooks, playbooks];
+    routes['GET data/playbooks/pbk_entry/cases'] = [{ status: 200, body: { cases: [], next_cursor: null } }];
+    routes['GET data/playbooks/pbk_month/cases'] = [{ status: 200, body: { cases: [], next_cursor: null } }];
+    routes['POST data/playbooks/pbk_month/cases'] = [
+      {
+        status: 400,
+        body: {
+          error: { code: 'PLAYBOOK_CASE_UPSTREAM_INVALID', message: 'x', playbook_id: 'pbk_entry' },
+        },
+      },
+      { status: 201, body: { case: caseSummary('pbk_case_oct', 'pbk_month', '2026-10') } },
+    ];
+    routes['GET data/playbooks/pbk_month/cases/pbk_case_oct'] = [{ status: 200, body: { case: october } }];
+    render(<ExpertsApp messages={{ data: { playbookTitles: { onboarding: 'Your business' } } }} />);
+
+    const month = (await screen.findByRole('heading', { name: 'Monthly result' })).closest('section');
+    if (!month) throw new Error('no section');
+    await user.click(within(month).getByRole('button', { name: 'New' }));
+    await user.type(within(month).getByLabelText('The month'), ' 2026-10 {Enter}');
+    expect((await within(month).findByRole('alert')).textContent).toBe('Start Your business first.');
+    await user.click(within(month).getByRole('button', { name: 'Open' }));
+
+    expect(await screen.findByRole('heading', { name: '2026-10' })).toBeTruthy();
+    expect(window.location.search).toBe('?view=data&playbook=pbk_month&case=pbk_case_oct');
+    expect(requests.filter((r) => r.method === 'POST').map((r) => r.body)).toEqual([
+      { subject: '2026-10' },
+      { subject: '2026-10' },
+    ]);
+  });
+
+  it('starts the case of a playbook with one case per person', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', '/?view=data');
+    routes['GET session'] = [signedIn];
+    routes['GET chat/sessions'] = [{ status: 200, body: { sessions: [], next_cursor: null } }];
+    routes['GET data/playbooks'] = [playbooks, playbooks];
+    routes['GET data/playbooks/pbk_entry/cases'] = [{ status: 200, body: { cases: [], next_cursor: null } }];
+    routes['GET data/playbooks/pbk_month/cases'] = [{ status: 200, body: { cases: [], next_cursor: null } }];
+    routes['POST data/playbooks/pbk_entry/cases'] = [
+      { status: 201, body: { case: caseSummary('pbk_case_me', 'pbk_entry', 'actor_ana') } },
+    ];
+    routes['GET data/playbooks/pbk_entry/cases/pbk_case_me'] = [
+      { status: 200, body: { case: { ...october, id: 'pbk_case_me', playbook_id: 'pbk_entry', subject: 'actor_ana' } } },
+    ];
+    render(<ExpertsApp />);
+
+    const entry = (await screen.findByRole('heading', { name: 'Onboarding' })).closest('section');
+    if (!entry) throw new Error('no section');
+    expect(within(entry).queryByRole('button', { name: 'New' })).toBeNull();
+    await user.click(within(entry).getByRole('button', { name: 'Start' }));
+    expect(window.location.search).toBe('?view=data&playbook=pbk_entry&case=pbk_case_me');
+    expect(requests.find((r) => r.method === 'POST')?.body).toEqual({});
+  });
+
+  it('continues a case in a new conversation that asks about it', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', '/?view=data&playbook=pbk_month&case=pbk_case_oct');
+    routes['GET session'] = [signedIn];
+    routes['GET chat/sessions'] = [
+      { status: 200, body: { sessions: [], next_cursor: null } },
+      { status: 200, body: { sessions: [session('sess_new', 'Monthly result')], next_cursor: null } },
+    ];
+    routes['GET data/playbooks'] = [playbooks];
+    routes['GET data/playbooks/pbk_month/cases/pbk_case_oct'] = [{ status: 200, body: { case: october } }];
+    routes['POST chat/sessions'] = [{ status: 201, body: { session: session('sess_new', 'Monthly result') } }];
+    routes['POST chat/sessions/sess_new/messages'] = [
+      streamed(['text', { text: 'What was the freight?' }], ['done', { status: 'completed' }]),
+    ];
+    routes['GET chat/sessions/sess_new/messages'] = [
+      history([
+        { id: 'doc_1', role: 'user', content: 'Let’s continue my Monthly result: 2026-10.' },
+        { id: 'doc_2', role: 'assistant', content: 'What was the freight?' },
+      ]),
+    ];
+    render(<ExpertsApp />);
+
+    await user.click(await screen.findByRole('button', { name: 'Continue in the conversation' }));
+    expect(await screen.findByText('What was the freight?')).toBeTruthy();
+    expect(window.location.search).toBe('?session=sess_new');
+    const sent = requests.filter((r) => r.path === 'chat/sessions/sess_new/messages' && r.method === 'POST');
+    expect(sent.map((r) => r.body)).toEqual([{ message: 'Let’s continue my Monthly result: 2026-10.' }]);
+  });
+
   it('leaves the data page out when its link is removed', async () => {
     window.history.replaceState(null, '', '/?view=data');
     routes['GET session'] = [signedIn];

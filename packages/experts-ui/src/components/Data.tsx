@@ -1,11 +1,14 @@
 'use client';
 
+import { useId, useState, type FormEvent } from 'react';
 import {
   useCase,
   useCases,
   useExperts,
+  useOpenCase,
   usePlaybooks,
   type CaseNodeView,
+  type ExpertsError,
   type PlaybookView,
 } from '../react/index.js';
 import { BackIcon } from './icons.js';
@@ -66,13 +69,103 @@ const Notice = (props: { children: string; alert?: boolean }) => (
   </p>
 );
 
-const CaseList = (props: { playbook: PlaybookView; text: DataMessages }) => {
+const openError = (error: ExpertsError, playbooks: PlaybookView[], text: DataMessages) => {
+  const first = error.playbookId
+    ? playbooks.find((playbook) => playbook.id === error.playbookId)
+    : undefined;
+  return error.code === 'PLAYBOOK_CASE_UPSTREAM_INVALID' && first
+    ? text.startFirst(playbookTitle(first, text))
+    : text.openFailed;
+};
+
+const NewCase = (props: { playbook: PlaybookView; playbooks: PlaybookView[]; text: DataMessages }) => {
+  const { playbook, playbooks, text } = props;
+  const opening = useOpenCase();
+  const [editing, setEditing] = useState(false);
+  const [subject, setSubject] = useState('');
+  const id = useId();
+  const error = opening.error ? (
+    <p role="alert" className="experts-data__error">
+      {openError(opening.error, playbooks, text)}
+    </p>
+  ) : null;
+
+  if (playbook.per_actor) {
+    return (
+      <div className="experts-data__new">
+        <button
+          type="button"
+          className="experts-button"
+          disabled={opening.pending}
+          onClick={() => void opening.open({ playbookId: playbook.id })}
+        >
+          {text.start}
+        </button>
+        {error}
+      </div>
+    );
+  }
+  if (!editing) {
+    return (
+      <div className="experts-data__new">
+        <button type="button" className="experts-link" onClick={() => setEditing(true)}>
+          {text.newCase}
+        </button>
+      </div>
+    );
+  }
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (subject.trim()) void opening.open({ playbookId: playbook.id, subject });
+  };
+  return (
+    <form className="experts-data__new" onSubmit={submit}>
+      <label className="experts-label" htmlFor={id}>
+        {playbook.subject ?? text.subject}
+      </label>
+      <input
+        id={id}
+        className="experts-input"
+        value={subject}
+        maxLength={200}
+        autoFocus
+        onChange={(event) => setSubject(event.target.value)}
+      />
+      <div className="experts-data__actions">
+        <button
+          type="submit"
+          className="experts-button"
+          disabled={opening.pending || !subject.trim()}
+        >
+          {text.open}
+        </button>
+        <button type="button" className="experts-link" onClick={() => setEditing(false)}>
+          {text.cancel}
+        </button>
+      </div>
+      {error}
+    </form>
+  );
+};
+
+const CaseList = (props: { playbook: PlaybookView; playbooks: PlaybookView[]; text: DataMessages }) => {
   const { openData } = useExperts();
-  const { playbook, text } = props;
+  const { playbook, playbooks, text } = props;
   const cases = useCases(playbook.id);
   if (cases.status === 'loading') return <Notice>{text.loading}</Notice>;
   if (cases.status === 'unavailable') return <Notice alert>{text.unavailable}</Notice>;
-  if (!cases.cases.length) return <Notice>{text.noCases}</Notice>;
+  const newCase =
+    !playbook.per_actor || !cases.cases.length ? (
+      <NewCase playbook={playbook} playbooks={playbooks} text={text} />
+    ) : null;
+  if (!cases.cases.length) {
+    return (
+      <>
+        {playbook.per_actor ? null : <Notice>{text.noCases}</Notice>}
+        {newCase}
+      </>
+    );
+  }
   const shown = playbook.per_actor ? cases.cases.slice(0, 1) : cases.cases;
   return (
     <>
@@ -106,6 +199,7 @@ const CaseList = (props: { playbook: PlaybookView; text: DataMessages }) => {
           {text.loadMore}
         </button>
       ) : null}
+      {newCase}
     </>
   );
 };
@@ -127,7 +221,7 @@ const Overview = (props: { text: DataMessages }) => {
           {playbook.description ? (
             <p className="experts-data__description">{playbook.description}</p>
           ) : null}
-          <CaseList playbook={playbook} text={text} />
+          <CaseList playbook={playbook} playbooks={playbooks.playbooks} text={text} />
         </section>
       ))}
     </>
@@ -194,7 +288,7 @@ const Node = (props: { node: CaseNodeView; text: DataMessages }) => {
 
 const CaseDetail = (props: { playbookId: string; caseId: string; text: DataMessages }) => {
   const { text } = props;
-  const { openData } = useExperts();
+  const { openData, ask } = useExperts();
   const playbooks = usePlaybooks();
   const read = useCase({ playbookId: props.playbookId, caseId: props.caseId });
   const playbook = playbooks.playbooks.find((item) => item.id === props.playbookId) ?? null;
@@ -219,6 +313,24 @@ const CaseDetail = (props: { playbookId: string; caseId: string; text: DataMessa
               <p className="experts-data__intro">
                 {text.updated} {text.formatDate(found.updated_at)}
               </p>
+            ) : null}
+            {title ? (
+              <div className="experts-data__actions">
+                <button
+                  type="button"
+                  className="experts-button"
+                  onClick={() =>
+                    ask(
+                      text.continuePrompt({
+                        playbook: title,
+                        subject: playbook?.per_actor ? null : found.subject,
+                      }),
+                    )
+                  }
+                >
+                  {text.continueInChat}
+                </button>
+              </div>
             ) : null}
           </header>
           {found.nodes.map((node) => (

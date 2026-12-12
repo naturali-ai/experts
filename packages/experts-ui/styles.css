@@ -1016,6 +1016,31 @@
   list-style: none;
 }
 
+.experts-data__new {
+  display: grid;
+  gap: 8px;
+  max-width: 24rem;
+}
+
+.experts-data__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.experts-data__header .experts-data__actions {
+  margin-top: 8px;
+}
+
+.experts-data__error {
+  margin: 0;
+  padding-left: 12px;
+  font-size: 0.875rem;
+  color: var(--experts-color-error);
+  border-left: 2px solid var(--experts-color-accent);
+}
+
 .experts-data__fields {
   display: grid;
   margin: 0;

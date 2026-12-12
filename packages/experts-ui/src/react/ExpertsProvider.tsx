@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -49,6 +50,10 @@ export type ExpertsContextValue = {
   page: ExpertsPage;
   /** Shows the person's data: one case, or every playbook without one. */
   openData: (target?: { playbookId: string; caseId: string } | null) => void;
+  /** Opens a new conversation whose first message is `message`, sent by the chat. */
+  ask: (message: string) => void;
+  /** The message `ask` left for the chat, handed over once. */
+  takeAsked: () => string | null;
   /** The session search, shared by the parts that filter by it. */
   query: string;
   setQuery: (query: string) => void;
@@ -131,6 +136,20 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
     });
   }, []);
 
+  const asked = useRef<string | null>(null);
+  const ask = useCallback(
+    (message: string) => {
+      asked.current = message;
+      selectSession(null);
+    },
+    [selectSession],
+  );
+  const takeAsked = useCallback(() => {
+    const message = asked.current;
+    asked.current = null;
+    return message;
+  }, []);
+
   const { add, refresh } = sessions;
   const sessionOpened = useCallback(
     (session: SessionSummary) => {
@@ -160,10 +179,25 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       sessionOpened,
       page,
       openData,
+      ask,
+      takeAsked,
       query,
       setQuery,
     }),
-    [auth, basePath, openData, page, query, selectSession, session, sessionId, sessionOpened, sessions],
+    [
+      ask,
+      auth,
+      basePath,
+      openData,
+      page,
+      query,
+      selectSession,
+      session,
+      sessionId,
+      sessionOpened,
+      sessions,
+      takeAsked,
+    ],
   );
 
   return <ExpertsContext.Provider value={value}>{props.children}</ExpertsContext.Provider>;

@@ -182,6 +182,20 @@ export type DataMessages = {
   >;
   failed: string;
   rejected: string;
+  /** Opens a case in a playbook with a case per subject. */
+  newCase: string;
+  /** Opens the case of a playbook with one case per person. */
+  start: string;
+  /** The subject field's label when the playbook does not describe it. */
+  subject: string;
+  open: string;
+  cancel: string;
+  openFailed: string;
+  /** A playbook's case must exist first; `playbook` is its title. */
+  startFirst: (playbook: string) => string;
+  continueInChat: string;
+  /** The first message of the conversation that continues a case. */
+  continuePrompt: (args: { playbook: string; subject: string | null }) => string;
   formatNumber: (value: number) => string;
   /** `currency` is an ISO 4217 code. */
   formatCurrency: (value: number, currency: string) => string;
@@ -218,6 +232,16 @@ export const DEFAULT_DATA_MESSAGES: DataMessages = {
   },
   failed: 'This step could not be completed. Ask the expert about it in a conversation.',
   rejected: 'This step was rejected. Ask the expert about it in a conversation.',
+  newCase: 'New',
+  start: 'Start',
+  subject: 'Name',
+  open: 'Open',
+  cancel: 'Cancel',
+  openFailed: 'The case could not be opened.',
+  startFirst: (playbook) => `Start ${playbook} first.`,
+  continueInChat: 'Continue in the conversation',
+  continuePrompt: ({ playbook, subject }) =>
+    subject ? `Let’s continue my ${playbook}: ${subject}.` : `Let’s continue my ${playbook}.`,
   formatNumber: (value) => new Intl.NumberFormat().format(value),
   formatCurrency: (value, currency) =>
     new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(value),
