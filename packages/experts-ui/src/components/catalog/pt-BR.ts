@@ -180,7 +180,7 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.consent.intro': '{client} quer usar o especialista em seu nome, como {email}.',
   'experts.consent.introNoEmail': '{client} quer usar o especialista em seu nome.',
   'experts.consent.actionsTitle': 'Ele poderá',
-  'experts.consent.note': 'Só os seus dados. Você pode desconectar quando quiser em Conectar a uma IA. Depois de responder, você volta para {host}.',
+  'experts.consent.note': 'Só os seus dados. Você pode desconectar quando quiser em {page}. Depois de responder, você volta para {host}.',
   'experts.consent.allow': 'Autorizar',
   'experts.consent.allowing': 'Autorizando…',
   'experts.consent.cancel': 'Cancelar',
