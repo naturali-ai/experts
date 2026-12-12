@@ -2,6 +2,8 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EN } from '../src/components/catalog/en.js';
+import { PT_BR } from '../src/components/catalog/pt-BR.js';
 import { ExpertsApp, McpConsent } from '../src/components/index.js';
 
 type Route = { status: number; body?: unknown };
@@ -128,5 +130,20 @@ describe('allowing an AI client', () => {
     );
     expect(await screen.findByRole('heading', { name: 'Autorizar Claude' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Autorizar' })).toBeTruthy();
+  });
+
+  it.each([
+    ['en', EN['experts.mcp.title']],
+    ['pt-BR', PT_BR['experts.mcp.title']],
+  ])('names the MCP page by its title in %s', async (locale, title) => {
+    routes['GET session'] = [signedIn];
+    routes[`GET mcp/consent/${REQUEST_ID}`] = [consent];
+    render(
+      <ExpertsApp
+        locale={locale}
+        components={{ McpConsentPage: () => <McpConsent navigate={vi.fn()} /> }}
+      />,
+    );
+    expect(await screen.findByText(new RegExp(` ${title}\\. `))).toBeTruthy();
   });
 });

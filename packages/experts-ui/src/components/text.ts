@@ -223,7 +223,7 @@ export const consentText = ({ t }: Catalog): McpConsentMessages => ({
       ? t('experts.consent.intro', { client, email })
       : t('experts.consent.introNoEmail', { client }),
   actionsTitle: t('experts.consent.actionsTitle'),
-  note: (host) => t('experts.consent.note', { host }),
+  note: (host) => t('experts.consent.note', { host, page: t('experts.mcp.title') }),
   allow: t('experts.consent.allow'),
   allowing: t('experts.consent.allowing'),
   cancel: t('experts.consent.cancel'),

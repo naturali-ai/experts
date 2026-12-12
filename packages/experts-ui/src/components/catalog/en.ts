@@ -178,7 +178,7 @@ export const EN = {
   'experts.consent.intro': '{client} wants to use the expert on your behalf, as {email}.',
   'experts.consent.introNoEmail': '{client} wants to use the expert on your behalf.',
   'experts.consent.actionsTitle': 'It will be able to',
-  'experts.consent.note': 'Only your data. You can disconnect it at any time in Connect an AI. After you answer, you go back to {host}.',
+  'experts.consent.note': 'Only your data. You can disconnect it at any time in {page}. After you answer, you go back to {host}.',
   'experts.consent.allow': 'Allow',
   'experts.consent.allowing': 'Allowing…',
   'experts.consent.cancel': 'Cancel',
