@@ -11,13 +11,18 @@ export type StoredSession = {
   refreshExpiresAt: number;
   /** The address the person signed in with. */
   email?: string;
+  /** How a provider names the person, for one who signed in without an address. */
+  name?: string;
 };
+
+export type Identity = { email: string | null; name: string | null };
 
 export type SessionResult =
   | {
       signedIn: true;
       actorId: string;
       email: string | null;
+      name: string | null;
       accessToken: string;
       /** A `Set-Cookie` value to send back, when the tokens were refreshed. */
       setCookie: string | null;
@@ -48,7 +53,8 @@ const isStoredSession = (value: unknown): value is StoredSession =>
   typeof value.refreshToken === 'string' &&
   'refreshExpiresAt' in value &&
   typeof value.refreshExpiresAt === 'number' &&
-  (!('email' in value) || typeof value.email === 'string');
+  (!('email' in value) || typeof value.email === 'string') &&
+  (!('name' in value) || typeof value.name === 'string');
 
 export const createSessionStore = (args: {
   secret: string;
@@ -74,10 +80,11 @@ export const createSessionStore = (args: {
       secure: args.secureCookie,
     });
 
-  const fromTokens = (tokens: Tokens, email: string | null): StoredSession => {
+  const fromTokens = (tokens: Tokens, identity: Identity): StoredSession => {
     const now = Date.now();
     return {
-      ...(email ? { email } : {}),
+      ...(identity.email ? { email: identity.email } : {}),
+      ...(identity.name ? { name: identity.name } : {}),
       v: 1,
       actorId: tokens.actorId,
       accessToken: tokens.accessToken,
@@ -87,8 +94,8 @@ export const createSessionStore = (args: {
     };
   };
 
-  const sessionCookie = async (tokens: Tokens, email: string | null): Promise<string> => {
-    const session = fromTokens(tokens, email);
+  const sessionCookie = async (tokens: Tokens, identity: Identity): Promise<string> => {
+    const session = fromTokens(tokens, identity);
     const value = await seal({ key: await key, value: session, context: args.cookieName });
     return serializeCookie({
       name: args.cookieName,
@@ -121,11 +128,12 @@ export const createSessionStore = (args: {
     if (!isStoredSession(stored) || stored.refreshExpiresAt <= now) {
       return { signedIn: false, setCookie: clearCookie() };
     }
+    const identity = { email: stored.email ?? null, name: stored.name ?? null };
     if (stored.accessExpiresAt - EXPIRY_SKEW_MS > now) {
       return {
         signedIn: true,
         actorId: stored.actorId,
-        email: stored.email ?? null,
+        ...identity,
         accessToken: stored.accessToken,
         setCookie: null,
       };
@@ -135,9 +143,9 @@ export const createSessionStore = (args: {
     return {
       signedIn: true,
       actorId: refreshed.value.actorId,
-      email: stored.email ?? null,
+      ...identity,
       accessToken: refreshed.value.accessToken,
-      setCookie: await sessionCookie(refreshed.value, stored.email ?? null),
+      setCookie: await sessionCookie(refreshed.value, identity),
     };
   };
 

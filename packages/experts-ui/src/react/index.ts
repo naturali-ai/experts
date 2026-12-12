@@ -2,6 +2,8 @@ export {
   useSignIn,
   type SignInStatus,
   type SignedInActor,
+  type SignInMethods,
+  type SignInProviderOption,
   type UseSignIn,
   type UseSignInOptions,
 } from './useSignIn.js';

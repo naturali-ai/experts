@@ -33,7 +33,8 @@ const Standalone = (props: SignInProps) => {
 };
 
 /**
- * The email-and-code form. Inside `<ExpertsProvider>` it signs in the
+ * The sign-in card: a button per provider the handler names, then the
+ * email-and-code form when the handler allows it. Inside `<ExpertsProvider>` it signs in the
  * provider's person; on its own it keeps its own state.
  */
 export const SignIn = (props: SignInProps) => {
@@ -135,9 +136,38 @@ const SignInView = (props: ViewProps) => {
     );
   }
 
+  const { providers, email: emailSignIn } = signIn.methods;
+  const providerButtons = providers.map((provider) => (
+    <button
+      key={provider.id}
+      type="button"
+      className="experts-button experts-sign-in__provider"
+      disabled={signIn.pending}
+      onClick={() => signIn.continueWith(provider.id)}
+    >
+      {signIn.pending ? text.redirecting : text.continueWith(provider.name)}
+    </button>
+  ));
+
+  if (!emailSignIn) {
+    return (
+      <div className={className}>
+        <h2 className="experts-sign-in__title">{text.title}</h2>
+        {error}
+        {providerButtons}
+      </div>
+    );
+  }
+
   return (
     <form className={className} onSubmit={(event) => void onSendCode(event)}>
       <h2 className="experts-sign-in__title">{text.title}</h2>
+      {providers.length > 0 ? (
+        <>
+          {providerButtons}
+          <p className="experts-sign-in__or">{text.or}</p>
+        </>
+      ) : null}
       <p className="experts-sign-in__notice">{text.intro}</p>
       <label className="experts-field">
         <span className="experts-field__label">{text.emailLabel}</span>
@@ -148,7 +178,7 @@ const SignInView = (props: ViewProps) => {
           type="email"
           autoComplete="email"
           required
-          autoFocus
+          autoFocus={providers.length === 0}
           placeholder={text.emailPlaceholder}
           value={emailInput}
           onChange={(event) => setEmailInput(event.target.value)}

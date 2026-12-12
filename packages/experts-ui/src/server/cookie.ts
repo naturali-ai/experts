@@ -19,10 +19,12 @@ export const serializeCookie = (args: {
   value: string;
   maxAgeSeconds: number;
   secure: boolean;
+  /** Default `/`. */
+  path?: string;
 }): string =>
   [
     `${args.name}=${args.value}`,
-    'Path=/',
+    `Path=${args.path ?? '/'}`,
     `Max-Age=${Math.max(0, Math.round(args.maxAgeSeconds))}`,
     'HttpOnly',
     'SameSite=Lax',

@@ -9,7 +9,14 @@ export type SignedInActor = {
   id: string;
   /** The address the person signed in with; `null` when the session does not carry it. */
   email: string | null;
+  /** How the provider they signed in with names them, such as `@ana`; else `null`. */
+  name: string | null;
 };
+
+export type SignInProviderOption = { id: string; name: string };
+
+/** How the handler lets people sign in. */
+export type SignInMethods = { email: boolean; providers: SignInProviderOption[] };
 
 export type UseSignInOptions = {
   /** Where `createExpertsHandler` is mounted. Default `/api/experts`. */
@@ -24,6 +31,9 @@ export type UseSignIn = {
   actor: SignedInActor | null;
   pending: boolean;
   error: ExpertsError | null;
+  methods: SignInMethods;
+  /** Sends the browser to the provider; it comes back to the current page. */
+  continueWith: (providerId: string) => void;
   sendCode: (email: string) => Promise<boolean>;
   resendCode: () => Promise<boolean>;
   verifyCode: (code: string) => Promise<boolean>;
@@ -32,6 +42,21 @@ export type UseSignIn = {
 };
 
 type ActorBody = { actor: SignedInActor | null };
+type SessionBody = ActorBody & { sign_in?: SignInMethods };
+
+const DEFAULT_METHODS: SignInMethods = { email: true, providers: [] };
+const ERROR_PARAM = 'sign_in_error';
+
+/** The refusal a provider sign-in returned with, taken off the URL. */
+const takeReturnedError = (): ExpertsError | null => {
+  if (typeof window === 'undefined') return null;
+  const url = new URL(window.location.href);
+  const code = url.searchParams.get(ERROR_PARAM);
+  if (!code) return null;
+  url.searchParams.delete(ERROR_PARAM);
+  window.history.replaceState(window.history.state, '', url);
+  return { status: 400, code, message: code };
+};
 
 export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
   const basePath = (options.basePath ?? '/api/experts').replace(/\/+$/, '');
@@ -40,6 +65,7 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
   const [actor, setActor] = useState<SignedInActor | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ExpertsError | null>(null);
+  const [methods, setMethods] = useState<SignInMethods>(DEFAULT_METHODS);
   const callbacks = useRef(options);
   useEffect(() => {
     callbacks.current = options;
@@ -47,9 +73,12 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
 
   useEffect(() => {
     let active = true;
-    void callExperts<ActorBody>({ basePath, path: 'session', method: 'GET' }).then((result) => {
+    const returned = takeReturnedError();
+    void callExperts<SessionBody>({ basePath, path: 'session', method: 'GET' }).then((result) => {
       if (!active) return;
+      if (returned) setError(returned);
       const current = result.ok ? result.data.actor : null;
+      if (result.ok && result.data.sign_in) setMethods(result.data.sign_in);
       setActor(current);
       setStatus((previous) =>
         previous !== 'loading' ? previous : current ? 'signed-in' : 'signed-out',
@@ -112,6 +141,28 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
 
   const resendCode = useCallback(() => sendTo(email), [sendTo, email]);
 
+  // Back from the provider's page, a page restored from the back-forward cache
+  // would still be waiting on it.
+  useEffect(() => {
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) setPending(false);
+    };
+    window.addEventListener('pageshow', restored);
+    return () => window.removeEventListener('pageshow', restored);
+  }, []);
+
+  const continueWith = useCallback(
+    (providerId: string) => {
+      setPending(true);
+      setError(null);
+      const next = `${window.location.pathname}${window.location.search}`;
+      window.location.assign(
+        `${basePath}/sign-in/oauth/${encodeURIComponent(providerId)}?next=${encodeURIComponent(next)}`,
+      );
+    },
+    [basePath],
+  );
+
   const changeEmail = useCallback(() => {
     setError(null);
     setStatus('signed-out');
@@ -133,6 +184,8 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
     actor,
     pending,
     error,
+    methods,
+    continueWith,
     sendCode: sendTo,
     resendCode,
     verifyCode,
