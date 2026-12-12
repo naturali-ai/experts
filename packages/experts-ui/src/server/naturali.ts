@@ -36,11 +36,15 @@ const readTokens = (args: {
   return { actorId, accessToken, refreshToken, expiresIn, refreshExpiresAt };
 };
 
+/** The MCP server the Expert serves the person, once its deploy generated it. */
+export type ExpertMcp = { serverId: string; actions: string[] };
+
 export type ExpertIds = {
   agentId: string;
   actorPolicyId: string;
   /** The entry playbook first, then the others, without repeats. */
   playbookIds: string[];
+  mcp: ExpertMcp | null;
 };
 
 const readPlaybookIds = (data: object): string[] => {
@@ -48,6 +52,16 @@ const readPlaybookIds = (data: object): string[] => {
   const others = 'playbook_ids' in data && Array.isArray(data.playbook_ids) ? data.playbook_ids : [];
   const ids = [entry, ...others].filter((id): id is string => typeof id === 'string' && !!id);
   return [...new Set(ids)];
+};
+
+const readMcp = (data: object, generated: object): ExpertMcp | null => {
+  const serverId = 'mcp_server_id' in generated ? generated.mcp_server_id : undefined;
+  const mcp = 'mcp' in data ? data.mcp : undefined;
+  if (typeof serverId !== 'string' || !serverId || !isRecord(mcp) || !Array.isArray(mcp.actions)) {
+    return null;
+  }
+  const actions = mcp.actions.filter((action): action is string => typeof action === 'string');
+  return { serverId, actions };
 };
 
 // `null` until the Expert's deploy has generated both.
@@ -59,7 +73,54 @@ const readExpert = (data: unknown): ExpertIds | null => {
   const actorPolicyId = 'actor_policy_id' in generated ? generated.actor_policy_id : undefined;
   if (typeof agentId !== 'string' || !agentId) return null;
   if (typeof actorPolicyId !== 'string' || !actorPolicyId) return null;
-  return { agentId, actorPolicyId, playbookIds: readPlaybookIds(data) };
+  return {
+    agentId,
+    actorPolicyId,
+    playbookIds: readPlaybookIds(data),
+    mcp: readMcp(data, generated),
+  };
+};
+
+export type McpServerRead = { url: string; title: string | null };
+
+const readMcpServer = (data: unknown): McpServerRead | null => {
+  if (!isRecord(data) || typeof data.url !== 'string' || !data.url) return null;
+  const title = typeof data.title === 'string' && data.title ? data.title : null;
+  return { url: data.url, title };
+};
+
+export type GrantRead = {
+  id: string;
+  actorId: string;
+  clientName: string | null;
+  createdAt: string | null;
+  lastUsedAt: string | null;
+};
+
+// The SDK types these as `Date`; the wire carries ISO strings.
+const isoOf = (value: unknown): string | null => {
+  if (value instanceof Date) return value.toISOString();
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : null;
+};
+
+const readGrant = (value: unknown): GrantRead | null => {
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.actor_id !== 'string') {
+    return null;
+  }
+  return {
+    id: value.id,
+    actorId: value.actor_id,
+    clientName: typeof value.client_name === 'string' && value.client_name ? value.client_name : null,
+    createdAt: isoOf(value.created_at),
+    lastUsedAt: isoOf(value.last_used_at),
+  };
+};
+
+const readGrants = (data: unknown): { grants: GrantRead[]; nextCursor: string | null } | null => {
+  if (!isRecord(data) || !Array.isArray(data.data)) return null;
+  const grants = data.data.map(readGrant).filter((grant): grant is GrantRead => grant !== null);
+  const nextCursor = typeof data.next_cursor === 'string' && data.next_cursor ? data.next_cursor : null;
+  return { grants, nextCursor };
 };
 
 // Every call here carries the project API key; nothing else in the package
@@ -86,6 +147,33 @@ export const createNaturali = (args: { apiKey: string; projectId: string }) => {
           }),
         read: (data) =>
           isRecord(data) && isRecord(data.config) ? readDefinition(data.config.definition) : null,
+      }),
+    getMcpServer: (mcpServerId: string) =>
+      call({
+        run: () =>
+          client.mcpServers.getMcpServer({ path: { ...path, mcp_server_id: mcpServerId } }),
+        read: readMcpServer,
+      }),
+    listGrants: (args: { mcpServerId: string; actorId: string; cursor: string | null }) =>
+      call({
+        run: () =>
+          client.mcpServers.listMcpServerGrants({
+            path: { ...path, mcp_server_id: args.mcpServerId },
+            query: {
+              actor_id: args.actorId,
+              limit: 100,
+              ...(args.cursor ? { cursor: args.cursor } : {}),
+            },
+          }),
+        read: readGrants,
+      }),
+    revokeGrant: (args: { mcpServerId: string; grantId: string }) =>
+      call({
+        run: () =>
+          client.mcpServers.revokeMcpServerGrant({
+            path: { ...path, mcp_server_id: args.mcpServerId, grant_id: args.grantId },
+          }),
+        read: () => true as const,
       }),
     sendCode: (body: { email: string }) =>
       call({

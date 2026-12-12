@@ -3,6 +3,7 @@ import { createChat, type ChatSession } from './chat.js';
 import { MIN_SECRET_LENGTH } from './crypto.js';
 import { errorResponse, json } from './errors.js';
 import { createDataRoutes } from './dataRoutes.js';
+import { createMcpRoutes } from './mcpRoutes.js';
 import { createNaturali, type ExpertIds } from './naturali.js';
 import type { Refusal } from './sdk.js';
 import { createSessionStore, type SessionResult } from './session.js';
@@ -87,15 +88,18 @@ const withCookie = (response: Response, setCookie: string | null): Response => {
   return copy;
 };
 
+// Every POST must be JSON: a cross-site form post then fails its CORS preflight.
+const isJson = (request: Request): boolean =>
+  request.headers.get('content-type')?.toLowerCase().startsWith('application/json') === true;
+
+const notJson = () =>
+  errorResponse({
+    status: 415,
+    code: 'UNSUPPORTED_MEDIA_TYPE',
+    message: 'Send the body as application/json.',
+  });
+
 const readJson = async (request: Request): Promise<Record<string, unknown> | Response> => {
-  // Requiring JSON makes a cross-site form post fail its CORS preflight.
-  if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
-    return errorResponse({
-      status: 415,
-      code: 'UNSUPPORTED_MEDIA_TYPE',
-      message: 'Send the body as application/json.',
-    });
-  }
   try {
     const body: unknown = await request.json();
     if (typeof body === 'object' && body !== null && !Array.isArray(body)) {
@@ -364,6 +368,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       expert,
       withActor,
     }),
+    ...createMcpRoutes({ naturali, expert, withActor }),
   };
 
   const match = (path: string) => {
@@ -401,6 +406,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
         headers: { Allow: Object.keys(matched.route).join(', ') },
       });
     }
+    if (request.method === 'POST' && !isJson(request)) return notJson();
     return serve(request, matched.params);
   };
 

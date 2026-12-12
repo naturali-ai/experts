@@ -257,10 +257,112 @@ export const DEFAULT_DATA_MESSAGES: DataMessages = {
   },
 };
 
+/** How to connect one kind of AI client. */
+export type McpClientGuide = {
+  name: string;
+  steps: string[];
+  /** A command to run, shown after the steps. */
+  command?: (url: string) => string;
+};
+
+export type McpMessages = {
+  /** The menu item and the page's title. */
+  title: string;
+  intro: string;
+  loading: string;
+  unavailable: string;
+  /** Shown when the Expert serves no MCP server. */
+  notOffered: string;
+  address: string;
+  copy: string;
+  copied: string;
+  howTo: string;
+  clients: McpClientGuide[];
+  signInNote: string;
+  actionsTitle: string;
+  /** An action's text by its API name; a name not listed is shown readable. */
+  actions: Record<string, string>;
+  connected: string;
+  noClients: string;
+  /** A client that registered no name. */
+  unnamedClient: string;
+  connectedOn: (date: string) => string;
+  lastUsed: (date: string) => string;
+  neverUsed: string;
+  disconnect: string;
+  disconnecting: string;
+  disconnectFailed: string;
+  formatDate: (iso: string) => string;
+};
+
+export const DEFAULT_MCP_MESSAGES: McpMessages = {
+  title: 'Connect an AI',
+  intro:
+    'Talk to the expert from Claude, ChatGPT or another AI assistant. It reaches only your own conversations with the expert.',
+  loading: 'Loading…',
+  unavailable: 'The connection details could not be loaded.',
+  notOffered: 'This expert cannot be connected to an AI assistant.',
+  address: 'Address',
+  copy: 'Copy',
+  copied: 'Copied',
+  howTo: 'How to connect',
+  clients: [
+    {
+      name: 'Claude',
+      steps: [
+        'Open Settings → Connectors and choose Add custom connector.',
+        'Paste the address above and add it.',
+        'Choose Connect and sign in.',
+      ],
+    },
+    {
+      name: 'Claude Code',
+      steps: ['Run this command, then run /mcp and sign in.'],
+      command: (url) => `claude mcp add --transport http expert ${url}`,
+    },
+    {
+      name: 'ChatGPT',
+      steps: [
+        'Open Settings → Apps & Connectors → Advanced settings and turn on Developer mode.',
+        'Choose Create, paste the address above and choose OAuth.',
+        'Connect and sign in.',
+      ],
+    },
+    {
+      name: 'Other',
+      steps: [
+        'Add the address above as a remote MCP server in any assistant that supports them, and sign in when it asks.',
+      ],
+    },
+  ],
+  signInNote: 'Sign in with the email you use here.',
+  actionsTitle: 'What it can do',
+  actions: {
+    'create-session': 'Start conversations with the expert',
+    'list-sessions': 'See your conversations',
+    'get-session': 'Open a conversation',
+    'list-session-messages': 'Read the messages of a conversation',
+    'add-session-message': 'Send messages',
+    'generate-session-response': 'Get the expert’s answers',
+  },
+  connected: 'Connected',
+  noClients: 'No AI assistant is connected yet.',
+  unnamedClient: 'Unnamed client',
+  connectedOn: (date) => `Connected ${date}`,
+  lastUsed: (date) => `last used ${date}`,
+  neverUsed: 'not used yet',
+  disconnect: 'Disconnect',
+  disconnecting: 'Disconnecting…',
+  disconnectFailed: 'The client could not be disconnected. Try again.',
+  formatDate: (iso) =>
+    new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(iso)),
+};
+
 /** Every string of `<ExpertsApp/>`, by part. */
 export type ExpertsMessages = {
   shell: Partial<ShellMessages>;
   data: Partial<DataMessages>;
+  mcp: Partial<McpMessages>;
   chat: Partial<ChatMessages>;
   signIn: Partial<SignInMessages>;
 };

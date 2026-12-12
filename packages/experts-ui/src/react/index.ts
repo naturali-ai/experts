@@ -38,6 +38,8 @@ export {
   type UseOpenCase,
   type UsePlaybooks,
 } from './data.js';
+export { useMcp, type UseMcp } from './mcp.js';
+export type { McpClientView, McpView } from '../shared/mcp.js';
 export type {
   CaseField,
   CaseNodeView,

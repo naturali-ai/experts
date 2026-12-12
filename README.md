@@ -16,7 +16,7 @@ the project API key and the actor's refresh token stay on your server.
 | Entry                             | Exports                                                                      |
 | --------------------------------- | ---------------------------------------------------------------------------- |
 | `@naturali/experts-ui/server`     | `createExpertsHandler(config)`: the route handler, `getSession`, `withActor` |
-| `@naturali/experts-ui/react`      | `<ExpertsProvider>`, `useExperts()`, `useSignIn()`, `useChat()`, `useSessions()`, `usePlaybooks()`, `useCases()`, `useCase()`, `useOpenCase()` |
+| `@naturali/experts-ui/react`      | `<ExpertsProvider>`, `useExperts()`, `useSignIn()`, `useChat()`, `useSessions()`, `usePlaybooks()`, `useCases()`, `useCase()`, `useOpenCase()`, `useMcp()` |
 | `@naturali/experts-ui/components` | `<ExpertsApp/>`, its parts, `<SignIn/>`, `<Chat/>` and their default strings |
 | `@naturali/experts-ui/styles.css` | The default theme                                                            |
 
@@ -105,6 +105,20 @@ the person's. A case whose playbook reads another playbook's case first is
 `400 PLAYBOOK_CASE_UPSTREAM_INVALID`, with that playbook in
 `error.playbook_id`.
 
+The MCP routes, for an Expert declared with `mcp`:
+
+| Route                                         | Does                                                       |
+| --------------------------------------------- | ---------------------------------------------------------- |
+| `GET /api/experts/mcp`                        | `{ mcp: { url, title, actions, clients } }`, or `{ mcp: null }` when the Expert serves no MCP server |
+| `POST /api/experts/mcp/clients/{id}/disconnect` | Disconnects one of the person's clients                    |
+
+A client is `{ id, name, connected_at, last_used_at }`, one the person
+approved. naturali lists and revokes them only with the project key, so the
+handler keeps both to the signed-in person's: another person's client is `404`.
+
+Every `POST` takes `application/json`; any other body is `415
+UNSUPPORTED_MEDIA_TYPE`.
+
 ### Presentation
 
 A node output's `presentation` key is how any view draws a result without
@@ -190,7 +204,9 @@ session can be linked to. The first message of a new conversation opens a
 session named by it. "Your data" (`?view=data`) puts the person's cases in the
 main column, playbook by playbook; a case (`&playbook=&case=`) shows each node
 of its playbook in order: the answers of a collect node, the `presentation` of
-a result, and what is still needed.
+a result, and what is still needed. "Connect an AI" in the account menu
+(`?view=mcp`) shows how to reach the Expert from an MCP client; it is there only
+when the Expert serves one.
 
 Strings, by part, and the error text for any code:
 
@@ -201,6 +217,7 @@ Strings, by part, and the error text for any code:
     chat: { empty: "Conte o caso." },
     signIn: { title: "Entrar" },
     data: { title: "Meus dados", playbookTitles: { dre: "DRE" } },
+    mcp: { title: "Conectar a uma IA", actions: { "list-sessions": "Ver suas conversas" } },
   }}
   errorMessages={{ INVALID_TOKEN: "Código incorreto." }}
 />
@@ -229,15 +246,18 @@ const Ficha = () => {
 | `SessionActions` | New conversation and the session search      |
 | `DataLink`       | "Your data"; `null` leaves the data page out |
 | `SessionList`    | The person's open sessions                   |
-| `AccountMenu`    | The person's email and "Sign out"            |
+| `AccountMenu`    | The person's email, `McpLink` and "Sign out" |
+| `McpLink`        | "Connect an AI"; `null` leaves the MCP page out |
 | `Chat`           | `<Chat/>`                                    |
 | `Data`           | The person's data, in place of the chat      |
+| `Mcp`            | How to connect an AI client, in place of the chat |
 | `SessionTools`   | The open session's details; `null` renders two columns |
 
 ## Compose your own page
 
 `<ExpertsProvider>` holds what the parts share: the person (`auth`), their
-sessions, the open session, the page (`page`, `openData()`) and the search.
+sessions, the open session, the page (`page`, `openData()`, `openMcp()`) and
+the search. `useMcp()` reads the Expert's MCP server and disconnects a client.
 `usePlaybooks()`, `useCases(playbookId)` and `useCase({ playbookId, caseId })`
 read the data routes; `useOpenCase()` opens a case and shows it. `ask(message)`
 opens a new conversation whose first message `<Chat/>` sends, as "Continue in

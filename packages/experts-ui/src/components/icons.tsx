@@ -73,3 +73,16 @@ export const BackIcon = () => (
     <path d="m14 6-6 6 6 6" />
   </svg>
 );
+
+export const PlugIcon = () => (
+  <svg {...base}>
+    <path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0V8ZM12 17v4" />
+  </svg>
+);
+
+export const CopyIcon = () => (
+  <svg {...base}>
+    <rect x="9" y="9" width="11" height="11" />
+    <path d="M5 15V4h11" />
+  </svg>
+);
