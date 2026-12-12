@@ -502,7 +502,7 @@ describe('the data page', () => {
 
     const month = (await screen.findByRole('heading', { name: 'Monthly result' })).closest('section');
     if (!month) throw new Error('no section');
-    await user.click(within(month).getByRole('button', { name: 'New' }));
+    await user.click(await within(month).findByRole('button', { name: 'New' }));
     await user.type(within(month).getByLabelText('The month'), ' 2026-10 {Enter}');
     expect((await within(month).findByRole('alert')).textContent).toBe('Start Your business first.');
     await user.click(within(month).getByRole('button', { name: 'Open' }));
@@ -533,8 +533,8 @@ describe('the data page', () => {
 
     const entry = (await screen.findByRole('heading', { name: 'Onboarding' })).closest('section');
     if (!entry) throw new Error('no section');
+    await user.click(await within(entry).findByRole('button', { name: 'Start' }));
     expect(within(entry).queryByRole('button', { name: 'New' })).toBeNull();
-    await user.click(within(entry).getByRole('button', { name: 'Start' }));
     expect(window.location.search).toBe('?view=data&playbook=pbk_entry&case=pbk_case_me');
     expect(requests.find((r) => r.method === 'POST')?.body).toEqual({});
   });
