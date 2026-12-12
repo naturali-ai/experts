@@ -28,10 +28,14 @@ export type ExpertsProviderProps = {
   children?: ReactNode;
 };
 
-/** What the main column shows: the chat, or the person's data in the Expert's playbooks. */
+/**
+ * What the main column shows: the chat, the person's data in the Expert's
+ * playbooks, or how to connect an AI client to the Expert's MCP server.
+ */
 export type ExpertsPage =
   | { kind: 'chat' }
-  | { kind: 'data'; playbookId: string | null; caseId: string | null };
+  | { kind: 'data'; playbookId: string | null; caseId: string | null }
+  | { kind: 'mcp' };
 
 export type ExpertsContextValue = {
   basePath: string;
@@ -50,6 +54,8 @@ export type ExpertsContextValue = {
   page: ExpertsPage;
   /** Shows the person's data: one case, or every playbook without one. */
   openData: (target?: { playbookId: string; caseId: string } | null) => void;
+  /** Shows how to connect an AI client to the Expert's MCP server (`?view=mcp`). */
+  openMcp: () => void;
   /** Opens a new conversation whose first message is `message`, sent by the chat. */
   ask: (message: string) => void;
   /** The message `ask` left for the chat, handed over once. */
@@ -81,6 +87,7 @@ const readSearch = () => window.location.search;
 
 const readPage = (search: string): ExpertsPage => {
   const params = new URLSearchParams(search);
+  if (params.get(VIEW) === 'mcp') return { kind: 'mcp' };
   if (params.get(VIEW) !== 'data') return { kind: 'chat' };
   const playbookId = params.get(PLAYBOOK);
   const caseId = params.get(CASE);
@@ -136,6 +143,10 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
     });
   }, []);
 
+  const openMcp = useCallback(() => {
+    writeParams({ [VIEW]: 'mcp', [PLAYBOOK]: null, [CASE]: null });
+  }, []);
+
   const asked = useRef<string | null>(null);
   const ask = useCallback(
     (message: string) => {
@@ -179,6 +190,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       sessionOpened,
       page,
       openData,
+      openMcp,
       ask,
       takeAsked,
       query,
@@ -189,6 +201,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       auth,
       basePath,
       openData,
+      openMcp,
       page,
       query,
       selectSession,

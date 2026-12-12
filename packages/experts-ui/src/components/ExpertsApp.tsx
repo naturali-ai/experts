@@ -8,6 +8,8 @@ import { Brand } from './Brand.js';
 import { Chat } from './Chat.js';
 import { Data } from './Data.js';
 import { DataLink } from './DataLink.js';
+import { Mcp } from './Mcp.js';
+import { McpLink } from './McpLink.js';
 import type { ErrorMessages, ExpertsMessages } from './messages.js';
 import { SessionActions } from './SessionActions.js';
 import { SessionList } from './SessionList.js';
@@ -27,10 +29,14 @@ export type ExpertsAppComponents = {
   /** Opens the person's data; `null` leaves the data page out. */
   DataLink: ComponentType | null;
   SessionList: ComponentType | null;
-  AccountMenu: ComponentType | null;
+  AccountMenu: ComponentType<{ children?: ReactNode }> | null;
+  /** The account menu item opening `Mcp`; `null` leaves the MCP page out. */
+  McpLink: ComponentType | null;
   Chat: ComponentType;
   /** The person's data in the Expert's playbooks, in place of the chat. */
   Data: ComponentType;
+  /** How to connect an AI client to the Expert's MCP server, in place of the chat. */
+  Mcp: ComponentType;
   /** The right sidebar; `null` renders two columns. */
   SessionTools: ComponentType | null;
 };
@@ -55,8 +61,10 @@ const DEFAULT_COMPONENTS: ExpertsAppComponents = {
   DataLink,
   SessionList,
   AccountMenu,
+  McpLink,
   Chat,
   Data,
+  Mcp,
   SessionTools,
 };
 
@@ -74,6 +82,8 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
   const { parts, brand } = props;
   const { page } = useExperts();
   const data = page.kind === 'data' && parts.DataLink !== null;
+  const mcp = page.kind === 'mcp' && parts.McpLink !== null;
+  const main = data ? <parts.Data /> : mcp ? <parts.Mcp /> : <parts.Chat />;
   return (
     <AppShell
       brand={brand}
@@ -83,12 +93,14 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
           {parts.SessionActions ? <parts.SessionActions /> : null}
           {parts.DataLink ? <parts.DataLink /> : null}
           {parts.SessionList ? <parts.SessionList /> : null}
-          {parts.AccountMenu ? <parts.AccountMenu /> : null}
+          {parts.AccountMenu ? (
+            <parts.AccountMenu>{parts.McpLink ? <parts.McpLink /> : null}</parts.AccountMenu>
+          ) : null}
         </>
       }
-      right={!data && parts.SessionTools ? <parts.SessionTools /> : undefined}
+      right={!data && !mcp && parts.SessionTools ? <parts.SessionTools /> : undefined}
     >
-      {data ? <parts.Data /> : <parts.Chat />}
+      {main}
     </AppShell>
   );
 };
@@ -96,7 +108,7 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
 /**
  * The whole page: sign-in for a signed-out person, then the session list, the
  * chat and the session's tools, or the person's data. The open session is the
- * URL's `?session=`; the data page is `?view=data`.
+ * URL's `?session=`; the data page is `?view=data`, the MCP page `?view=mcp`.
  */
 export const ExpertsApp = (props: ExpertsAppProps) => {
   const parts = { ...DEFAULT_COMPONENTS, ...props.components };

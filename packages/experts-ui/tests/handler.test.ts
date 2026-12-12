@@ -1226,3 +1226,138 @@ describe('data', () => {
     });
   });
 });
+
+describe('mcp', () => {
+  const MCP_SERVER_ID = 'mcps_coach';
+  const MCP_URL = `https://mcp.naturali.ai/servers/${MCP_SERVER_ID}`;
+  const SERVED = ['create-session', 'add-session-message', 'generate-session-response'];
+
+  const signedIn = async (record: unknown) => {
+    const handler = experts();
+    replies.push(reply(200, record), reply(200, signIn(1)));
+    const response = await handler.handler(
+      post('sign-in/verify', { email: 'ana@example.com', code: '482913' }),
+    );
+    calls = [];
+    return { cookie: cookieOf(response), handler };
+  };
+
+  const withMcp = () => ({
+    ...expert({ mcp_server_id: MCP_SERVER_ID }),
+    mcp: { auth: { type: 'oauth', mode: 'actors' }, actions: SERVED },
+  });
+
+  const grant = (id: string, actorId = 'actor_ana') => ({
+    id,
+    mcp_server_id: MCP_SERVER_ID,
+    actor_id: actorId,
+    client_id: `client_${id}`,
+    client_name: id === 'mcpag_unnamed' ? null : 'Claude',
+    created_at: '2026-12-02T14:10:00.000Z',
+    last_used_at: null,
+  });
+
+  const serverRecord = { id: MCP_SERVER_ID, name: 'expert-coach', title: 'Coach', url: MCP_URL };
+
+  it('answers mcp: null for an Expert that serves no MCP server, calling nothing', async () => {
+    const { cookie, handler } = await signedIn(expert());
+    const response = await handler.handler(get('mcp', cookie));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ mcp: null });
+    expect(calls).toEqual([]);
+  });
+
+  it('answers mcp: null until the deploy generated the MCP server', async () => {
+    const { cookie, handler } = await signedIn({ ...withMcp(), generated: expert().generated });
+    expect(await (await handler.handler(get('mcp', cookie))).json()).toEqual({ mcp: null });
+  });
+
+  it('answers the server, its actions and the person’s clients, read with the project key', async () => {
+    const { cookie, handler } = await signedIn(withMcp());
+    replies.push(
+      reply(200, serverRecord),
+      reply(200, {
+        data: [grant('mcpag_one'), grant('mcpag_other', 'actor_bob'), grant('mcpag_unnamed')],
+        next_cursor: null,
+      }),
+    );
+    const response = await handler.handler(get('mcp', cookie));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      mcp: {
+        url: MCP_URL,
+        title: 'Coach',
+        actions: SERVED,
+        clients: [
+          {
+            id: 'mcpag_one',
+            name: 'Claude',
+            connected_at: '2026-12-02T14:10:00.000Z',
+            last_used_at: null,
+          },
+          {
+            id: 'mcpag_unnamed',
+            name: null,
+            connected_at: '2026-12-02T14:10:00.000Z',
+            last_used_at: null,
+          },
+        ],
+      },
+    });
+    expect(calls.map((call) => call.authorization)).toEqual([
+      `Bearer ${API_KEY}`,
+      `Bearer ${API_KEY}`,
+    ]);
+    const server = calls.find((call) => call.url.endsWith(`/mcp-servers/${MCP_SERVER_ID}`));
+    expect(server).toBeDefined();
+    const grants = new URL(calls.find((call) => call.url.includes('/grants'))?.url ?? '');
+    expect(grants.searchParams.get('actor_id')).toBe('actor_ana');
+  });
+
+  it('answers 401 signed out, calling nothing', async () => {
+    const response = await experts().handler(get('mcp'));
+    expect(response.status).toBe(401);
+    expect(calls).toEqual([]);
+  });
+
+  it('answers 502 EXPERT_UNAVAILABLE when the server cannot be read', async () => {
+    const { cookie, handler } = await signedIn(withMcp());
+    replies.push(refusal(403, 'PERMISSION_DENIED'), reply(200, { data: [], next_cursor: null }));
+    const response = await handler.handler(get('mcp', cookie));
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({ error: { code: 'EXPERT_UNAVAILABLE' } });
+  });
+
+  it('disconnects one of the person’s clients', async () => {
+    const { cookie, handler } = await signedIn(withMcp());
+    replies.push(reply(200, { data: [grant('mcpag_one')], next_cursor: null }), reply(204));
+    const response = await handler.handler(post('mcp/clients/mcpag_one/disconnect', {}, cookie));
+    expect(response.status).toBe(204);
+    expect(calls[1]).toMatchObject({
+      url: `${NATURALI}/mcp-servers/${MCP_SERVER_ID}/grants/mcpag_one`,
+      method: 'DELETE',
+      authorization: `Bearer ${API_KEY}`,
+    });
+  });
+
+  it('answers 404 for a client of another person, revoking nothing', async () => {
+    const { cookie, handler } = await signedIn(withMcp());
+    replies.push(reply(200, { data: [grant('mcpag_one')], next_cursor: null }));
+    const response = await handler.handler(post('mcp/clients/mcpag_bob/disconnect', {}, cookie));
+    expect(response.status).toBe(404);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('refuses a disconnect that is not JSON', async () => {
+    const { cookie, handler } = await signedIn(withMcp());
+    const response = await handler.handler(
+      new Request(`${ORIGIN}/api/experts/mcp/clients/mcpag_one/disconnect`, {
+        method: 'POST',
+        headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'x=1',
+      }),
+    );
+    expect(response.status).toBe(415);
+    expect(calls).toEqual([]);
+  });
+});
