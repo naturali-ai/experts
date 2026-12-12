@@ -3,6 +3,7 @@ import type {
   ChatMessages,
   DataMessages,
   ErrorMessages,
+  McpConsentMessages,
   McpMessages,
   ShellMessages,
   SignInMessages,
@@ -213,3 +214,22 @@ export const mcpText = ({ t, locale, prefixed }: Catalog): McpMessages => {
     formatDate,
   };
 };
+
+export const consentText = ({ t }: Catalog): McpConsentMessages => ({
+  title: (client) => t('experts.consent.title', { client }),
+  unnamedClient: t('experts.consent.unnamedClient'),
+  intro: (client, email) =>
+    email
+      ? t('experts.consent.intro', { client, email })
+      : t('experts.consent.introNoEmail', { client }),
+  actionsTitle: t('experts.consent.actionsTitle'),
+  note: (host) => t('experts.consent.note', { host }),
+  allow: t('experts.consent.allow'),
+  allowing: t('experts.consent.allowing'),
+  cancel: t('experts.consent.cancel'),
+  notYou: t('experts.consent.notYou'),
+  loading: t('experts.consent.loading'),
+  gone: t('experts.consent.gone'),
+  unavailable: t('experts.consent.unavailable'),
+  failed: t('experts.consent.failed'),
+});

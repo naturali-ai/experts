@@ -1,0 +1,132 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ExpertsApp, McpConsent } from '../src/components/index.js';
+
+type Route = { status: number; body?: unknown };
+
+let routes: Record<string, Route[]>;
+let requests: string[];
+
+const REQUEST_ID = 'req_1';
+const signedIn = { status: 200, body: { actor: { id: 'actor_ana', email: 'ana@example.com' } } };
+const consent = {
+  status: 200,
+  body: {
+    consent: {
+      id: REQUEST_ID,
+      client_name: 'Claude',
+      redirect_host: 'claude.ai',
+      actions: ['create-session', 'custom-thing'],
+      expires_at: '2026-12-12T11:00:00.000Z',
+    },
+  },
+};
+
+const renderConsent = (navigate = vi.fn()) => {
+  render(
+    <ExpertsApp
+      components={{ McpConsentPage: () => <McpConsent navigate={navigate} /> }}
+    />,
+  );
+  return navigate;
+};
+
+beforeEach(() => {
+  window.history.replaceState(null, '', `/app?consent_request=${REQUEST_ID}`);
+  requests = [];
+  routes = {};
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      const path = input.replace('/api/experts/', '');
+      requests.push(`${method} ${path}`);
+      const route = routes[`${method} ${path}`]?.shift() ?? { status: 404 };
+      return new Response(route.body === undefined ? null : JSON.stringify(route.body), {
+        status: route.status,
+        headers: route.body === undefined ? {} : { 'Content-Type': 'application/json' },
+      });
+    }),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('allowing an AI client', () => {
+  it('shows the client, the person, the actions and where the answer goes', async () => {
+    routes['GET session'] = [signedIn];
+    routes[`GET mcp/consent/${REQUEST_ID}`] = [consent];
+    renderConsent();
+    expect(await screen.findByRole('heading', { name: 'Allow Claude' })).toBeTruthy();
+    expect(
+      screen.getByText('Claude wants to use the expert on your behalf, as ana@example.com.'),
+    ).toBeTruthy();
+    expect(screen.getByText('Start conversations with the expert')).toBeTruthy();
+    expect(screen.getByText('Custom thing')).toBeTruthy();
+    expect(screen.getByText(/you go back to claude\.ai\./)).toBeTruthy();
+    expect(screen.queryByText('Ask anything to start.')).toBeNull();
+  });
+
+  it('approves and sends the browser to the URL the handler answers', async () => {
+    const user = userEvent.setup();
+    const resume = 'https://mcp.naturali.ai/servers/mcps_coach/authorize?approval=x';
+    routes['GET session'] = [signedIn];
+    routes[`GET mcp/consent/${REQUEST_ID}`] = [consent];
+    routes[`POST mcp/consent/${REQUEST_ID}/approve`] = [
+      { status: 200, body: { redirect_url: resume } },
+    ];
+    const navigate = renderConsent();
+    await user.click(await screen.findByRole('button', { name: 'Allow' }));
+    expect(navigate).toHaveBeenCalledWith(resume);
+  });
+
+  it('cancels and sends the browser back to the client', async () => {
+    const user = userEvent.setup();
+    const back = 'https://claude.ai/api/mcp/auth_callback?error=access_denied';
+    routes['GET session'] = [signedIn];
+    routes[`GET mcp/consent/${REQUEST_ID}`] = [consent];
+    routes[`POST mcp/consent/${REQUEST_ID}/deny`] = [{ status: 200, body: { redirect_url: back } }];
+    const navigate = renderConsent();
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(navigate).toHaveBeenCalledWith(back);
+  });
+
+  it('says so when the request expired or was answered', async () => {
+    routes['GET session'] = [signedIn];
+    routes[`GET mcp/consent/${REQUEST_ID}`] = [
+      { status: 404, body: { error: { code: 'CONSENT_NOT_FOUND', message: 'gone' } } },
+    ];
+    renderConsent();
+    expect(await screen.findByRole('alert')).toHaveProperty(
+      'textContent',
+      'This request expired or was already answered. Connect again from your AI assistant.',
+    );
+    expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull();
+  });
+
+  it('signs a signed-out person in first, keeping the request', async () => {
+    routes['GET session'] = [{ status: 200, body: { actor: null } }];
+    renderConsent();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy();
+    expect(new URLSearchParams(window.location.search).get('consent_request')).toBe(REQUEST_ID);
+    expect(requests).not.toContain(`GET mcp/consent/${REQUEST_ID}`);
+  });
+
+  it('speaks pt-BR', async () => {
+    routes['GET session'] = [signedIn];
+    routes[`GET mcp/consent/${REQUEST_ID}`] = [consent];
+    render(
+      <ExpertsApp
+        locale="pt-BR"
+        components={{ McpConsentPage: () => <McpConsent navigate={vi.fn()} /> }}
+      />,
+    );
+    expect(await screen.findByRole('heading', { name: 'Autorizar Claude' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Autorizar' })).toBeTruthy();
+  });
+});

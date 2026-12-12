@@ -177,6 +177,25 @@ export type McpMessages = {
 
 
 
+/** The card where the person allows an AI client to connect as them. */
+export type McpConsentMessages = {
+  title: (client: string) => string;
+  /** The client's name when it registered none. */
+  unnamedClient: string;
+  intro: (client: string, email: string | null) => string;
+  actionsTitle: string;
+  /** `host` is where the browser goes after the answer. */
+  note: (host: string) => string;
+  allow: string;
+  allowing: string;
+  cancel: string;
+  notYou: string;
+  loading: string;
+  gone: string;
+  unavailable: string;
+  failed: string;
+};
+
 /**
  * Messages by locale, then by id (`experts.chat.empty`), over the shipped
  * catalogs. `experts.errors.<CODE>` names an error code in every part, and

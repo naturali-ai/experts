@@ -29,13 +29,15 @@ export type ExpertsProviderProps = {
 };
 
 /**
- * What the main column shows: the chat, the person's data in the Expert's
- * playbooks, or how to connect an AI client to the Expert's MCP server.
+ * What the page shows: the chat, the person's data in the Expert's playbooks,
+ * how to connect an AI client to the Expert's MCP server, or an AI client's
+ * request to connect (`?consent_request=`, set by the server's sign-in).
  */
 export type ExpertsPage =
   | { kind: 'chat' }
   | { kind: 'data'; playbookId: string | null; caseId: string | null }
-  | { kind: 'mcp' };
+  | { kind: 'mcp' }
+  | { kind: 'consent'; requestId: string };
 
 export type ExpertsContextValue = {
   basePath: string;
@@ -82,11 +84,14 @@ const subscribe = (onChange: () => void) => {
 const VIEW = 'view';
 const PLAYBOOK = 'playbook';
 const CASE = 'case';
+const CONSENT_REQUEST = 'consent_request';
 
 const readSearch = () => window.location.search;
 
 const readPage = (search: string): ExpertsPage => {
   const params = new URLSearchParams(search);
+  const requestId = params.get(CONSENT_REQUEST);
+  if (requestId) return { kind: 'consent', requestId };
   if (params.get(VIEW) === 'mcp') return { kind: 'mcp' };
   if (params.get(VIEW) !== 'data') return { kind: 'chat' };
   const playbookId = params.get(PLAYBOOK);

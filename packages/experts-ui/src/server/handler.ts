@@ -3,6 +3,7 @@ import { createChat, type ChatSession } from './chat.js';
 import { MIN_SECRET_LENGTH } from './crypto.js';
 import { errorResponse, json } from './errors.js';
 import { createDataRoutes } from './dataRoutes.js';
+import { createConsent } from './consent.js';
 import { createMcpRoutes } from './mcpRoutes.js';
 import { createNaturali, type ExpertIds } from './naturali.js';
 import type { Refusal } from './sdk.js';
@@ -368,7 +369,12 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       expert,
       withActor,
     }),
-    ...createMcpRoutes({ naturali, expert, withActor }),
+    ...createMcpRoutes({
+      naturali,
+      consent: createConsent({ projectId: config.projectId }),
+      expert,
+      withActor,
+    }),
   };
 
   const match = (path: string) => {

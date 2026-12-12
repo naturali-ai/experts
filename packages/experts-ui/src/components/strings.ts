@@ -8,11 +8,12 @@ import type {
   DataMessages,
   ErrorMessages,
   LocaleMessages,
+  McpConsentMessages,
   McpMessages,
   ShellMessages,
   SignInMessages,
 } from './messages.js';
-import { chatErrors, chatText, dataText, mcpText, shellText, signInErrors, signInText } from './text.js';
+import { chatErrors, chatText, consentText, dataText, mcpText, shellText, signInErrors, signInText } from './text.js';
 
 /** The app's messages by locale, over the shipped catalogs. */
 export const MessagesContext = createContext<LocaleMessages | undefined>(undefined);
@@ -33,6 +34,7 @@ const usePart = <T extends object>(build: (catalog: Catalog) => T, own?: Partial
 export const useShellText = (own?: Partial<ShellMessages>) => usePart(shellText, own);
 export const useDataText = (own?: Partial<DataMessages>) => usePart(dataText, own);
 export const useMcpText = (own?: Partial<McpMessages>) => usePart(mcpText, own);
+export const useConsentText = (own?: Partial<McpConsentMessages>) => usePart(consentText, own);
 
 export const useChatText = (own?: Partial<ChatMessages>, ownErrors?: Partial<ErrorMessages>) => ({
   text: usePart(chatText, own),

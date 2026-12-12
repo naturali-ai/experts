@@ -11,6 +11,7 @@ import { Chat } from './Chat.js';
 import { Data } from './Data.js';
 import { DataLink } from './DataLink.js';
 import { Mcp } from './Mcp.js';
+import { McpConsentPage } from './McpConsentPage.js';
 import { McpLink } from './McpLink.js';
 import { LocaleMenu } from './LocaleMenu.js';
 import type { LocaleMessages } from './messages.js';
@@ -44,6 +45,11 @@ export type ExpertsAppComponents = {
   Mcp: ComponentType;
   /** The right sidebar; `null` renders two columns. */
   SessionTools: ComponentType | null;
+  /**
+   * In place of the shell on `?consent_request=`: the person allows or refuses
+   * an AI client; `null` leaves it out.
+   */
+  McpConsentPage: ComponentType<{ brand?: ReactNode }> | null;
 };
 
 export type ExpertsAppProps = Pick<
@@ -76,6 +82,7 @@ const DEFAULT_COMPONENTS: ExpertsAppComponents = {
   Data,
   Mcp,
   SessionTools,
+  McpConsentPage,
 };
 
 const Loading = () => {
@@ -100,6 +107,9 @@ const Page = (props: { className: string; children: ReactNode }) => {
 const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode }) => {
   const { parts, brand } = props;
   const { page } = useExperts();
+  if (page.kind === 'consent' && parts.McpConsentPage) {
+    return <parts.McpConsentPage brand={brand ?? undefined} />;
+  }
   const data = page.kind === 'data' && parts.DataLink !== null;
   const mcp = page.kind === 'mcp' && parts.McpLink !== null;
   const main = data ? <parts.Data /> : mcp ? <parts.Mcp /> : <parts.Chat />;
@@ -130,7 +140,8 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
 /**
  * The whole page: sign-in for a signed-out person, then the session list, the
  * chat and the session's tools, or the person's data. The open session is the
- * URL's `?session=`; the data page is `?view=data`, the MCP page `?view=mcp`.
+ * URL's `?session=`; the data page is `?view=data`, the MCP page `?view=mcp`,
+ * and an AI client's request to connect `?consent_request=`.
  */
 export const ExpertsApp = (props: ExpertsAppProps) => {
   const parts = { ...DEFAULT_COMPONENTS, ...props.components };

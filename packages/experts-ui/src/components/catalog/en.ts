@@ -173,6 +173,20 @@ export const EN = {
   'experts.mcp.disconnect': 'Disconnect',
   'experts.mcp.disconnecting': 'Disconnecting…',
   'experts.mcp.disconnectFailed': 'The client could not be disconnected. Try again.',
+  'experts.consent.title': 'Allow {client}',
+  'experts.consent.unnamedClient': 'An AI assistant',
+  'experts.consent.intro': '{client} wants to use the expert on your behalf, as {email}.',
+  'experts.consent.introNoEmail': '{client} wants to use the expert on your behalf.',
+  'experts.consent.actionsTitle': 'It will be able to',
+  'experts.consent.note': 'Only your data. You can disconnect it at any time in Connect an AI. After you answer, you go back to {host}.',
+  'experts.consent.allow': 'Allow',
+  'experts.consent.allowing': 'Allowing…',
+  'experts.consent.cancel': 'Cancel',
+  'experts.consent.notYou': 'Not you? Sign out',
+  'experts.consent.loading': 'Loading…',
+  'experts.consent.gone': 'This request expired or was already answered. Connect again from your AI assistant.',
+  'experts.consent.unavailable': 'The request could not be loaded. Try again.',
+  'experts.consent.failed': 'The request could not be answered. Try again.',
 } as const;
 
 export type MessageId = keyof typeof EN;

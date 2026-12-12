@@ -1589,4 +1589,83 @@ describe('mcp', () => {
     expect(response.status).toBe(415);
     expect(calls).toEqual([]);
   });
+
+  describe('consent', () => {
+    const REQUEST_ID = '3f1c2a9e-5b7d';
+    const requestRecord = {
+      id: REQUEST_ID,
+      mcp_server_id: MCP_SERVER_ID,
+      client_id: 'client_claude',
+      client_name: 'Claude',
+      redirect_uri: 'https://claude.ai/api/mcp/auth_callback',
+      scopes: ['mcp:access'],
+      expires_at: '2026-12-12T11:00:00.000Z',
+    };
+    const consentPath = `${NATURALI}/mcp-servers/${MCP_SERVER_ID}/consent-requests/${REQUEST_ID}`;
+
+    it('reads the request with the person’s token and names the client’s host', async () => {
+      const { cookie, handler } = await signedIn(withMcp());
+      replies.push(reply(200, requestRecord));
+      const response = await handler.handler(get(`mcp/consent/${REQUEST_ID}`, cookie));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        consent: {
+          id: REQUEST_ID,
+          client_name: 'Claude',
+          redirect_host: 'claude.ai',
+          actions: SERVED,
+          expires_at: '2026-12-12T11:00:00.000Z',
+        },
+      });
+      expect(calls[0]).toMatchObject({ url: consentPath, method: 'GET', authorization: ACTOR_TOKEN });
+    });
+
+    it('approves as the person and answers the URL naturali gives', async () => {
+      const { cookie, handler } = await signedIn(withMcp());
+      const resume = `${MCP_URL}/authorize?consent_request=${REQUEST_ID}&approval=x`;
+      replies.push(reply(200, { grant_id: 'mcpag_one', resume_url: resume }));
+      const response = await handler.handler(post(`mcp/consent/${REQUEST_ID}/approve`, {}, cookie));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ redirect_url: resume });
+      expect(calls[0]).toMatchObject({
+        url: `${consentPath}/approve`,
+        method: 'POST',
+        authorization: ACTOR_TOKEN,
+      });
+    });
+
+    it('denies as the person and answers the client’s redirect', async () => {
+      const { cookie, handler } = await signedIn(withMcp());
+      const back = 'https://claude.ai/api/mcp/auth_callback?error=access_denied';
+      replies.push(reply(200, { redirect_url: back }));
+      const response = await handler.handler(post(`mcp/consent/${REQUEST_ID}/deny`, {}, cookie));
+      expect(await response.json()).toEqual({ redirect_url: back });
+      expect(calls[0]).toMatchObject({ url: `${consentPath}/deny`, authorization: ACTOR_TOKEN });
+    });
+
+    it('answers 404 CONSENT_NOT_FOUND for an expired or answered request', async () => {
+      const { cookie, handler } = await signedIn(withMcp());
+      replies.push(refusal(404, 'RESOURCE_NOT_FOUND'), refusal(404, 'RESOURCE_NOT_FOUND'));
+      for (const response of [
+        await handler.handler(get(`mcp/consent/${REQUEST_ID}`, cookie)),
+        await handler.handler(post(`mcp/consent/${REQUEST_ID}/approve`, {}, cookie)),
+      ]) {
+        expect(response.status).toBe(404);
+        expect(await response.json()).toMatchObject({ error: { code: 'CONSENT_NOT_FOUND' } });
+      }
+    });
+
+    it('answers 404 for an Expert that serves no MCP server, calling nothing', async () => {
+      const { cookie, handler } = await signedIn(expert());
+      const response = await handler.handler(post(`mcp/consent/${REQUEST_ID}/approve`, {}, cookie));
+      expect(response.status).toBe(404);
+      expect(calls).toEqual([]);
+    });
+
+    it('answers 401 signed out, calling nothing', async () => {
+      const response = await experts().handler(post(`mcp/consent/${REQUEST_ID}/approve`, {}));
+      expect(response.status).toBe(401);
+      expect(calls).toEqual([]);
+    });
+  });
 });

@@ -18,3 +18,15 @@ export type McpView = {
   actions: string[];
   clients: McpClientView[];
 };
+
+/** An MCP client asking to connect to the Expert's MCP server as the person. */
+export type McpConsentView = {
+  id: string;
+  /** The name the client registered with, which anyone may choose; `null` when it gave none. */
+  client_name: string | null;
+  /** Where the answer goes: the client's own host, the fact to show. */
+  redirect_host: string;
+  /** The session operations the client may call, by their API names. */
+  actions: string[];
+  expires_at: string;
+};
