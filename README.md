@@ -16,7 +16,7 @@ the project API key and the actor's refresh token stay on your server.
 | Entry                             | Exports                                                                      |
 | --------------------------------- | ---------------------------------------------------------------------------- |
 | `@naturali/experts-ui/server`     | `createExpertsHandler(config)`: the route handler, `getSession`, `withActor` |
-| `@naturali/experts-ui/react`      | `<ExpertsProvider>`, `useExperts()`, `useSignIn()`, `useChat()`, `useSessions()`, `usePlaybooks()`, `useCases()`, `useCase()`, `useOpenCase()`, `useMcp()` |
+| `@naturali/experts-ui/react`      | `<ExpertsProvider>`, `useExperts()`, `useSignIn()`, `useChat()`, `useSessions()`, `usePlaybooks()`, `useCases()`, `useCase()`, `useOpenCase()`, `useMcp()`, `useMcpConsent()` |
 | `@naturali/experts-ui/components` | `<ExpertsApp/>`, its parts, `<SignIn/>`, `<Chat/>` and their default strings |
 | `@naturali/experts-ui/styles.css` | The default theme                                                            |
 
@@ -118,10 +118,20 @@ The MCP routes, for an Expert declared with `mcp`:
 | --------------------------------------------- | ---------------------------------------------------------- |
 | `GET /api/experts/mcp`                        | `{ mcp: { url, title, actions, clients } }`, or `{ mcp: null }` when the Expert serves no MCP server |
 | `POST /api/experts/mcp/clients/{id}/disconnect` | Disconnects one of the person's clients                    |
+| `GET /api/experts/mcp/consent/{id}`           | `{ consent: { id, client_name, redirect_host, actions, expires_at } }`: an MCP client asking to connect |
+| `POST /api/experts/mcp/consent/{id}/approve`  | Connects the client as the person; `{ redirect_url }`      |
+| `POST /api/experts/mcp/consent/{id}/deny`     | Refuses the client; `{ redirect_url }`                     |
 
 A client is `{ id, name, connected_at, last_used_at }`, one the person
 approved. naturali lists and revokes them only with the project key, so the
 handler keeps both to the signed-in person's: another person's client is `404`.
+
+The consent routes answer an MCP client's request to connect, with the
+person's access token: naturali makes the client's grant the person's own. A
+request expired, answered or not the Expert's is `404 CONSENT_NOT_FOUND`. To
+send people to your app instead of naturali's sign-in page, set the Expert's
+`mcp.auth.sign_in_url` to the page where `<ExpertsApp/>` is mounted, such as
+`https://app.example.com/app`.
 
 Every `POST` takes `application/json`; any other body is `415
 UNSUPPORTED_MEDIA_TYPE`.
@@ -214,7 +224,9 @@ main column, playbook by playbook; a case (`&playbook=&case=`) shows each node
 of its playbook in order: the answers of a collect node, the `presentation` of
 a result, and what is still needed. "Connect an AI" in the account menu
 (`?view=mcp`) shows how to reach the Expert from an MCP client; it is there only
-when the Expert serves one.
+when the Expert serves one. An MCP client's sign-in lands on
+`?consent_request=`: after signing in, the person sees one centered card naming
+the client, what it may do and where it returns, and allows or cancels it.
 
 ### Languages
 
@@ -307,12 +319,15 @@ const Ficha = () => {
 | `Data`           | The person's data, in place of the chat      |
 | `Mcp`            | How to connect an AI client, in place of the chat |
 | `SessionTools`   | The open session's details; `null` renders two columns |
+| `McpConsentPage` | The brand above the centered `<McpConsent/>` card, on `?consent_request=`; gets `brand`; `null` leaves it out |
 
 ## Compose your own page
 
 `<ExpertsProvider>` holds what the parts share: the person (`auth`), their
 sessions, the open session, the page (`page`, `openData()`, `openMcp()`) and
-the search. `useMcp()` reads the Expert's MCP server and disconnects a client.
+the search. `useMcp()` reads the Expert's MCP server and disconnects a client;
+`useMcpConsent()` reads the request on `?consent_request=` and approves or
+denies it, then sends the browser to the URL the handler answers.
 `usePlaybooks()`, `useCases(playbookId)` and `useCase({ playbookId, caseId })`
 read the data routes; `useCase` also `write`s answers and `confirm`s a confirm
 node, and reads the case again while a node is working. `useOpenCase()` opens

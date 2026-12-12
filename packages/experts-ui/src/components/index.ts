@@ -12,6 +12,8 @@ export { Data, type DataProps } from './Data.js';
 export { DataLink, type DataLinkProps } from './DataLink.js';
 export { Mcp, type McpProps } from './Mcp.js';
 export { McpLink, type McpLinkProps } from './McpLink.js';
+export { McpConsent, type McpConsentProps } from './McpConsent.js';
+export { McpConsentPage, type McpConsentPageProps } from './McpConsentPage.js';
 export { Presentation, type PresentationProps } from './Presentation.js';
 export { SignIn, type SignInProps } from './SignIn.js';
 export { LocaleMenu, type LocaleMenuProps } from './LocaleMenu.js';
@@ -20,6 +22,7 @@ export {
   DEFAULT_CHAT_MESSAGES,
   DEFAULT_DATA_MESSAGES,
   DEFAULT_ERROR_MESSAGES,
+  DEFAULT_MCP_CONSENT_MESSAGES,
   DEFAULT_MCP_MESSAGES,
   DEFAULT_SHELL_MESSAGES,
   DEFAULT_SIGN_IN_MESSAGES,
@@ -32,6 +35,7 @@ export {
   type ErrorMessages,
   type LocaleMessages,
   type McpClientGuide,
+  type McpConsentMessages,
   type McpMessages,
   type ShellMessages,
   type SignInMessages,

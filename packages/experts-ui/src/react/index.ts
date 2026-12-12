@@ -39,7 +39,8 @@ export {
   type UsePlaybooks,
 } from './data.js';
 export { useMcp, type UseMcp } from './mcp.js';
-export type { McpClientView, McpView } from '../shared/mcp.js';
+export { useMcpConsent, type ConsentStatus, type UseMcpConsent } from './consent.js';
+export type { McpClientView, McpConsentView, McpView } from '../shared/mcp.js';
 export type {
   CaseField,
   CaseNodeView,

@@ -242,6 +242,17 @@
   gap: 12px;
 }
 
+.experts-consent__actions {
+  display: grid;
+  gap: 8px;
+}
+
+.experts-consent__note {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--experts-color-muted);
+}
+
 /* Sign-in page: the brand above the centered card */
 
 .experts-sign-in-page {
