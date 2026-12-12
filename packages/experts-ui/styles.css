@@ -201,31 +201,24 @@
   }
 }
 
-/* Sign-in form */
+/* Sign-in card */
 
 .experts-sign-in {
   display: grid;
-  gap: 24px;
+  gap: 20px;
   width: 100%;
   max-width: var(--experts-max-width);
   padding: 24px;
-  background: var(--experts-color-surface);
-  border: 1px solid var(--experts-color-border);
+  background: var(--experts-color-field);
+  border: 1px solid var(--experts-color-rule);
   border-radius: var(--experts-radius);
-}
-
-.experts-sign-in--bare {
-  padding: 0;
-  background: none;
-  border: 0;
 }
 
 .experts-sign-in__title {
   margin: 0;
-  font-family: var(--experts-font-display);
-  font-size: 3rem;
-  font-weight: 400;
-  line-height: 1.05;
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1.2;
 }
 
 .experts-sign-in__notice {
@@ -249,67 +242,23 @@
   gap: 12px;
 }
 
-/* Sign-in page */
+/* Sign-in page: the brand above the centered card */
 
 .experts-sign-in-page {
-  display: grid;
-  min-height: 100dvh;
-  background: var(--experts-color-background);
-}
-
-.experts-sign-in-page__aside {
-  display: none;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 48px;
-  color: var(--experts-color-inverse-text);
-  background: var(--experts-color-inverse);
-}
-
-.experts-sign-in-page__headline {
-  max-width: 28rem;
-  margin: 0;
-  font-family: var(--experts-font-display);
-  font-size: 3rem;
-  line-height: 1.05;
-}
-
-.experts-sign-in-page__tagline {
-  max-width: 28rem;
-  margin: 24px 0 0;
-  opacity: 0.6;
-}
-
-.experts-sign-in-page__form {
   display: flex;
-  align-items: center;
   justify-content: center;
-  padding: 64px 16px;
+  align-items: flex-start;
+  min-height: 100dvh;
+  padding: 12vh 16px 48px;
+  background: var(--experts-color-background);
 }
 
 .experts-sign-in-page__content {
   display: grid;
-  gap: 12px;
+  justify-items: center;
+  gap: 24px;
   width: 100%;
   max-width: var(--experts-max-width);
-}
-
-.experts-sign-in-page__brand--compact {
-  margin-bottom: 28px;
-}
-
-@media (min-width: 1024px) {
-  .experts-sign-in-page {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .experts-sign-in-page__aside {
-    display: flex;
-  }
-
-  .experts-sign-in-page__brand--compact {
-    display: none;
-  }
 }
 
 .experts-app__loading {

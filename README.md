@@ -196,8 +196,9 @@ export default function Page() {
 import "@naturali/experts-ui/styles.css";
 ```
 
-A signed-out person gets the sign-in page; a signed-in one gets three columns
-that fill the viewport: actions, their sessions and the account menu; the
+A signed-out person gets the sign-in page, the brand above one centered card;
+for another layout, replace `SignInPage` and render `<SignIn/>`, the card, in
+it. A signed-in person gets three columns that fill the viewport: actions, their sessions and the account menu; the
 chat; the open session's panel. On narrow screens the sidebars are drawers.
 The open session is the page URL's `?session=`, so any route works and a
 session can be linked to. The first message of a new conversation opens a
@@ -242,7 +243,7 @@ const Ficha = () => {
 | Part             | Default                                      |
 | ---------------- | -------------------------------------------- |
 | `Brand`          | `messages.shell.brand` in the display face   |
-| `SignInPage`     | The brand's panel beside `<SignIn/>`; gets `brand` |
+| `SignInPage`     | The brand above the centered `<SignIn/>` card; gets `brand` |
 | `SessionActions` | New conversation and the session search      |
 | `DataLink`       | "Your data"; `null` leaves the data page out |
 | `SessionList`    | The person's open sessions                   |
