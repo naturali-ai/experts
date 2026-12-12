@@ -6,6 +6,8 @@ import { AccountMenu } from './AccountMenu.js';
 import { AppShell } from './AppShell.js';
 import { Brand } from './Brand.js';
 import { Chat } from './Chat.js';
+import { Data } from './Data.js';
+import { DataLink } from './DataLink.js';
 import type { ErrorMessages, ExpertsMessages } from './messages.js';
 import { SessionActions } from './SessionActions.js';
 import { SessionList } from './SessionList.js';
@@ -22,9 +24,13 @@ export type ExpertsAppComponents = {
   Brand: ComponentType | null;
   SignInPage: ComponentType<{ brand?: ReactNode }>;
   SessionActions: ComponentType | null;
+  /** Opens the person's data; `null` leaves the data page out. */
+  DataLink: ComponentType | null;
   SessionList: ComponentType | null;
   AccountMenu: ComponentType | null;
   Chat: ComponentType;
+  /** The person's data in the Expert's playbooks, in place of the chat. */
+  Data: ComponentType;
   /** The right sidebar; `null` renders two columns. */
   SessionTools: ComponentType | null;
 };
@@ -46,9 +52,11 @@ const DEFAULT_COMPONENTS: ExpertsAppComponents = {
   Brand,
   SignInPage,
   SessionActions,
+  DataLink,
   SessionList,
   AccountMenu,
   Chat,
+  Data,
   SessionTools,
 };
 
@@ -62,9 +70,33 @@ const Loading = () => {
   ) : null;
 };
 
+const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode }) => {
+  const { parts, brand } = props;
+  const { page } = useExperts();
+  const data = page.kind === 'data' && parts.DataLink !== null;
+  return (
+    <AppShell
+      brand={brand}
+      left={
+        <>
+          {brand ? <div className="experts-shell__brand">{brand}</div> : null}
+          {parts.SessionActions ? <parts.SessionActions /> : null}
+          {parts.DataLink ? <parts.DataLink /> : null}
+          {parts.SessionList ? <parts.SessionList /> : null}
+          {parts.AccountMenu ? <parts.AccountMenu /> : null}
+        </>
+      }
+      right={!data && parts.SessionTools ? <parts.SessionTools /> : undefined}
+    >
+      {data ? <parts.Data /> : <parts.Chat />}
+    </AppShell>
+  );
+};
+
 /**
  * The whole page: sign-in for a signed-out person, then the session list, the
- * chat and the session's tools. The open session is the URL's `?session=`.
+ * chat and the session's tools, or the person's data. The open session is the
+ * URL's `?session=`; the data page is `?view=data`.
  */
 export const ExpertsApp = (props: ExpertsAppProps) => {
   const parts = { ...DEFAULT_COMPONENTS, ...props.components };
@@ -88,20 +120,7 @@ export const ExpertsApp = (props: ExpertsAppProps) => {
             <parts.SignInPage brand={brand ?? undefined} />
           </SignedOut>
           <SignedIn>
-            <AppShell
-              brand={brand}
-              left={
-                <>
-                  {brand ? <div className="experts-shell__brand">{brand}</div> : null}
-                  {parts.SessionActions ? <parts.SessionActions /> : null}
-                  {parts.SessionList ? <parts.SessionList /> : null}
-                  {parts.AccountMenu ? <parts.AccountMenu /> : null}
-                </>
-              }
-              right={parts.SessionTools ? <parts.SessionTools /> : undefined}
-            >
-              <parts.Chat />
-            </AppShell>
+            <SignedInShell parts={parts} brand={brand} />
           </SignedIn>
         </div>
       </ExpertsProvider>

@@ -1,0 +1,79 @@
+import { NaturaliClient } from '@naturali/sdk';
+import type { CaseSummary } from '../shared/cases.js';
+import { isRecord } from './definitions.js';
+import { call } from './sdk.js';
+
+const CASES_PAGE_SIZE = 50;
+
+const readSummary = (value: unknown): CaseSummary | null => {
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.playbook_id !== 'string') {
+    return null;
+  }
+  const time = (field: unknown) =>
+    typeof field === 'string' && !Number.isNaN(Date.parse(field)) ? field : null;
+  return {
+    id: value.id,
+    playbook_id: value.playbook_id,
+    subject: typeof value.subject === 'string' && value.subject ? value.subject : null,
+    created_at: time(value.created_at),
+    updated_at: time(value.updated_at),
+  };
+};
+
+export type CaseRead = { data: unknown; playbookId: string; playbookVersion: number };
+
+/**
+ * The person's cases, read with their access token: naturali keeps the token
+ * to the actor's own cases in the Expert's playbooks.
+ */
+export const createCases = (args: { projectId: string }) => {
+  const path = { project_id: args.projectId };
+  const client = (accessToken: string) => new NaturaliClient({ token: accessToken });
+
+  const list = (
+    actor: { actorId: string; accessToken: string },
+    playbookId: string,
+    cursor: string | null,
+  ) =>
+    call({
+      run: () =>
+        client(actor.accessToken).playbooks.listPlaybookCases({
+          path,
+          query: {
+            playbook_id: playbookId,
+            actor_id: actor.actorId,
+            limit: CASES_PAGE_SIZE,
+            ...(cursor ? { cursor } : {}),
+          },
+        }),
+      read: (data) => {
+        if (!isRecord(data) || !Array.isArray(data.data)) return null;
+        const items = data.data.map(readSummary);
+        if (items.some((item) => item === null)) return null;
+        const next = data.next_cursor;
+        return {
+          items: items as CaseSummary[],
+          nextCursor: typeof next === 'string' && next ? next : null,
+        };
+      },
+    });
+
+  const get = (actor: { actorId: string; accessToken: string }, caseId: string) =>
+    call({
+      run: () =>
+        client(actor.accessToken).playbooks.getPlaybookCase({
+          path: { ...path, case_id: caseId },
+          query: { actor_id: actor.actorId },
+        }),
+      read: (data): CaseRead | null =>
+        isRecord(data) &&
+        typeof data.playbook_id === 'string' &&
+        typeof data.playbook_version === 'number'
+          ? { data, playbookId: data.playbook_id, playbookVersion: data.playbook_version }
+          : null,
+    });
+
+  return { list, get };
+};
+
+export type Cases = ReturnType<typeof createCases>;

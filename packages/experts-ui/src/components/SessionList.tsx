@@ -48,7 +48,11 @@ export const SessionList = (props: SessionListProps) => {
               <button
                 type="button"
                 className="experts-session"
-                aria-current={session.id === experts.sessionId ? 'page' : undefined}
+                aria-current={
+                  experts.page.kind === 'chat' && session.id === experts.sessionId
+                    ? 'page'
+                    : undefined
+                }
                 onClick={() => experts.selectSession(session.id)}
               >
                 <span className="experts-session__name">{nameOf(session, text)}</span>

@@ -16,7 +16,7 @@ the project API key and the actor's refresh token stay on your server.
 | Entry                             | Exports                                                                      |
 | --------------------------------- | ---------------------------------------------------------------------------- |
 | `@naturali/experts-ui/server`     | `createExpertsHandler(config)`: the route handler, `getSession`, `withActor` |
-| `@naturali/experts-ui/react`      | `<ExpertsProvider>`, `useExperts()`, `useSignIn()`, `useChat()`, `useSessions()` |
+| `@naturali/experts-ui/react`      | `<ExpertsProvider>`, `useExperts()`, `useSignIn()`, `useChat()`, `useSessions()`, `usePlaybooks()`, `useCases()`, `useCase()` |
 | `@naturali/experts-ui/components` | `<ExpertsApp/>`, its parts, `<SignIn/>`, `<Chat/>` and their default strings |
 | `@naturali/experts-ui/styles.css` | The default theme                                                            |
 
@@ -77,11 +77,63 @@ The stream sends `text` events (`{ text }`, each step's text as it ends), then
 call carries the person's access token, never the project key, so naturali
 answers `404` for a session that is not theirs.
 
+The data routes, each called as the signed-in person, read their cases in the
+Expert's playbooks:
+
+| Route                                                  | Does                                                              |
+| ------------------------------------------------------ | ----------------------------------------------------------------- |
+| `GET /api/experts/data/playbooks`                      | The Expert's playbooks, entry first: `{ playbooks }`              |
+| `GET /api/experts/data/playbooks/{id}/cases`           | The person's cases in one, newest first: `{ cases, next_cursor }` |
+| `GET /api/experts/data/playbooks/{id}/cases/{case_id}` | One case laid out by its playbook version: `{ case }`             |
+
+A playbook is `{ id, name, description, entry, per_actor, subject }`:
+`per_actor` is a playbook with one case per person (`subject.per: actor`), and
+`subject` its `definition.subject.description`. A case's `nodes` follow its
+version's definition, each `{ id, title, kind, state, final, missing, fields,
+output, presentation, upstream }`. A collect node lists its `fields`: each
+input's `name`, value, and its schema's `title`, `type` and `options` (`enum`
+values, or the `const` of each `oneOf`/`anyOf`, with its `title`). An execute or
+upstream node carries its `output`. Definitions are read with the project key,
+since a person's token reaches no playbook; cases with the person's token, so
+naturali answers `404` for a case that is not theirs. A playbook that is not
+the Expert's, or a case of another playbook, is `404`.
+
+### Presentation
+
+A node output's `presentation` key is how any view draws a result without
+knowing its playbook:
+
+```json
+{
+  "presentation": {
+    "summary": { "label": "Net", "value": 3800, "format": "currency", "currency": "BRL" },
+    "rows": [
+      { "label": "Revenue", "value": 30000, "format": "currency", "currency": "BRL" },
+      { "label": "(−) Costs", "value": -26200, "format": "currency", "currency": "BRL", "deduction": true },
+      { "label": "Net", "value": 3800, "format": "currency", "currency": "BRL", "emphasis": true }
+    ],
+    "indicators": [{ "label": "Margin", "value": 12.7, "format": "percent" }]
+  }
+}
+```
+
+| Key          | Is                                                                     |
+| ------------ | ---------------------------------------------------------------------- |
+| `summary`    | The headline item                                                      |
+| `rows`       | Items in order; `emphasis` marks a subtotal, `deduction` a subtraction |
+| `indicators` | Items shown side by side                                               |
+
+An item is `{ label, value, format, currency? }`: `value` a string or number,
+`format` one of `text`, `number`, `currency` (with an ISO 4217 `currency`),
+`percent` (12.5 is 12.5%) or `date`. Items that break the contract are left
+out; an output without a valid one shows its top-level values.
+
 `expertId` is the Expert people talk to. The handler reads it once with the
 project key: the chat talks to its generated agent (`generated.agent_id`), and
 a person's access token acts under its generated actor policy
 (`generated.actor_policy_id`) only, which reaches that person's sessions and
-cases of this Expert and nothing else. An Expert that cannot be read, or is not
+cases of this Expert and nothing else. Its playbooks are read again after a
+minute. An Expert that cannot be read, or is not
 deployed yet, answers `502 SIGN_IN_UNAVAILABLE` on sign-in and
 `502 EXPERT_UNAVAILABLE` on the chat, logged on the server; the next request
 reads it again.
@@ -128,7 +180,10 @@ that fill the viewport: actions, their sessions and the account menu; the
 chat; the open session's panel. On narrow screens the sidebars are drawers.
 The open session is the page URL's `?session=`, so any route works and a
 session can be linked to. The first message of a new conversation opens a
-session named by it.
+session named by it. "Your data" (`?view=data`) puts the person's cases in the
+main column, playbook by playbook; a case (`&playbook=&case=`) shows each node
+of its playbook in order: the answers of a collect node, the `presentation` of
+a result, and what is still needed.
 
 Strings, by part, and the error text for any code:
 
@@ -138,6 +193,7 @@ Strings, by part, and the error text for any code:
     shell: { brand: "Labrora", newSession: "Novo caso", sessions: "Casos" },
     chat: { empty: "Conte o caso." },
     signIn: { title: "Entrar" },
+    data: { title: "Meus dados", playbookTitles: { dre: "DRE" } },
   }}
   errorMessages={{ INVALID_TOKEN: "Código incorreto." }}
 />
@@ -164,15 +220,19 @@ const Ficha = () => {
 | `Brand`          | `messages.shell.brand` in the display face   |
 | `SignInPage`     | The brand's panel beside `<SignIn/>`; gets `brand` |
 | `SessionActions` | New conversation and the session search      |
+| `DataLink`       | "Your data"; `null` leaves the data page out |
 | `SessionList`    | The person's open sessions                   |
 | `AccountMenu`    | The person's email and "Sign out"            |
 | `Chat`           | `<Chat/>`                                    |
+| `Data`           | The person's data, in place of the chat      |
 | `SessionTools`   | The open session's details; `null` renders two columns |
 
 ## Compose your own page
 
 `<ExpertsProvider>` holds what the parts share: the person (`auth`), their
-sessions, the open session and the search. It renders nothing; the layout is
+sessions, the open session, the page (`page`, `openData()`) and the search.
+`usePlaybooks()`, `useCases(playbookId)` and `useCase({ playbookId, caseId })`
+read the data routes. It renders nothing; the layout is
 yours. With `sessionId` and `onSelectSession` your routes hold the open
 session instead of `?session=`:
 

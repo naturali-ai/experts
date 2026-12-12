@@ -4,10 +4,12 @@ import { createContext, useContext } from 'react';
 import {
   DEFAULT_CHAT_ERROR_MESSAGES,
   DEFAULT_CHAT_MESSAGES,
+  DEFAULT_DATA_MESSAGES,
   DEFAULT_ERROR_MESSAGES,
   DEFAULT_SHELL_MESSAGES,
   DEFAULT_SIGN_IN_MESSAGES,
   type ChatMessages,
+  type DataMessages,
   type ErrorMessages,
   type ExpertsMessages,
   type ShellMessages,
@@ -25,6 +27,11 @@ export const StringsContext = createContext<Strings>({ messages: {}, errorMessag
 export const useShellText = (own?: Partial<ShellMessages>): ShellMessages => {
   const strings = useContext(StringsContext);
   return { ...DEFAULT_SHELL_MESSAGES, ...strings.messages.shell, ...own };
+};
+
+export const useDataText = (own?: Partial<DataMessages>): DataMessages => {
+  const strings = useContext(StringsContext);
+  return { ...DEFAULT_DATA_MESSAGES, ...strings.messages.data, ...own };
 };
 
 export const useChatText = (own?: Partial<ChatMessages>, ownErrors?: Partial<ErrorMessages>) => {
