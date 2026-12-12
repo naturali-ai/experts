@@ -247,13 +247,19 @@ describe('<ExpertsApp/>', () => {
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy();
   });
 
-  it('takes strings by part and replaces or removes parts', async () => {
+  it('takes messages by locale and id and replaces or removes parts', async () => {
     routes['GET session'] = [signedIn];
     routes['GET chat/sessions'] = [{ status: 200, body: { sessions: [], next_cursor: null } }];
     const Ficha = () => <aside aria-label="Ficha">{useExperts().sessionId ?? 'nenhum'}</aside>;
     const { unmount } = render(
       <ExpertsApp
-        messages={{ shell: { newSession: 'Novo caso', brand: 'Labrora' }, chat: { empty: 'Conte o caso.' } }}
+        messages={{
+          en: {
+            'experts.shell.newSession': 'Novo caso',
+            'experts.shell.brand': 'Labrora',
+            'experts.chat.empty': 'Conte o caso.',
+          },
+        }}
         components={{ SessionTools: Ficha }}
       />,
     );
@@ -593,7 +599,7 @@ describe('the data page', () => {
     ];
     routes['GET data/playbooks/pbk_month/cases/pbk_case_oct'] = [{ status: 200, body: { case: october } }];
     render(
-      <ExpertsApp messages={{ data: { playbookTitles: { onboarding: 'Your business' } } }} />,
+      <ExpertsApp messages={{ en: { 'experts.data.playbookTitles.onboarding': 'Your business' } }} />,
     );
 
     await user.click(await screen.findByRole('button', { name: 'Your data' }));
@@ -652,7 +658,7 @@ describe('the data page', () => {
       { status: 201, body: { case: caseSummary('pbk_case_oct', 'pbk_month', '2026-10') } },
     ];
     routes['GET data/playbooks/pbk_month/cases/pbk_case_oct'] = [{ status: 200, body: { case: october } }];
-    render(<ExpertsApp messages={{ data: { playbookTitles: { onboarding: 'Your business' } } }} />);
+    render(<ExpertsApp messages={{ en: { 'experts.data.playbookTitles.onboarding': 'Your business' } }} />);
 
     const month = (await screen.findByRole('heading', { name: 'Monthly result' })).closest('section');
     if (!month) throw new Error('no section');

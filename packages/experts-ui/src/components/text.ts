@@ -1,0 +1,215 @@
+import type { Catalog } from './catalog/index.js';
+import type {
+  ChatMessages,
+  DataMessages,
+  ErrorMessages,
+  McpMessages,
+  ShellMessages,
+  SignInMessages,
+} from './messages.js';
+
+const errors = (catalog: Catalog, part: string): ErrorMessages => {
+  const own = catalog.prefixed(`experts.${part}.errors.`);
+  return { ...own, ...catalog.prefixed('experts.errors.'), DEFAULT: own.DEFAULT ?? '' };
+};
+
+export const signInErrors = (catalog: Catalog) => errors(catalog, 'signIn');
+export const chatErrors = (catalog: Catalog) => errors(catalog, 'chat');
+
+export const signInText = ({ t }: Catalog): SignInMessages => ({
+  title: t('experts.signIn.title'),
+  intro: t('experts.signIn.intro'),
+  emailLabel: t('experts.signIn.emailLabel'),
+  emailPlaceholder: t('experts.signIn.emailPlaceholder'),
+  sendCode: t('experts.signIn.sendCode'),
+  sending: t('experts.signIn.sending'),
+  codeSent: (email) => t('experts.signIn.codeSent', { email }),
+  codeLabel: t('experts.signIn.codeLabel'),
+  verify: t('experts.signIn.verify'),
+  verifying: t('experts.signIn.verifying'),
+  resend: t('experts.signIn.resend'),
+  changeEmail: t('experts.signIn.changeEmail'),
+  signedIn: t('experts.signIn.signedIn'),
+  signOut: t('experts.signIn.signOut'),
+  loading: t('experts.signIn.loading'),
+});
+
+export const chatText = ({ t }: Catalog): ChatMessages => ({
+  title: t('experts.chat.title'),
+  newTitle: t('experts.chat.newTitle'),
+  newConversation: t('experts.chat.newConversation'),
+  empty: t('experts.chat.empty'),
+  you: t('experts.chat.you'),
+  expert: t('experts.chat.expert'),
+  thinking: t('experts.chat.thinking'),
+  messageLabel: t('experts.chat.messageLabel'),
+  messagePlaceholder: t('experts.chat.messagePlaceholder'),
+  send: t('experts.chat.send'),
+  sending: t('experts.chat.sending'),
+  loading: t('experts.chat.loading'),
+});
+
+export const shellText = ({ t, locale }: Catalog): ShellMessages => {
+  const formatDate = (iso: string) =>
+    new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
+      new Date(iso),
+    );
+  return {
+    brand: t('experts.shell.brand'),
+    newSession: t('experts.shell.newSession'),
+    search: t('experts.shell.search'),
+    searchPlaceholder: t('experts.shell.searchPlaceholder'),
+    sessions: t('experts.shell.sessions'),
+    noSessions: t('experts.shell.noSessions'),
+    noMatches: t('experts.shell.noMatches'),
+    sessionsUnavailable: t('experts.shell.sessionsUnavailable'),
+    loadMore: t('experts.shell.loadMore'),
+    loading: t('experts.shell.loading'),
+    untitled: (createdAt) =>
+      createdAt
+        ? t('experts.shell.untitled', { date: formatDate(createdAt) })
+        : t('experts.shell.untitledUndated'),
+    formatDate,
+    openMenu: t('experts.shell.openMenu'),
+    openTools: t('experts.shell.openTools'),
+    close: t('experts.shell.close'),
+    account: t('experts.shell.account'),
+    signOut: t('experts.shell.signOut'),
+    language: t('experts.shell.language'),
+    tools: t('experts.shell.tools'),
+    toolsEmpty: t('experts.shell.toolsEmpty'),
+    started: t('experts.shell.started'),
+    lastActivity: t('experts.shell.lastActivity'),
+    status: t('experts.shell.status'),
+    statuses: {
+      open: t('experts.shell.statuses.open'),
+      closed: t('experts.shell.statuses.closed'),
+      expired: t('experts.shell.statuses.expired'),
+    },
+  };
+};
+
+export const dataText = ({ t, locale, prefixed }: Catalog): DataMessages => ({
+  title: t('experts.data.title'),
+  intro: t('experts.data.intro'),
+  loading: t('experts.data.loading'),
+  unavailable: t('experts.data.unavailable'),
+  noCases: t('experts.data.noCases'),
+  loadMore: t('experts.data.loadMore'),
+  back: t('experts.data.back'),
+  playbookTitles: prefixed('experts.data.playbookTitles.'),
+  entryCase: t('experts.data.entryCase'),
+  notAnswered: t('experts.data.notAnswered'),
+  stillNeeded: t('experts.data.stillNeeded'),
+  updated: t('experts.data.updated'),
+  fromUpstream: (upstream) => t('experts.data.fromUpstream', { upstream }),
+  yes: t('experts.data.yes'),
+  no: t('experts.data.no'),
+  states: {
+    blocked: t('experts.data.states.blocked'),
+    ready: t('experts.data.states.ready'),
+    running: t('experts.data.states.running'),
+    waiting: t('experts.data.states.waiting'),
+    done: t('experts.data.states.done'),
+    stale: t('experts.data.states.stale'),
+    failed: t('experts.data.states.failed'),
+    rejected: t('experts.data.states.rejected'),
+  },
+  failed: t('experts.data.failed'),
+  rejected: t('experts.data.rejected'),
+  newCase: t('experts.data.newCase'),
+  start: t('experts.data.start'),
+  subject: t('experts.data.subject'),
+  open: t('experts.data.open'),
+  cancel: t('experts.data.cancel'),
+  openFailed: t('experts.data.openFailed'),
+  startFirst: (playbook) => t('experts.data.startFirst', { playbook }),
+  continueInChat: t('experts.data.continueInChat'),
+  continuePrompt: ({ playbook, subject }) =>
+    subject
+      ? t('experts.data.continuePrompt', { playbook, subject })
+      : t('experts.data.continuePromptEntry', { playbook }),
+  edit: t('experts.data.edit'),
+  editField: (field) => t('experts.data.editField', { field }),
+  save: t('experts.data.save'),
+  choose: t('experts.data.choose'),
+  answerInvalid: t('experts.data.answerInvalid'),
+  conflict: t('experts.data.conflict'),
+  saveFailed: t('experts.data.saveFailed'),
+  toConfirm: t('experts.data.toConfirm'),
+  approve: t('experts.data.approve'),
+  reject: t('experts.data.reject'),
+  rejectReason: t('experts.data.rejectReason'),
+  sendRejection: t('experts.data.sendRejection'),
+  notConfirmable: t('experts.data.notConfirmable'),
+  confirmFailed: t('experts.data.confirmFailed'),
+  formatNumber: (value) => new Intl.NumberFormat(locale).format(value),
+  formatCurrency: (value, currency) =>
+    new Intl.NumberFormat(locale, { style: 'currency', currency }).format(value),
+  formatPercent: (value) =>
+    new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(
+      value / 100,
+    ),
+  formatDate: (iso) => {
+    const date = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso);
+    return Number.isNaN(date.getTime())
+      ? iso
+      : new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date);
+  },
+});
+
+export const mcpText = ({ t, locale, prefixed }: Catalog): McpMessages => {
+  const formatDate = (iso: string) =>
+    new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(iso));
+  return {
+    title: t('experts.mcp.title'),
+    intro: t('experts.mcp.intro'),
+    loading: t('experts.mcp.loading'),
+    unavailable: t('experts.mcp.unavailable'),
+    notOffered: t('experts.mcp.notOffered'),
+    address: t('experts.mcp.address'),
+    copy: t('experts.mcp.copy'),
+    copied: t('experts.mcp.copied'),
+    howTo: t('experts.mcp.howTo'),
+    clients: [
+      {
+        name: 'Claude',
+        steps: [
+          t('experts.mcp.clients.claude.step1'),
+          t('experts.mcp.clients.claude.step2'),
+          t('experts.mcp.clients.claude.step3'),
+        ],
+      },
+      {
+        name: 'Claude Code',
+        steps: [t('experts.mcp.clients.claudeCode.step1')],
+        command: (url) => `claude mcp add --transport http expert ${url}`,
+      },
+      {
+        name: 'ChatGPT',
+        steps: [
+          t('experts.mcp.clients.chatgpt.step1'),
+          t('experts.mcp.clients.chatgpt.step2'),
+          t('experts.mcp.clients.chatgpt.step3'),
+        ],
+      },
+      {
+        name: t('experts.mcp.clients.other'),
+        steps: [t('experts.mcp.clients.other.step1')],
+      },
+    ],
+    signInNote: t('experts.mcp.signInNote'),
+    actionsTitle: t('experts.mcp.actionsTitle'),
+    actions: prefixed('experts.mcp.actions.'),
+    connected: t('experts.mcp.connected'),
+    noClients: t('experts.mcp.noClients'),
+    unnamedClient: t('experts.mcp.unnamedClient'),
+    connectedOn: (date) => t('experts.mcp.connectedOn', { date }),
+    lastUsed: (date) => t('experts.mcp.lastUsed', { date }),
+    neverUsed: t('experts.mcp.neverUsed'),
+    disconnect: t('experts.mcp.disconnect'),
+    disconnecting: t('experts.mcp.disconnecting'),
+    disconnectFailed: t('experts.mcp.disconnectFailed'),
+    formatDate,
+  };
+};

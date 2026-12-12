@@ -1,0 +1,13 @@
+import { catalogFor } from './catalog/index.js';
+import { chatErrors, chatText, dataText, mcpText, shellText, signInErrors, signInText } from './text.js';
+
+const en = catalogFor('en');
+
+/** The English texts of each part. */
+export const DEFAULT_SIGN_IN_MESSAGES = signInText(en);
+export const DEFAULT_ERROR_MESSAGES = signInErrors(en);
+export const DEFAULT_CHAT_MESSAGES = chatText(en);
+export const DEFAULT_CHAT_ERROR_MESSAGES = chatErrors(en);
+export const DEFAULT_SHELL_MESSAGES = shellText(en);
+export const DEFAULT_DATA_MESSAGES = dataText(en);
+export const DEFAULT_MCP_MESSAGES = mcpText(en);

@@ -642,8 +642,14 @@
   background: var(--experts-color-hover);
 }
 
-.experts-menu__item--separated {
+.experts-menu__item--separated,
+.experts-menu__group {
   border-top: 1px solid var(--experts-color-rule);
+}
+
+.experts-menu__item[aria-checked='true']::after {
+  content: '✓';
+  margin-left: auto;
 }
 
 /* Right sidebar */
