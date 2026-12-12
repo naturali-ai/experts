@@ -1,4 +1,4 @@
-export type ErrorBody = { error: { code: string; message: string } };
+export type ErrorBody = { error: { code: string; message: string; playbook_id?: string } };
 
 export const json = (args: {
   status: number;
@@ -21,10 +21,18 @@ export const errorResponse = (args: {
   status: number;
   code: string;
   message: string;
+  /** The playbook a refusal names, such as the one whose case comes first. */
+  playbookId?: string;
   headers?: HeadersInit;
 }): Response =>
   json({
     status: args.status,
-    body: { error: { code: args.code, message: args.message } } satisfies ErrorBody,
+    body: {
+      error: {
+        code: args.code,
+        message: args.message,
+        ...(args.playbookId ? { playbook_id: args.playbookId } : {}),
+      },
+    } satisfies ErrorBody,
     headers: args.headers,
   });

@@ -1,6 +1,6 @@
 import type { PlaybookView } from '../shared/cases.js';
 import type { Cases } from './cases.js';
-import { caseView, type Definition } from './definitions.js';
+import { caseView, isRecord, type Definition } from './definitions.js';
 import { errorResponse, json } from './errors.js';
 import type { ExpertIds, Naturali } from './naturali.js';
 import type { Outcome, Refusal } from './sdk.js';
@@ -23,7 +23,27 @@ const notFound = () =>
   errorResponse({ status: 404, code: 'RESOURCE_NOT_FOUND', message: 'No such case.' });
 
 const relay = (refusal: Refusal) =>
-  errorResponse({ status: refusal.status, code: refusal.code, message: refusal.message });
+  errorResponse({
+    status: refusal.status,
+    code: refusal.code,
+    message: refusal.message,
+    ...(refusal.playbookId ? { playbookId: refusal.playbookId } : {}),
+  });
+
+const SUBJECT_MAX = 200;
+
+const invalid = (message: string) =>
+  errorResponse({ status: 400, code: 'VALIDATION_FAILED', message });
+
+const readBody = async (request: Request): Promise<Record<string, unknown> | Response> => {
+  try {
+    const body: unknown = await request.json();
+    if (isRecord(body)) return body;
+  } catch {
+    // Answered below.
+  }
+  return invalid('The body must be a JSON object.');
+};
 
 /**
  * The person's data in the Expert's playbooks. Definitions are read with the
@@ -124,6 +144,27 @@ export const createDataRoutes = (args: {
             status: 200,
             body: { cases: page.value.items, next_cursor: page.value.nextCursor },
           });
+        });
+      },
+      // A playbook with one case per person opens it on the person.
+      POST: async (request, params) => {
+        const body = await readBody(request);
+        if (body instanceof Response) return body;
+        const given = body.subject;
+        if (given !== undefined && typeof given !== 'string') return invalid('The subject must be text.');
+        const subject = (given ?? '').trim();
+        if (subject.length > SUBJECT_MAX) return invalid('The subject is too long.');
+        return args.withActor(request, async (actor) => {
+          const playbook = await ofExpert(params.playbookId ?? '');
+          if (playbook instanceof Response) return playbook;
+          if (!playbook.per_actor && !subject) return invalid('Name the case’s subject.');
+          const opened = await args.cases.create(
+            actor,
+            playbook.id,
+            playbook.per_actor ? actor.actorId : subject,
+          );
+          if (!opened.ok) return relay(opened.refusal);
+          return json({ status: opened.value.created ? 201 : 200, body: { case: opened.value.summary } });
         });
       },
     },

@@ -1,9 +1,13 @@
+import { isRecord } from './definitions.js';
+
 export type Refusal = {
   status: number;
   code: string;
   message: string;
   /** naturali's `meta.field`: the request field the refusal names. */
   field?: string;
+  /** naturali's `meta.playbook_id`: the playbook the refusal names. */
+  playbookId?: string;
 };
 
 export type Outcome<T> = { ok: true; value: T } | { ok: false; refusal: Refusal };
@@ -30,11 +34,19 @@ const readRefusal = (args: { status: number; error: unknown }): Refusal => {
         ? envelope.error.message
         : envelope.error.code;
     const meta = 'meta' in envelope.error ? envelope.error.meta : undefined;
-    const field =
-      typeof meta === 'object' && meta !== null && 'field' in meta && typeof meta.field === 'string'
-        ? meta.field
-        : undefined;
-    return { status: args.status, code: envelope.error.code, message, ...(field ? { field } : {}) };
+    const metaText = (key: string) => {
+      const value = isRecord(meta) ? meta[key] : undefined;
+      return typeof value === 'string' && value ? value : undefined;
+    };
+    const field = metaText('field');
+    const playbookId = metaText('playbook_id');
+    return {
+      status: args.status,
+      code: envelope.error.code,
+      message,
+      ...(field ? { field } : {}),
+      ...(playbookId ? { playbookId } : {}),
+    };
   }
   return { status: args.status, code: 'UPSTREAM_ERROR', message: 'naturali refused the request.' };
 };

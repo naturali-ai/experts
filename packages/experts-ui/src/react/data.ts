@@ -104,3 +104,42 @@ export const useCase = (args: { playbookId: string; caseId: string }): UseCase =
   );
   return { status: read.status, case: read.data?.case ?? null, error: read.error };
 };
+
+export type UseOpenCase = {
+  /**
+   * Opens the person's case on `subject`, or the one they have, and shows it.
+   * A playbook with one case per person takes no subject.
+   */
+  open: (args: { playbookId: string; subject?: string }) => Promise<boolean>;
+  pending: boolean;
+  error: ExpertsError | null;
+};
+
+export const useOpenCase = (): UseOpenCase => {
+  const { basePath, openData } = useExperts();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<ExpertsError | null>(null);
+
+  const open = useCallback(
+    async (args: { playbookId: string; subject?: string }) => {
+      setPending(true);
+      setError(null);
+      const opened = await callExperts<{ case: CaseSummary }>({
+        basePath,
+        path: `data/playbooks/${encodeURIComponent(args.playbookId)}/cases`,
+        method: 'POST',
+        body: args.subject === undefined ? {} : { subject: args.subject.trim() },
+      });
+      setPending(false);
+      if (!opened.ok) {
+        setError(opened.error);
+        return false;
+      }
+      openData({ playbookId: args.playbookId, caseId: opened.data.case.id });
+      return true;
+    },
+    [basePath, openData],
+  );
+
+  return { open, pending, error };
+};

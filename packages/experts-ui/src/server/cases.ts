@@ -73,7 +73,28 @@ export const createCases = (args: { projectId: string }) => {
           : null,
     });
 
-  return { list, get };
+  /** Opens the person's case on `subject`, or answers the one they have (`created: false`). */
+  const create = async (
+    actor: { actorId: string; accessToken: string },
+    playbookId: string,
+    subject: string,
+  ) => {
+    let created = false;
+    const read = await call({
+      run: async () => {
+        const result = await client(actor.accessToken).playbooks.createPlaybookCase({
+          path: { ...path, playbook_id: playbookId },
+          body: { subject, actor_id: actor.actorId, reuse_existing: true },
+        });
+        created = result.response?.status === 201;
+        return result;
+      },
+      read: readSummary,
+    });
+    return read.ok ? { ok: true as const, value: { summary: read.value, created } } : read;
+  };
+
+  return { list, get, create };
 };
 
 export type Cases = ReturnType<typeof createCases>;

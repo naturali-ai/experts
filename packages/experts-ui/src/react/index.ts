@@ -30,10 +30,12 @@ export type { ExpertsError } from './api.js';
 export {
   useCase,
   useCases,
+  useOpenCase,
   usePlaybooks,
   type ReadStatus,
   type UseCase,
   type UseCases,
+  type UseOpenCase,
   type UsePlaybooks,
 } from './data.js';
 export type {

@@ -16,7 +16,7 @@ the project API key and the actor's refresh token stay on your server.
 | Entry                             | Exports                                                                      |
 | --------------------------------- | ---------------------------------------------------------------------------- |
 | `@naturali/experts-ui/server`     | `createExpertsHandler(config)`: the route handler, `getSession`, `withActor` |
-| `@naturali/experts-ui/react`      | `<ExpertsProvider>`, `useExperts()`, `useSignIn()`, `useChat()`, `useSessions()`, `usePlaybooks()`, `useCases()`, `useCase()` |
+| `@naturali/experts-ui/react`      | `<ExpertsProvider>`, `useExperts()`, `useSignIn()`, `useChat()`, `useSessions()`, `usePlaybooks()`, `useCases()`, `useCase()`, `useOpenCase()` |
 | `@naturali/experts-ui/components` | `<ExpertsApp/>`, its parts, `<SignIn/>`, `<Chat/>` and their default strings |
 | `@naturali/experts-ui/styles.css` | The default theme                                                            |
 
@@ -85,6 +85,7 @@ Expert's playbooks:
 | `GET /api/experts/data/playbooks`                      | The Expert's playbooks, entry first: `{ playbooks }`              |
 | `GET /api/experts/data/playbooks/{id}/cases`           | The person's cases in one, newest first: `{ cases, next_cursor }` |
 | `GET /api/experts/data/playbooks/{id}/cases/{case_id}` | One case laid out by its playbook version: `{ case }`             |
+| `POST /api/experts/data/playbooks/{id}/cases`          | Opens the person's case on `{ subject }`: `{ case }`              |
 
 A playbook is `{ id, name, description, entry, per_actor, subject }`:
 `per_actor` is a playbook with one case per person (`subject.per: actor`), and
@@ -97,6 +98,12 @@ upstream node carries its `output`. Definitions are read with the project key,
 since a person's token reaches no playbook; cases with the person's token, so
 naturali answers `404` for a case that is not theirs. A playbook that is not
 the Expert's, or a case of another playbook, is `404`.
+
+Opening a case answers the person's existing case on that subject with `200`,
+or a new one with `201`. A `per_actor` playbook takes no subject: its case is
+the person's. A case whose playbook reads another playbook's case first is
+`400 PLAYBOOK_CASE_UPSTREAM_INVALID`, with that playbook in
+`error.playbook_id`.
 
 ### Presentation
 
@@ -232,7 +239,9 @@ const Ficha = () => {
 `<ExpertsProvider>` holds what the parts share: the person (`auth`), their
 sessions, the open session, the page (`page`, `openData()`) and the search.
 `usePlaybooks()`, `useCases(playbookId)` and `useCase({ playbookId, caseId })`
-read the data routes. It renders nothing; the layout is
+read the data routes; `useOpenCase()` opens a case and shows it. `ask(message)`
+opens a new conversation whose first message `<Chat/>` sends, as "Continue in
+the conversation" does for a case. It renders nothing; the layout is
 yours. With `sessionId` and `onSelectSession` your routes hold the open
 session instead of `?session=`:
 
