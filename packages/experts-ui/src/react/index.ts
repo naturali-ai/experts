@@ -54,3 +54,9 @@ export type {
   PresentationItem,
   PresentationRow,
 } from '../shared/cases.js';
+export {
+  LocaleProvider,
+  useLocale,
+  type LocaleProviderProps,
+  type UseLocale,
+} from './locale.js';

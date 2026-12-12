@@ -216,20 +216,66 @@ a result, and what is still needed. "Connect an AI" in the account menu
 (`?view=mcp`) shows how to reach the Expert from an MCP client; it is there only
 when the Expert serves one.
 
-Strings, by part, and the error text for any code:
+### Languages
+
+The UI ships in English (`en`, the source) and Brazilian Portuguese (`pt-BR`).
+With no `locale`, a person's first visit opens in the best match of their
+browser's languages; "Language" in the account menu switches without a reload
+and keeps the choice in the `experts_locale` cookie.
+
+| Prop             | What it does                                                         |
+| ---------------- | -------------------------------------------------------------------- |
+| `locale`         | Fixes the language; the switch shows only with `onLocaleChange`      |
+| `initialLocale`  | The first language when none is fixed, e.g. from `readLocale`        |
+| `locales`        | What the switch offers; `en`, `pt-BR` and every locale in `messages` |
+| `onLocaleChange` | Takes the choice in place of the cookie                              |
+| `messages`       | Messages by locale and id, over the shipped catalogs                 |
 
 ```tsx
 <ExpertsApp
+  locale="pt-BR"
   messages={{
-    shell: { brand: "Labrora", newSession: "Novo caso", sessions: "Casos" },
-    chat: { empty: "Conte o caso." },
-    signIn: { title: "Entrar" },
-    data: { title: "Meus dados", playbookTitles: { dre: "DRE" } },
-    mcp: { title: "Conectar a uma IA", actions: { "list-sessions": "Ver suas conversas" } },
+    "pt-BR": {
+      "experts.shell.brand": "Labrora",
+      "experts.data.title": "Meus dados",
+      "experts.data.playbookTitles.dre": "DRE",
+      "experts.errors.INVALID_TOKEN": "Código incorreto.",
+    },
   }}
-  errorMessages={{ INVALID_TOKEN: "Código incorreto." }}
 />
 ```
+
+- Messages are ICU (`Conversation of {date}`); the ids and the English text are
+  `EN_MESSAGES`, the Portuguese `PT_BR_MESSAGES`.
+- `experts.errors.<CODE>` names the text of an error code in every part, and
+  `experts.data.playbookTitles.<name>` a playbook.
+- A locale experts-ui does not ship (`es`) is offered once `messages` names
+  it; an id it leaves out reads in English.
+- Numbers, money and dates follow the locale. What the formation says (field
+  titles, options) and the Expert's answers are not translated.
+
+Render the first page in the person's language on the server:
+
+```tsx
+// app/page.tsx
+import { cookies, headers } from "next/headers";
+import { ExpertsApp } from "@naturali/experts-ui/components";
+import { readLocale } from "@naturali/experts-ui/server";
+
+export default async function Page() {
+  const locale = readLocale({
+    cookie: (await cookies()).get("experts_locale")?.value,
+    acceptLanguage: (await headers()).get("accept-language"),
+  });
+  return <ExpertsApp initialLocale={locale} />;
+}
+```
+
+Draw your own switch with `useLocale()` from `@naturali/experts-ui/react`
+(`{ locale, locales, setLocale, switchable }`) and pass it as
+`components.LocaleMenu`, or `null` to leave the switch out.
+
+### Parts
 
 Replace a part with `components`, or remove an optional one with `null`. A
 part takes no props: it reads what it needs from `useExperts()`.
@@ -249,12 +295,13 @@ const Ficha = () => {
 
 | Part             | Default                                      |
 | ---------------- | -------------------------------------------- |
-| `Brand`          | `messages.shell.brand` in the display face   |
+| `Brand`          | `experts.shell.brand` in the display face    |
 | `SignInPage`     | The brand above the centered `<SignIn/>` card; gets `brand` |
 | `SessionActions` | New conversation and the session search      |
 | `DataLink`       | "Your data"; `null` leaves the data page out |
 | `SessionList`    | The person's open sessions                   |
-| `AccountMenu`    | The person's email, `McpLink` and "Sign out" |
+| `AccountMenu`    | The person's email, `McpLink`, `LocaleMenu` and "Sign out" |
+| `LocaleMenu`     | The language switch; `null` leaves it out    |
 | `McpLink`        | "Connect an AI"; `null` leaves the MCP page out |
 | `Chat`           | `<Chat/>`                                    |
 | `Data`           | The person's data, in place of the chat      |

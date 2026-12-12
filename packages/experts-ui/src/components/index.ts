@@ -14,6 +14,7 @@ export { Mcp, type McpProps } from './Mcp.js';
 export { McpLink, type McpLinkProps } from './McpLink.js';
 export { Presentation, type PresentationProps } from './Presentation.js';
 export { SignIn, type SignInProps } from './SignIn.js';
+export { LocaleMenu, type LocaleMenuProps } from './LocaleMenu.js';
 export {
   DEFAULT_CHAT_ERROR_MESSAGES,
   DEFAULT_CHAT_MESSAGES,
@@ -22,10 +23,14 @@ export {
   DEFAULT_MCP_MESSAGES,
   DEFAULT_SHELL_MESSAGES,
   DEFAULT_SIGN_IN_MESSAGES,
+} from './defaults.js';
+export { EN as EN_MESSAGES, type MessageId } from './catalog/en.js';
+export { PT_BR as PT_BR_MESSAGES } from './catalog/pt-BR.js';
+export {
   type ChatMessages,
   type DataMessages,
   type ErrorMessages,
-  type ExpertsMessages,
+  type LocaleMessages,
   type McpClientGuide,
   type McpMessages,
   type ShellMessages,

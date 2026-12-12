@@ -2,6 +2,8 @@
 
 import { useMemo, type ComponentType, type ReactNode } from 'react';
 import { ExpertsProvider, useExperts, type ExpertsProviderProps } from '../react/index.js';
+import { LocaleProvider, useLocale, type LocaleProviderProps } from '../react/locale.js';
+import { LOCALES } from '../shared/locales.js';
 import { AccountMenu } from './AccountMenu.js';
 import { AppShell } from './AppShell.js';
 import { Brand } from './Brand.js';
@@ -10,13 +12,14 @@ import { Data } from './Data.js';
 import { DataLink } from './DataLink.js';
 import { Mcp } from './Mcp.js';
 import { McpLink } from './McpLink.js';
-import type { ErrorMessages, ExpertsMessages } from './messages.js';
+import { LocaleMenu } from './LocaleMenu.js';
+import type { LocaleMessages } from './messages.js';
 import { SessionActions } from './SessionActions.js';
 import { SessionList } from './SessionList.js';
 import { SessionTools } from './SessionTools.js';
 import { SignedIn, SignedOut } from './SignedIn.js';
 import { SignInPage } from './SignInPage.js';
-import { StringsContext, useShellText } from './strings.js';
+import { MessagesContext, useShellText } from './strings.js';
 
 /**
  * The parts `<ExpertsApp/>` renders. Each reads what it needs from
@@ -30,6 +33,8 @@ export type ExpertsAppComponents = {
   DataLink: ComponentType | null;
   SessionList: ComponentType | null;
   AccountMenu: ComponentType<{ children?: ReactNode }> | null;
+  /** The account menu's language switch; `null` leaves it out. */
+  LocaleMenu: ComponentType | null;
   /** The account menu item opening `Mcp`; `null` leaves the MCP page out. */
   McpLink: ComponentType | null;
   Chat: ComponentType;
@@ -44,11 +49,15 @@ export type ExpertsAppComponents = {
 export type ExpertsAppProps = Pick<
   ExpertsProviderProps,
   'basePath' | 'onSignedIn' | 'onSignedOut'
-> & {
-  /** Overrides strings, by part. */
-  messages?: Partial<ExpertsMessages>;
-  /** Overrides the text shown for an error code, in every part. */
-  errorMessages?: Partial<ErrorMessages>;
+> &
+  Pick<LocaleProviderProps, 'locale' | 'initialLocale' | 'onLocaleChange'> & {
+  /**
+   * The locales a person may choose; by default `en`, `pt-BR` and every
+   * locale `messages` names.
+   */
+  locales?: string[];
+  /** Messages by locale and id, over the shipped catalogs. */
+  messages?: LocaleMessages;
   /** Replaces or removes parts. */
   components?: Partial<ExpertsAppComponents>;
   className?: string;
@@ -61,6 +70,7 @@ const DEFAULT_COMPONENTS: ExpertsAppComponents = {
   DataLink,
   SessionList,
   AccountMenu,
+  LocaleMenu,
   McpLink,
   Chat,
   Data,
@@ -76,6 +86,15 @@ const Loading = () => {
       {text.loading}
     </p>
   ) : null;
+};
+
+const Page = (props: { className: string; children: ReactNode }) => {
+  const { locale } = useLocale();
+  return (
+    <div className={props.className} lang={locale}>
+      {props.children}
+    </div>
+  );
 };
 
 const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode }) => {
@@ -94,7 +113,10 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
           {parts.DataLink ? <parts.DataLink /> : null}
           {parts.SessionList ? <parts.SessionList /> : null}
           {parts.AccountMenu ? (
-            <parts.AccountMenu>{parts.McpLink ? <parts.McpLink /> : null}</parts.AccountMenu>
+            <parts.AccountMenu>
+              {parts.McpLink ? <parts.McpLink /> : null}
+              {parts.LocaleMenu ? <parts.LocaleMenu /> : null}
+            </parts.AccountMenu>
           ) : null}
         </>
       }
@@ -112,30 +134,39 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
  */
 export const ExpertsApp = (props: ExpertsAppProps) => {
   const parts = { ...DEFAULT_COMPONENTS, ...props.components };
-  const strings = useMemo(
-    () => ({ messages: props.messages ?? {}, errorMessages: props.errorMessages ?? {} }),
-    [props.messages, props.errorMessages],
+  const { messages } = props;
+  const named = props.locales?.join(',');
+  const locales = useMemo(
+    () => (named ? named.split(',') : [...new Set([...LOCALES, ...Object.keys(messages ?? {})])]),
+    [named, messages],
   );
   const brand = parts.Brand ? <parts.Brand /> : null;
   const className = ['experts-app', props.className].filter(Boolean).join(' ');
 
   return (
-    <StringsContext.Provider value={strings}>
-      <ExpertsProvider
+    <LocaleProvider
+      locale={props.locale}
+      initialLocale={props.initialLocale}
+      locales={locales}
+      onLocaleChange={props.onLocaleChange}
+    >
+      <MessagesContext.Provider value={messages}>
+        <ExpertsProvider
         basePath={props.basePath}
         onSignedIn={props.onSignedIn}
         onSignedOut={props.onSignedOut}
       >
-        <div className={className}>
-          <Loading />
-          <SignedOut>
-            <parts.SignInPage brand={brand ?? undefined} />
-          </SignedOut>
-          <SignedIn>
-            <SignedInShell parts={parts} brand={brand} />
-          </SignedIn>
-        </div>
-      </ExpertsProvider>
-    </StringsContext.Provider>
+          <Page className={className}>
+            <Loading />
+            <SignedOut>
+              <parts.SignInPage brand={brand ?? undefined} />
+            </SignedOut>
+            <SignedIn>
+              <SignedInShell parts={parts} brand={brand} />
+            </SignedIn>
+          </Page>
+        </ExpertsProvider>
+      </MessagesContext.Provider>
+    </LocaleProvider>
   );
 };
