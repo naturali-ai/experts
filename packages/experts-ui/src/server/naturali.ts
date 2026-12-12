@@ -1,4 +1,5 @@
 import { NaturaliClient } from '@naturali/sdk';
+import { isRecord, readDefinition, readPlaybook } from './definitions.js';
 import { call } from './sdk.js';
 
 export type Tokens = {
@@ -35,7 +36,19 @@ const readTokens = (args: {
   return { actorId, accessToken, refreshToken, expiresIn, refreshExpiresAt };
 };
 
-export type ExpertIds = { agentId: string; actorPolicyId: string };
+export type ExpertIds = {
+  agentId: string;
+  actorPolicyId: string;
+  /** The entry playbook first, then the others, without repeats. */
+  playbookIds: string[];
+};
+
+const readPlaybookIds = (data: object): string[] => {
+  const entry = 'entry_playbook_id' in data ? data.entry_playbook_id : undefined;
+  const others = 'playbook_ids' in data && Array.isArray(data.playbook_ids) ? data.playbook_ids : [];
+  const ids = [entry, ...others].filter((id): id is string => typeof id === 'string' && !!id);
+  return [...new Set(ids)];
+};
 
 // `null` until the Expert's deploy has generated both.
 const readExpert = (data: unknown): ExpertIds | null => {
@@ -46,7 +59,7 @@ const readExpert = (data: unknown): ExpertIds | null => {
   const actorPolicyId = 'actor_policy_id' in generated ? generated.actor_policy_id : undefined;
   if (typeof agentId !== 'string' || !agentId) return null;
   if (typeof actorPolicyId !== 'string' || !actorPolicyId) return null;
-  return { agentId, actorPolicyId };
+  return { agentId, actorPolicyId, playbookIds: readPlaybookIds(data) };
 };
 
 // Every call here carries the project API key; nothing else in the package
@@ -59,6 +72,20 @@ export const createNaturali = (args: { apiKey: string; projectId: string }) => {
       call({
         run: () => client.experts.getExpert({ path: { ...path, expert_id: expertId } }),
         read: readExpert,
+      }),
+    getPlaybook: (playbookId: string) =>
+      call({
+        run: () => client.playbooks.getPlaybook({ path: { ...path, playbook_id: playbookId } }),
+        read: readPlaybook,
+      }),
+    getDefinition: (playbookId: string, version: number) =>
+      call({
+        run: () =>
+          client.playbooks.getPlaybookVersion({
+            path: { ...path, playbook_id: playbookId, version },
+          }),
+        read: (data) =>
+          isRecord(data) && isRecord(data.config) ? readDefinition(data.config.definition) : null,
       }),
     sendCode: (body: { email: string }) =>
       call({

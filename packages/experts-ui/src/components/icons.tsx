@@ -60,3 +60,16 @@ export const SendIcon = () => (
     <path d="M5 12h14M13 6l6 6-6 6" />
   </svg>
 );
+
+export const DataIcon = () => (
+  <svg {...base}>
+    <path d="M5 4h14v16H5z" />
+    <path d="M9 9h6M9 13h6M9 17h3" />
+  </svg>
+);
+
+export const BackIcon = () => (
+  <svg {...base}>
+    <path d="m14 6-6 6 6 6" />
+  </svg>
+);

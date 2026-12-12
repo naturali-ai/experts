@@ -35,6 +35,8 @@ const expert = (generated: Record<string, unknown> = {}) => ({
   id: EXPERT_ID,
   name: 'coach',
   status: 'deployed',
+  entry_playbook_id: 'pbk_entry',
+  playbook_ids: ['pbk_month', 'pbk_entry'],
   generated: {
     agent_id: AGENT_ID,
     case_tool_id: 'tool_case',
@@ -806,5 +808,323 @@ describe('chat', () => {
     ]);
     expect(calls[0]?.url).toBe(`${NATURALI}/actor-tokens/refresh`);
     expect(response.headers.get('set-cookie')).toMatch(/^experts_session=[A-Za-z0-9_-]+; /);
+  });
+});
+
+const playbookRecord = (id: string, overrides: Record<string, unknown> = {}) => ({
+  id,
+  name: id === 'pbk_entry' ? 'onboarding' : 'month',
+  description: id === 'pbk_entry' ? 'The person and their business.' : 'One case per month.',
+  version: 3,
+  definition: {
+    subject:
+      id === 'pbk_entry'
+        ? { per: 'actor' }
+        : { schema: { type: 'string' }, description: 'The month, as YYYY-MM' },
+    nodes: [],
+  },
+  ...overrides,
+});
+
+const monthDefinition = {
+  subject: { schema: { type: 'string' }, description: 'The month, as YYYY-MM' },
+  nodes: [
+    {
+      id: 'sales',
+      title: 'Sales',
+      kind: 'collect',
+      inputs: [
+        { name: 'revenue', schema: { type: 'number', title: 'Revenue' }, description: 'What was sold' },
+        { name: 'discounts', schema: { type: 'number' }, required: true },
+        {
+          name: 'channels',
+          schema: {
+            type: 'array',
+            items: { anyOf: [{ const: 'store', title: 'Physical store' }, { const: 'online' }] },
+          },
+        },
+        { name: 'regime', schema: { type: 'string', enum: ['simple', 'presumed'] } },
+      ],
+    },
+    {
+      id: 'result',
+      title: 'Result',
+      kind: 'execute',
+      final: true,
+      inputs: [{ name: 'revenue', schema: { type: 'number' }, source: { node_id: 'sales', field: 'output.revenue' } }],
+      executor: { type: 'tool', id: 'tool_calc' },
+    },
+  ],
+};
+
+const caseRecord = (overrides: Record<string, unknown> = {}) => ({
+  id: 'pbk_case_oct',
+  playbook_id: 'pbk_month',
+  playbook_version: 2,
+  subject: '2026-10',
+  actor_id: 'actor_ana',
+  revision: 4,
+  created_at: '2026-12-10T10:00:00.000Z',
+  updated_at: '2026-12-10T10:05:00.000Z',
+  nodes: [
+    {
+      id: 'sales',
+      state: 'done',
+      missing: [],
+      inputs: [
+        { name: 'revenue', value: 30000, revision: 1 },
+        { name: 'discounts', value: 0, revision: 2 },
+      ],
+      output: { value: { revenue: 30000, discounts: 0 }, revision: 3 },
+    },
+    {
+      id: 'result',
+      state: 'done',
+      missing: [],
+      inputs: [{ name: 'revenue', value: 30000, revision: 3 }],
+      output: {
+        value: {
+          net: 30000,
+          presentation: {
+            summary: { label: 'Net', value: 30000, format: 'currency', currency: 'BRL' },
+            rows: [
+              { label: 'Revenue', value: 30000, format: 'currency', currency: 'BRL', emphasis: true },
+              { label: 'Broken', value: { nested: true }, format: 'currency' },
+              { value: 1, format: 'number' },
+            ],
+            indicators: [{ label: 'Margin', value: 50.3, format: 'percent' }],
+          },
+        },
+        revision: 4,
+      },
+    },
+  ],
+  ...overrides,
+});
+
+describe('data', () => {
+  const signedIn = async () => {
+    const { cookie, handler } = await verify();
+    calls = [];
+    return { cookie, handler };
+  };
+
+  const projectRead = (path: string) => ({
+    url: `${NATURALI}/${path}`,
+    method: 'GET',
+    authorization: `Bearer ${API_KEY}`,
+    body: undefined,
+  });
+
+  it('lists the Expert’s playbooks, entry first, read with the project key', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(reply(200, playbookRecord('pbk_entry')), reply(200, playbookRecord('pbk_month')));
+    const response = await handler.handler(get('data/playbooks', cookie));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      playbooks: [
+        {
+          id: 'pbk_entry',
+          name: 'onboarding',
+          description: 'The person and their business.',
+          entry: true,
+          per_actor: true,
+          subject: null,
+        },
+        {
+          id: 'pbk_month',
+          name: 'month',
+          description: 'One case per month.',
+          entry: false,
+          per_actor: false,
+          subject: 'The month, as YYYY-MM',
+        },
+      ],
+    });
+    expect(calls).toEqual([projectRead('playbooks/pbk_entry'), projectRead('playbooks/pbk_month')]);
+
+    const again = await handler.handler(get('data/playbooks', cookie));
+    expect(again.status).toBe(200);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('answers 502 EXPERT_UNAVAILABLE when a playbook cannot be read, and retries next time', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(refusal(403, 'PERMISSION_DENIED'), reply(200, playbookRecord('pbk_month')));
+    const response = await handler.handler(get('data/playbooks', cookie));
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({ error: { code: 'EXPERT_UNAVAILABLE' } });
+    replies.push(reply(200, playbookRecord('pbk_entry')), reply(200, playbookRecord('pbk_month')));
+    expect((await handler.handler(get('data/playbooks', cookie))).status).toBe(200);
+  });
+
+  it('lists the person’s cases in a playbook with their token', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(
+      reply(200, playbookRecord('pbk_entry')),
+      reply(200, playbookRecord('pbk_month')),
+      reply(200, { data: [caseRecord()], next_cursor: 'next_page' }),
+    );
+    const response = await handler.handler(get('data/playbooks/pbk_month/cases', cookie));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      cases: [
+        {
+          id: 'pbk_case_oct',
+          playbook_id: 'pbk_month',
+          subject: '2026-10',
+          created_at: '2026-12-10T10:00:00.000Z',
+          updated_at: '2026-12-10T10:05:00.000Z',
+        },
+      ],
+      next_cursor: 'next_page',
+    });
+    const url = new URL(calls[2]?.url ?? '');
+    expect(`${url.origin}${url.pathname}`).toBe(`${NATURALI}/playbook-cases`);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      playbook_id: 'pbk_month',
+      actor_id: 'actor_ana',
+      limit: '50',
+    });
+    expect(calls[2]?.authorization).toBe(ACTOR_TOKEN);
+  });
+
+  it('answers 404 for a playbook that is not the Expert’s without listing cases', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(reply(200, playbookRecord('pbk_entry')), reply(200, playbookRecord('pbk_month')));
+    const response = await handler.handler(get('data/playbooks/pbk_other/cases', cookie));
+    expect(response.status).toBe(404);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('lays a case out by its version’s definition, read once', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(
+      reply(200, playbookRecord('pbk_entry')),
+      reply(200, playbookRecord('pbk_month')),
+      reply(200, caseRecord()),
+      reply(200, { playbook_id: 'pbk_month', version: 2, config: { definition: monthDefinition } }),
+    );
+    const response = await handler.handler(get('data/playbooks/pbk_month/cases/pbk_case_oct', cookie));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      case: {
+        id: 'pbk_case_oct',
+        playbook_id: 'pbk_month',
+        subject: '2026-10',
+        created_at: '2026-12-10T10:00:00.000Z',
+        updated_at: '2026-12-10T10:05:00.000Z',
+        nodes: [
+          {
+            id: 'sales',
+            title: 'Sales',
+            kind: 'collect',
+            state: 'done',
+            final: false,
+            missing: [],
+            fields: [
+              {
+                name: 'revenue',
+                title: 'Revenue',
+                description: 'What was sold',
+                type: 'number',
+                options: null,
+                value: 30000,
+              },
+              { name: 'discounts', title: null, description: null, type: 'number', options: null, value: 0 },
+              {
+                name: 'channels',
+                title: null,
+                description: null,
+                type: 'array',
+                options: { store: 'Physical store', online: null },
+                value: null,
+              },
+              {
+                name: 'regime',
+                title: null,
+                description: null,
+                type: 'string',
+                options: { simple: null, presumed: null },
+                value: null,
+              },
+            ],
+            output: null,
+            presentation: null,
+            upstream: null,
+          },
+          {
+            id: 'result',
+            title: 'Result',
+            kind: 'execute',
+            state: 'done',
+            final: true,
+            missing: [],
+            fields: [],
+            output: caseRecord().nodes[1]?.output?.value,
+            presentation: {
+              summary: { label: 'Net', value: 30000, format: 'currency', currency: 'BRL' },
+              rows: [
+                {
+                  label: 'Revenue',
+                  value: 30000,
+                  format: 'currency',
+                  currency: 'BRL',
+                  emphasis: true,
+                  deduction: false,
+                },
+              ],
+              indicators: [{ label: 'Margin', value: 50.3, format: 'percent' }],
+            },
+            upstream: null,
+          },
+        ],
+      },
+    });
+    expect(calls[2]?.url).toBe(`${NATURALI}/playbook-cases/pbk_case_oct?actor_id=actor_ana`);
+    expect(calls[2]?.authorization).toBe(ACTOR_TOKEN);
+    expect(calls[3]).toEqual(projectRead('playbooks/pbk_month/versions/2'));
+
+    replies.push(reply(200, caseRecord()));
+    const again = await handler.handler(get('data/playbooks/pbk_month/cases/pbk_case_oct', cookie));
+    expect(again.status).toBe(200);
+    expect(calls).toHaveLength(5);
+  });
+
+  it('answers 404 for a case of another playbook', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(
+      reply(200, playbookRecord('pbk_entry')),
+      reply(200, playbookRecord('pbk_month')),
+      reply(200, caseRecord({ playbook_id: 'pbk_entry' })),
+    );
+    const response = await handler.handler(get('data/playbooks/pbk_month/cases/pbk_case_oct', cookie));
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ error: { code: 'RESOURCE_NOT_FOUND' } });
+    expect(calls).toHaveLength(3);
+  });
+
+  it('relays naturali’s 404 for a case that is not the person’s', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(
+      reply(200, playbookRecord('pbk_entry')),
+      reply(200, playbookRecord('pbk_month')),
+      refusal(404, 'RESOURCE_NOT_FOUND'),
+    );
+    const response = await handler.handler(get('data/playbooks/pbk_month/cases/pbk_case_x', cookie));
+    expect(response.status).toBe(404);
+    expect(calls).toHaveLength(3);
+  });
+
+  it('refuses the data to someone not signed in', async () => {
+    for (const path of [
+      'data/playbooks',
+      'data/playbooks/pbk_month/cases',
+      'data/playbooks/pbk_month/cases/pbk_case_oct',
+    ]) {
+      const response = await experts().handler(get(path));
+      expect(response.status).toBe(401);
+    }
+    expect(calls).toHaveLength(0);
   });
 });

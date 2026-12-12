@@ -157,9 +157,86 @@ export const DEFAULT_SHELL_MESSAGES: ShellMessages = {
   signInTagline: 'Sign in with a code sent to your email.',
 };
 
+export type DataMessages = {
+  /** The link to the data and the data page's title. */
+  title: string;
+  intro: string;
+  loading: string;
+  unavailable: string;
+  noCases: string;
+  loadMore: string;
+  back: string;
+  /** A playbook's title by its `name`; a name not listed is shown readable. */
+  playbookTitles: Record<string, string>;
+  /** A case's name when its playbook has one case per person. */
+  entryCase: string;
+  notAnswered: string;
+  stillNeeded: string;
+  updated: string;
+  fromUpstream: (upstream: string) => string;
+  yes: string;
+  no: string;
+  states: Record<
+    'blocked' | 'ready' | 'running' | 'waiting' | 'done' | 'stale' | 'failed' | 'rejected',
+    string
+  >;
+  failed: string;
+  rejected: string;
+  formatNumber: (value: number) => string;
+  /** `currency` is an ISO 4217 code. */
+  formatCurrency: (value: number, currency: string) => string;
+  /** `value` is a percentage: 12.5 is 12.5%. */
+  formatPercent: (value: number) => string;
+  formatDate: (iso: string) => string;
+};
+
+export const DEFAULT_DATA_MESSAGES: DataMessages = {
+  title: 'Your data',
+  intro: 'What you told the expert and what it worked out, case by case.',
+  loading: 'Loading…',
+  unavailable: 'Your data could not be loaded.',
+  noCases: 'Nothing here yet.',
+  loadMore: 'Show more',
+  back: 'All your data',
+  playbookTitles: {},
+  entryCase: 'Open',
+  notAnswered: 'Not answered yet',
+  stillNeeded: 'Still needed',
+  updated: 'Updated',
+  fromUpstream: (upstream) => `From ${upstream}`,
+  yes: 'Yes',
+  no: 'No',
+  states: {
+    blocked: 'Waiting for answers',
+    ready: 'Ready',
+    running: 'Working',
+    waiting: 'Working',
+    done: 'Done',
+    stale: 'Updating',
+    failed: 'Needs attention',
+    rejected: 'Rejected',
+  },
+  failed: 'This step could not be completed. Ask the expert about it in a conversation.',
+  rejected: 'This step was rejected. Ask the expert about it in a conversation.',
+  formatNumber: (value) => new Intl.NumberFormat().format(value),
+  formatCurrency: (value, currency) =>
+    new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(value),
+  formatPercent: (value) =>
+    new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 }).format(
+      value / 100,
+    ),
+  formatDate: (iso) => {
+    const date = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso);
+    return Number.isNaN(date.getTime())
+      ? iso
+      : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date);
+  },
+};
+
 /** Every string of `<ExpertsApp/>`, by part. */
 export type ExpertsMessages = {
   shell: Partial<ShellMessages>;
+  data: Partial<DataMessages>;
   chat: Partial<ChatMessages>;
   signIn: Partial<SignInMessages>;
 };

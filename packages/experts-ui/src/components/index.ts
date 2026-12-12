@@ -8,14 +8,19 @@ export { SessionTools, type SessionToolsProps } from './SessionTools.js';
 export { SignedIn, SignedOut } from './SignedIn.js';
 export { SignInPage, type SignInPageProps } from './SignInPage.js';
 export { Chat, type ChatProps } from './Chat.js';
+export { Data, type DataProps } from './Data.js';
+export { DataLink, type DataLinkProps } from './DataLink.js';
+export { Presentation, type PresentationProps } from './Presentation.js';
 export { SignIn, type SignInProps } from './SignIn.js';
 export {
   DEFAULT_CHAT_ERROR_MESSAGES,
   DEFAULT_CHAT_MESSAGES,
+  DEFAULT_DATA_MESSAGES,
   DEFAULT_ERROR_MESSAGES,
   DEFAULT_SHELL_MESSAGES,
   DEFAULT_SIGN_IN_MESSAGES,
   type ChatMessages,
+  type DataMessages,
   type ErrorMessages,
   type ExpertsMessages,
   type ShellMessages,

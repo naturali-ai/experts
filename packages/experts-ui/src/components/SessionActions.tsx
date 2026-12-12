@@ -25,7 +25,9 @@ export const SessionActions = (props: SessionActionsProps) => {
       <button
         type="button"
         className="experts-nav-item"
-        aria-current={experts.sessionId === null ? 'page' : undefined}
+        aria-current={
+          experts.page.kind === 'chat' && experts.sessionId === null ? 'page' : undefined
+        }
         onClick={() => experts.selectSession(null)}
       >
         <PlusIcon />

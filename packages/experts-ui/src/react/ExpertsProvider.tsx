@@ -27,6 +27,11 @@ export type ExpertsProviderProps = {
   children?: ReactNode;
 };
 
+/** What the main column shows: the chat, or the person's data in the Expert's playbooks. */
+export type ExpertsPage =
+  | { kind: 'chat' }
+  | { kind: 'data'; playbookId: string | null; caseId: string | null };
+
 export type ExpertsContextValue = {
   basePath: string;
   /** Sign-in state and actions for the person. */
@@ -40,6 +45,10 @@ export type ExpertsContextValue = {
   selectSession: (sessionId: string | null) => void;
   /** Tells the provider a part opened a session, which selects it. */
   sessionOpened: (session: SessionSummary) => void;
+  /** The page, kept in the URL's `?view=data&playbook=&case=`. */
+  page: ExpertsPage;
+  /** Shows the person's data: one case, or every playbook without one. */
+  openData: (target?: { playbookId: string; caseId: string } | null) => void;
   /** The session search, shared by the parts that filter by it. */
   query: string;
   setQuery: (query: string) => void;
@@ -59,12 +68,26 @@ const subscribe = (onChange: () => void) => {
   };
 };
 
-const readParam = () => new URLSearchParams(window.location.search).get(PARAM);
+const VIEW = 'view';
+const PLAYBOOK = 'playbook';
+const CASE = 'case';
 
-const writeParam = (sessionId: string | null) => {
+const readSearch = () => window.location.search;
+
+const readPage = (search: string): ExpertsPage => {
+  const params = new URLSearchParams(search);
+  if (params.get(VIEW) !== 'data') return { kind: 'chat' };
+  const playbookId = params.get(PLAYBOOK);
+  const caseId = params.get(CASE);
+  return playbookId && caseId ? { kind: 'data', playbookId, caseId } : { kind: 'data', playbookId: null, caseId: null };
+};
+
+const writeParams = (values: Record<string, string | null>) => {
   const url = new URL(window.location.href);
-  if (sessionId) url.searchParams.set(PARAM, sessionId);
-  else url.searchParams.delete(PARAM);
+  for (const [name, value] of Object.entries(values)) {
+    if (value) url.searchParams.set(name, value);
+    else url.searchParams.delete(name);
+  }
   if (url.href === window.location.href) return;
   window.history.pushState(window.history.state, '', url);
   window.dispatchEvent(new Event(NAVIGATE));
@@ -79,7 +102,9 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
   });
   const actorId = auth.status === 'signed-in' ? (auth.actor?.id ?? null) : null;
   const sessions = useSessions({ basePath, actorId });
-  const fromUrl = useSyncExternalStore(subscribe, readParam, () => null);
+  const search = useSyncExternalStore(subscribe, readSearch, () => '');
+  const fromUrl = useMemo(() => new URLSearchParams(search).get(PARAM), [search]);
+  const page = useMemo(() => readPage(search), [search]);
   const controlled = props.sessionId !== undefined;
   const sessionId = controlled ? (props.sessionId ?? null) : fromUrl;
   const [query, setQuery] = useState('');
@@ -88,11 +113,23 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
   const { onSelectSession } = props;
   const selectSession = useCallback(
     (id: string | null) => {
-      if (controlled) onSelectSession?.(id);
-      else writeParam(id);
+      if (controlled) {
+        writeParams({ [VIEW]: null, [PLAYBOOK]: null, [CASE]: null });
+        onSelectSession?.(id);
+      } else {
+        writeParams({ [PARAM]: id, [VIEW]: null, [PLAYBOOK]: null, [CASE]: null });
+      }
     },
     [controlled, onSelectSession],
   );
+
+  const openData = useCallback((target?: { playbookId: string; caseId: string } | null) => {
+    writeParams({
+      [VIEW]: 'data',
+      [PLAYBOOK]: target?.playbookId ?? null,
+      [CASE]: target?.caseId ?? null,
+    });
+  }, []);
 
   const { add, refresh } = sessions;
   const sessionOpened = useCallback(
@@ -121,10 +158,12 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       session,
       selectSession,
       sessionOpened,
+      page,
+      openData,
       query,
       setQuery,
     }),
-    [auth, basePath, query, selectSession, session, sessionId, sessionOpened, sessions],
+    [auth, basePath, openData, page, query, selectSession, session, sessionId, sessionOpened, sessions],
   );
 
   return <ExpertsContext.Provider value={value}>{props.children}</ExpertsContext.Provider>;

@@ -1,6 +1,8 @@
+import { createCases } from './cases.js';
 import { createChat, type ChatSession } from './chat.js';
 import { MIN_SECRET_LENGTH } from './crypto.js';
 import { errorResponse, json } from './errors.js';
+import { createDataRoutes } from './dataRoutes.js';
 import { createNaturali, type ExpertIds } from './naturali.js';
 import type { Refusal } from './sdk.js';
 import { createSessionStore, type SessionResult } from './session.js';
@@ -118,7 +120,8 @@ const readEmail = (body: Record<string, unknown>): string | null => {
 const relayChat = (refusal: Refusal): Response =>
   errorResponse({ status: refusal.status, code: refusal.code, message: refusal.message });
 
-const SESSION_ID = /^[A-Za-z0-9_-]{1,128}$/;
+// Every route parameter is a naturali id.
+const ROUTE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const SESSION_NAME_MAX = 80;
 const CURSOR_MAX = 512;
 
@@ -355,6 +358,12 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     'sign-out': { POST: signOut },
     session: { GET: readSession },
     ...chatRoutes,
+    ...createDataRoutes({
+      naturali,
+      cases: createCases({ projectId: config.projectId }),
+      expert,
+      withActor,
+    }),
   };
 
   const match = (path: string) => {
@@ -369,7 +378,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
         const segment = segments[index] ?? '';
         if (!part.startsWith(':')) return part === segment;
         params[part.slice(1)] = segment;
-        return SESSION_ID.test(segment);
+        return ROUTE_ID.test(segment);
       });
       if (matches) return { route, params };
     }

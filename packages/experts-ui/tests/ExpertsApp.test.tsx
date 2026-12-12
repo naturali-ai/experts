@@ -314,3 +314,178 @@ describe('<ExpertsProvider/> with its own routing', () => {
     expect(window.location.search).toBe('');
   });
 });
+
+const playbooks = {
+  status: 200,
+  body: {
+    playbooks: [
+      {
+        id: 'pbk_entry',
+        name: 'onboarding',
+        description: 'You and your business.',
+        entry: true,
+        per_actor: true,
+        subject: null,
+      },
+      {
+        id: 'pbk_month',
+        name: 'monthly_result',
+        description: 'One case per month.',
+        entry: false,
+        per_actor: false,
+        subject: 'The month',
+      },
+    ],
+  },
+};
+
+const caseSummary = (id: string, playbookId: string, subject: string) => ({
+  id,
+  playbook_id: playbookId,
+  subject,
+  created_at: '2026-12-10T10:00:00.000Z',
+  updated_at: '2026-12-10T10:05:00.000Z',
+});
+
+const october = {
+  id: 'pbk_case_oct',
+  playbook_id: 'pbk_month',
+  subject: '2026-10',
+  created_at: '2026-12-10T10:00:00.000Z',
+  updated_at: '2026-12-10T10:05:00.000Z',
+  nodes: [
+    {
+      id: 'sales',
+      title: 'Sales',
+      kind: 'collect',
+      state: 'done',
+      final: false,
+      missing: [],
+      fields: [
+        { name: 'revenue', title: 'Revenue', description: null, type: 'number', options: null, value: 30000 },
+        {
+          name: 'tax_regime',
+          title: null,
+          description: null,
+          type: 'string',
+          options: { simples_nacional: null, lucro_real: null },
+          value: 'simples_nacional',
+        },
+        {
+          name: 'channels',
+          title: null,
+          description: null,
+          type: 'array',
+          options: { store: 'Physical store', online: null },
+          value: ['store', 'online'],
+        },
+        { name: 'brand', title: null, description: null, type: 'string', options: null, value: 'acme_store' },
+        { name: 'has_system', title: null, description: null, type: 'boolean', options: null, value: false },
+      ],
+      output: null,
+      presentation: null,
+      upstream: null,
+    },
+    {
+      id: 'costs',
+      title: 'Costs',
+      kind: 'collect',
+      state: 'blocked',
+      final: false,
+      missing: ['freight'],
+      fields: [
+        { name: 'freight', title: 'Freight', description: null, type: 'number', options: null, value: null },
+      ],
+      output: null,
+      presentation: null,
+      upstream: null,
+    },
+    {
+      id: 'result',
+      title: 'Result',
+      kind: 'execute',
+      state: 'done',
+      final: true,
+      missing: [],
+      fields: [],
+      output: {},
+      presentation: {
+        summary: { label: 'Net', value: 3800, format: 'currency', currency: 'USD' },
+        rows: [{ label: 'Revenue', value: 30000, format: 'currency', currency: 'USD', emphasis: true, deduction: false }],
+        indicators: [{ label: 'Margin', value: 12.5, format: 'percent' }],
+      },
+      upstream: null,
+    },
+  ],
+};
+
+describe('the data page', () => {
+  it('lists each playbook’s cases and opens one, laid out node by node', async () => {
+    const user = userEvent.setup();
+    routes['GET session'] = [signedIn];
+    routes['GET chat/sessions'] = [{ status: 200, body: { sessions: [], next_cursor: null } }];
+    routes['GET data/playbooks'] = [playbooks, playbooks];
+    routes['GET data/playbooks/pbk_entry/cases'] = [
+      { status: 200, body: { cases: [caseSummary('pbk_case_me', 'pbk_entry', 'actor_ana')], next_cursor: null } },
+    ];
+    routes['GET data/playbooks/pbk_month/cases'] = [
+      {
+        status: 200,
+        body: {
+          cases: [caseSummary('pbk_case_oct', 'pbk_month', '2026-10'), caseSummary('pbk_case_sep', 'pbk_month', '2026-09')],
+          next_cursor: null,
+        },
+      },
+    ];
+    routes['GET data/playbooks/pbk_month/cases/pbk_case_oct'] = [{ status: 200, body: { case: october } }];
+    render(
+      <ExpertsApp messages={{ data: { playbookTitles: { onboarding: 'Your business' } } }} />,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Your data' }));
+    expect(window.location.search).toBe('?view=data');
+    expect(await screen.findByRole('heading', { name: 'Your business' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Monthly result' })).toBeTruthy();
+    expect(screen.queryByText('actor_ana')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Session' })).toBeNull();
+
+    await user.click(await screen.findByRole('button', { name: /2026-10/ }));
+    expect(window.location.search).toBe('?view=data&playbook=pbk_month&case=pbk_case_oct');
+    expect(await screen.findByRole('heading', { name: '2026-10' })).toBeTruthy();
+    expect(screen.getByText('Revenue', { selector: 'dt' }).nextSibling?.textContent).toBe('30,000');
+    expect(screen.getByText('Simples nacional')).toBeTruthy();
+    expect(screen.getByText('Physical store, Online')).toBeTruthy();
+    expect(screen.getByText('acme_store')).toBeTruthy();
+    expect(screen.getByText('No')).toBeTruthy();
+    expect(screen.getByText('Not answered yet')).toBeTruthy();
+    expect(screen.getByText('Still needed: Freight')).toBeTruthy();
+    expect(screen.getByText('$3,800.00')).toBeTruthy();
+    expect(screen.getByText('12.5%')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'New conversation' }));
+    expect(window.location.search).toBe('');
+    expect(await screen.findByText('Ask anything to start.')).toBeTruthy();
+  });
+
+  it('opens the case the URL names and says when the data cannot be read', async () => {
+    window.history.replaceState(null, '', '/?view=data&playbook=pbk_month&case=pbk_case_x');
+    routes['GET session'] = [signedIn];
+    routes['GET chat/sessions'] = [{ status: 200, body: { sessions: [], next_cursor: null } }];
+    routes['GET data/playbooks'] = [playbooks];
+    routes['GET data/playbooks/pbk_month/cases/pbk_case_x'] = [
+      { status: 404, body: { error: { code: 'RESOURCE_NOT_FOUND', message: 'No such case.' } } },
+    ];
+    render(<ExpertsApp />);
+    expect((await screen.findByRole('alert')).textContent).toBe('Your data could not be loaded.');
+    expect(called()).toContain('GET data/playbooks/pbk_month/cases/pbk_case_x');
+  });
+
+  it('leaves the data page out when its link is removed', async () => {
+    window.history.replaceState(null, '', '/?view=data');
+    routes['GET session'] = [signedIn];
+    routes['GET chat/sessions'] = [{ status: 200, body: { sessions: [], next_cursor: null } }];
+    render(<ExpertsApp components={{ DataLink: null }} />);
+    expect(await screen.findByText('Ask anything to start.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Your data' })).toBeNull();
+  });
+});

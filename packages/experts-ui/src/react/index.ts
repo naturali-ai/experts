@@ -23,6 +23,29 @@ export {
   useExperts,
   useOptionalExperts,
   type ExpertsContextValue,
+  type ExpertsPage,
   type ExpertsProviderProps,
 } from './ExpertsProvider.js';
 export type { ExpertsError } from './api.js';
+export {
+  useCase,
+  useCases,
+  usePlaybooks,
+  type ReadStatus,
+  type UseCase,
+  type UseCases,
+  type UsePlaybooks,
+} from './data.js';
+export type {
+  CaseField,
+  CaseNodeView,
+  CaseSummary,
+  CaseView,
+  NodeKind,
+  NodeState,
+  PlaybookView,
+  Presentation,
+  PresentationFormat,
+  PresentationItem,
+  PresentationRow,
+} from '../shared/cases.js';
