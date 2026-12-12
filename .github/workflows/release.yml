@@ -37,8 +37,11 @@ jobs:
         working-directory: packages/experts-ui
         run: |
           set -euo pipefail
+          # The tag counts too: the registry's read of a version lags its
+          # publish, so a release right after another would publish it again.
           published() {
-            [ "$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/@naturali%2fexperts-ui/$1")" = 200 ]
+            git rev-parse -q --verify "refs/tags/experts-ui-v$1" >/dev/null ||
+              [ "$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/@naturali%2fexperts-ui/$1")" = 200 ]
           }
           CURRENT=$(node -p "require('./package.json').version")
           if ! published "$CURRENT"; then
