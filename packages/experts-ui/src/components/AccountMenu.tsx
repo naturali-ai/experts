@@ -29,21 +29,21 @@ export const AccountMenu = (props: AccountMenuProps) => {
     return () => document.removeEventListener('pointerdown', close);
   }, []);
 
-  const email = auth.actor?.email ?? null;
-  const label = email ?? text.account;
+  const who = auth.actor?.email ?? auth.actor?.name ?? null;
+  const label = who ?? text.account;
   const className = ['experts-account', props.className].filter(Boolean).join(' ');
 
   return (
     <details ref={menu} className={className}>
       <summary className="experts-account__summary">
         <span className="experts-account__avatar" aria-hidden="true">
-          {label.charAt(0)}
+          {label.replace(/^@/, '').charAt(0)}
         </span>
         <span className="experts-account__name">{label}</span>
         <ChevronIcon />
       </summary>
       <div className="experts-menu" role="menu">
-        {email ? <p className="experts-menu__caption">{email}</p> : null}
+        {who ? <p className="experts-menu__caption">{who}</p> : null}
         {props.children}
         <button
           type="button"

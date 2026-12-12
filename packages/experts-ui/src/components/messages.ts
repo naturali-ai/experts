@@ -16,6 +16,9 @@ export type SignInMessages = {
   signedIn: string;
   signOut: string;
   loading: string;
+  continueWith: (name: string) => string;
+  redirecting: string;
+  or: string;
 };
 
 

@@ -10,6 +10,38 @@ export type Tokens = {
   refreshExpiresAt: number | null;
 };
 
+/** The account an OAuth sign-in read from its provider. */
+export type SignInProfile = {
+  id: string;
+  name: string | null;
+  username: string | null;
+  email: string | null;
+  avatarUrl: string | null;
+};
+
+export type OauthSignIn = Tokens & { created: boolean; profile: SignInProfile };
+
+const text = (value: unknown): string | null =>
+  typeof value === 'string' && value ? value : null;
+
+const readOauthSignIn = (data: unknown): OauthSignIn | null => {
+  const tokens = readTokens({ data });
+  if (!tokens || !isRecord(data) || !isRecord(data.profile)) return null;
+  const id = text(data.profile.id);
+  if (!id) return null;
+  return {
+    ...tokens,
+    created: data.created === true,
+    profile: {
+      id,
+      name: text(data.profile.name),
+      username: text(data.profile.username),
+      email: text(data.profile.email),
+      avatarUrl: text(data.profile.avatar_url),
+    },
+  };
+};
+
 const readTokens = (args: {
   data: unknown;
   actorId?: string;
@@ -192,7 +224,32 @@ export const createNaturali = (args: { apiKey: string; projectId: string }) => {
               policy_ids: body.policyIds,
             },
           }),
-        read: (data) => readTokens({ data }),
+        read: (data) => {
+          const tokens = readTokens({ data });
+          return tokens ? { ...tokens, created: isRecord(data) && data.created === true } : null;
+        },
+      }),
+    startOauthSignIn: (body: { oauthClientId: string; returnUrl: string }) =>
+      call({
+        run: () =>
+          client.oauthConnections.createOauthConnection({
+            path,
+            body: { oauth_client_id: body.oauthClientId, return_url: body.returnUrl, sign_in: true },
+          }),
+        read: (data) => (isRecord(data) ? text(data.authorize_url) : null),
+      }),
+    verifyOauthSignIn: (body: { signInCode: string; audience: string; policyIds: string[] }) =>
+      call({
+        run: () =>
+          client.oauthConnections.verifyOauthSignIn({
+            path,
+            body: {
+              sign_in_code: body.signInCode,
+              audience: body.audience,
+              policy_ids: body.policyIds,
+            },
+          }),
+        read: readOauthSignIn,
       }),
     refresh: (body: { refreshToken: string; actorId: string }) =>
       call({

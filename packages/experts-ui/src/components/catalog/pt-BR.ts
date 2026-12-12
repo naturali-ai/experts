@@ -16,6 +16,9 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.signIn.signedIn': 'Você entrou.',
   'experts.signIn.signOut': 'Sair',
   'experts.signIn.loading': 'Carregando…',
+  'experts.signIn.continueWith': 'Continuar com {name}',
+  'experts.signIn.redirecting': 'Redirecionando…',
+  'experts.signIn.or': 'ou',
 
   'experts.signIn.errors.INVALID_TOKEN':
     'Código errado ou já usado. Confira o e-mail e tente de novo.',
@@ -30,6 +33,9 @@ export const PT_BR: Record<MessageId, string> = {
     'Não dá para entrar agora. Tente de novo em instantes.',
   'experts.signIn.errors.NETWORK_ERROR':
     'Não conseguimos falar com o servidor. Confira a conexão e tente de novo.',
+  'experts.signIn.errors.OAUTH_DENIED': 'A entrada não foi autorizada. Tente de novo quando quiser.',
+  'experts.signIn.errors.OAUTH_IDENTITY_FAILED': 'Não conseguimos ler sua conta. Tente de novo em um minuto.',
+  'experts.signIn.errors.SIGN_IN_EXPIRED': 'Essa entrada expirou. Comece de novo.',
   'experts.signIn.errors.DEFAULT': 'Algo deu errado. Tente de novo.',
 
   'experts.chat.title': 'Conversa',

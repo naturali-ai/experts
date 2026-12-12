@@ -33,6 +33,9 @@ export const signInText = ({ t }: Catalog): SignInMessages => ({
   signedIn: t('experts.signIn.signedIn'),
   signOut: t('experts.signIn.signOut'),
   loading: t('experts.signIn.loading'),
+  continueWith: (name) => t('experts.signIn.continueWith', { name }),
+  redirecting: t('experts.signIn.redirecting'),
+  or: t('experts.signIn.or'),
 });
 
 export const chatText = ({ t }: Catalog): ChatMessages => ({

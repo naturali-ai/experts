@@ -176,6 +176,44 @@ deployed yet, answers `502 SIGN_IN_UNAVAILABLE` on sign-in and
 `502 EXPERT_UNAVAILABLE` on the chat, logged on the server; the next request
 reads it again.
 
+### Sign-in methods
+
+By default people sign in with a code emailed to them. `signIn` names the
+methods: `email` (default `true`) and `providers`, one "Continue with" button
+each, through an OAuth client of the project that declares `identity`. naturali
+finds or creates the person's actor from the provider's account and keeps the
+connection on it, so the Expert's tools can act on that account.
+
+```ts
+const experts = createExpertsHandler({
+  // …
+  signIn: {
+    email: false,
+    providers: [{ id: "x", name: "X", oauthClientId: "oac_…" }],
+  },
+  onSignIn: async ({ actorId, method, profile }) => {
+    // What the app keeps for the person, before the session cookie is set.
+  },
+});
+```
+
+| Route                                         | Does                                                         |
+| --------------------------------------------- | ------------------------------------------------------------ |
+| `GET /api/experts/sign-in/oauth/{id}?next=`   | Sends the browser to the provider through naturali           |
+| `GET /api/experts/sign-in/oauth/{id}/callback` | naturali's return: opens the session and goes back to `next` |
+
+`next` is a same-site path (default `/`); a refusal goes back to it with
+`sign_in_error` (`OAUTH_DENIED`, `OAUTH_IDENTITY_FAILED`, `SIGN_IN_EXPIRED`,
+`SIGN_IN_UNAVAILABLE`), which `<SignIn/>` shows. A nonce in the return URL,
+bound to an encrypted cookie, ties the return to the browser that started it.
+`GET /api/experts/session` also answers `sign_in: { email, providers }`, and
+the actor's `name` (the provider's `@username`, else its name) for a person
+signed in without an address. With `email: false`, the email routes are `404`.
+
+`onSignIn({ actorId, created, method, email, profile })` runs after every
+sign-in, `method` being `email` or the provider's `id`; a throw refuses the
+sign-in with `SIGN_IN_UNAVAILABLE`.
+
 Options: `basePath` (default `/api/experts`), `audience` (the access token's
 `aud`, default `https://api.naturali.ai`, the API that accepts it), `cookieName` (default
 `experts_session`), `secureCookie` (default `true`).

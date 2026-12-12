@@ -131,4 +131,32 @@ describe('<SignIn/>', () => {
     await user.click(screen.getByRole('button', { name: 'Use another email' }));
     expect(await screen.findByLabelText('Email')).toBeTruthy();
   });
+
+  it('offers only the providers when email is off, and shows a returned error', async () => {
+    const user = userEvent.setup();
+    const assign = vi.fn();
+    const replaceState = vi.spyOn(window.history, 'replaceState').mockImplementation(() => undefined);
+    vi.stubGlobal('location', {
+      href: 'http://localhost/app?session=s_1&sign_in_error=OAUTH_DENIED',
+      pathname: '/app',
+      search: '?session=s_1',
+      assign,
+    });
+    routes['GET session'] = [
+      {
+        status: 200,
+        body: { actor: null, sign_in: { email: false, providers: [{ id: 'x', name: 'X' }] } },
+      },
+    ];
+    render(<SignIn />);
+
+    const button = await screen.findByRole('button', { name: 'Continue with X' });
+    expect(screen.queryByLabelText('Email')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Sign-in was not authorized. Try again when you are ready.',
+    );
+    expect(String(replaceState.mock.calls[0]?.[2])).toBe('http://localhost/app?session=s_1');
+    await user.click(button);
+    expect(assign).toHaveBeenCalledWith('/api/experts/sign-in/oauth/x?next=%2Fapp%3Fsession%3Ds_1');
+  });
 });

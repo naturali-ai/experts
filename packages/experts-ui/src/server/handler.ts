@@ -6,6 +6,12 @@ import { createDataRoutes } from './dataRoutes.js';
 import { createConsent } from './consent.js';
 import { createMcpRoutes } from './mcpRoutes.js';
 import { createNaturali, type ExpertIds } from './naturali.js';
+import {
+  createOauthSignIn,
+  validateProviders,
+  type SignInEvent,
+  type SignInProvider,
+} from './oauthSignIn.js';
 import type { Refusal } from './sdk.js';
 import { createSessionStore, type SessionResult } from './session.js';
 import { eventStream, relayTurn } from './stream.js';
@@ -35,6 +41,18 @@ export type ExpertsConfig = {
   cookieName?: string;
   /** Mark the cookie `Secure`. Default `true`. */
   secureCookie?: boolean;
+  /** How people sign in. Default: by a code emailed to them, and no provider. */
+  signIn?: {
+    /** Sign-in by an emailed code. Default `true`. */
+    email?: boolean;
+    /** One button each, through an OAuth client of the project declaring `identity`. */
+    providers?: SignInProvider[];
+  };
+  /**
+   * Runs after every sign-in, before the session cookie is set: what the app
+   * keeps for the person. A throw refuses the sign-in.
+   */
+  onSignIn?: (event: SignInEvent) => Promise<void>;
 };
 
 export type Actor = { actorId: string; accessToken: string };
@@ -165,11 +183,21 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     );
   }
   const basePath = (config.basePath ?? '/api/experts').replace(/\/+$/, '');
+  const emailSignIn = config.signIn?.email ?? true;
+  const providers = config.signIn?.providers ?? [];
+  validateProviders(providers);
+  if (!emailSignIn && providers.length === 0) {
+    throw new Error('createExpertsHandler: `signIn` must allow email or name a provider.');
+  }
+  const audience = config.audience ?? NATURALI_API_AUDIENCE;
+  const cookieName = config.cookieName ?? 'experts_session';
+  const secureCookie = config.secureCookie ?? true;
+  const onSignIn = config.onSignIn ?? (async () => {});
   const naturali = createNaturali({ apiKey: config.apiKey, projectId: config.projectId });
   const sessions = createSessionStore({
     secret: config.sessionSecret,
-    cookieName: config.cookieName ?? 'experts_session',
-    secureCookie: config.secureCookie ?? true,
+    cookieName,
+    secureCookie,
     naturali,
   });
 
@@ -209,16 +237,45 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     const verified = await naturali.verifyCode({
       email,
       code,
-      audience: config.audience ?? NATURALI_API_AUDIENCE,
+      audience,
       policyIds: [ids.actorPolicyId],
     });
     if (!verified.ok) return relay(verified.refusal);
+    try {
+      await onSignIn({
+        actorId: verified.value.actorId,
+        created: verified.value.created,
+        method: 'email',
+        email,
+        profile: null,
+      });
+    } catch (error) {
+      console.error('experts-ui: onSignIn failed for an email sign-in', error);
+      return signInUnavailable();
+    }
     return json({
       status: 200,
-      body: { actor: { id: verified.value.actorId, email } },
-      headers: { 'Set-Cookie': await sessions.sessionCookie(verified.value, email) },
+      body: { actor: { id: verified.value.actorId, email, name: null } },
+      headers: {
+        'Set-Cookie': await sessions.sessionCookie(verified.value, { email, name: null }),
+      },
     });
   };
+
+  const oauthSignIn = createOauthSignIn({
+    providers,
+    secret: config.sessionSecret,
+    cookieName,
+    secureCookie,
+    basePath,
+    audience,
+    naturali,
+    expert,
+    sessionCookie: sessions.sessionCookie,
+    onSignIn,
+  });
+
+  const signInMethods = { email: emailSignIn, providers: oauthSignIn.providers };
 
   const readSession = async (request: Request) => {
     const session = await sessions.getSession(request);
@@ -226,7 +283,10 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       json({
         status: 200,
         body: {
-          actor: session.signedIn ? { id: session.actorId, email: session.email } : null,
+          actor: session.signedIn
+            ? { id: session.actorId, email: session.email, name: session.name }
+            : null,
+          sign_in: signInMethods,
         },
       }),
       session.setCookie,
@@ -358,8 +418,8 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   };
 
   const routes: Record<string, Partial<Record<string, Serve>>> = {
-    'sign-in/code': { POST: sendCode },
-    'sign-in/verify': { POST: verifyCode },
+    ...(emailSignIn ? { 'sign-in/code': { POST: sendCode }, 'sign-in/verify': { POST: verifyCode } } : {}),
+    ...oauthSignIn.routes,
     'sign-out': { POST: signOut },
     session: { GET: readSession },
     ...chatRoutes,

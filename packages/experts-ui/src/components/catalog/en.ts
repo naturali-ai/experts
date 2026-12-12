@@ -18,6 +18,9 @@ export const EN = {
   'experts.signIn.signedIn': 'You are signed in.',
   'experts.signIn.signOut': 'Sign out',
   'experts.signIn.loading': 'Loading…',
+  'experts.signIn.continueWith': 'Continue with {name}',
+  'experts.signIn.redirecting': 'Redirecting…',
+  'experts.signIn.or': 'or',
 
   'experts.signIn.errors.INVALID_TOKEN':
     'That code is wrong or was already used. Check the email and try again.',
@@ -30,6 +33,9 @@ export const EN = {
   'experts.signIn.errors.SIGN_IN_UNAVAILABLE': 'Sign-in is unavailable right now. Try again later.',
   'experts.signIn.errors.NETWORK_ERROR':
     'We could not reach the server. Check your connection and try again.',
+  'experts.signIn.errors.OAUTH_DENIED': 'Sign-in was not authorized. Try again when you are ready.',
+  'experts.signIn.errors.OAUTH_IDENTITY_FAILED': 'We could not read your account. Try again in a minute.',
+  'experts.signIn.errors.SIGN_IN_EXPIRED': 'That sign-in expired. Start again.',
   'experts.signIn.errors.DEFAULT': 'Something went wrong. Try again.',
 
   'experts.chat.title': 'Chat',

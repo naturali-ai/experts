@@ -8,6 +8,7 @@ const ORIGIN = 'https://app.example.com';
 const NATURALI = `https://api.naturali.ai/v1/projects/${PROJECT_ID}`;
 const EXPERT_ID = 'exp_coach';
 const ACTOR_POLICY_ID = 'pol_expert_actor';
+const SIGN_IN = { email: true, providers: [] };
 
 type Call = { url: string; method: string; authorization: string | null; body: unknown };
 
@@ -200,7 +201,7 @@ describe('createExpertsHandler', () => {
     ]);
     expect(response.status).toBe(200);
     const text = await response.clone().text();
-    expect(JSON.parse(text)).toEqual({ actor: { id: 'actor_ana', email: 'ana@example.com' } });
+    expect(JSON.parse(text)).toEqual({ actor: { id: 'actor_ana', email: 'ana@example.com', name: null } });
     expect(text).not.toContain('asrt_');
     expect(text).not.toContain('access_1');
     const setCookie = response.headers.get('set-cookie') ?? '';
@@ -306,7 +307,7 @@ describe('createExpertsHandler', () => {
     const { cookie, handler } = await verify();
     calls = [];
     const response = await handler.handler(get('session', cookie));
-    expect(await response.json()).toEqual({ actor: { id: 'actor_ana', email: 'ana@example.com' } });
+    expect(await response.json()).toEqual({ actor: { id: 'actor_ana', email: 'ana@example.com', name: null }, sign_in: SIGN_IN });
     expect(response.headers.get('set-cookie')).toBeNull();
     expect(calls).toHaveLength(0);
     const session = await handler.getSession(get('session', cookie));
@@ -314,6 +315,7 @@ describe('createExpertsHandler', () => {
       signedIn: true,
       actorId: 'actor_ana',
       email: 'ana@example.com',
+      name: null,
       accessToken: 'access_1',
       setCookie: null,
     });
@@ -321,7 +323,7 @@ describe('createExpertsHandler', () => {
 
   it('answers no actor without a cookie', async () => {
     const response = await experts().handler(get('session'));
-    expect(await response.json()).toEqual({ actor: null });
+    expect(await response.json()).toEqual({ actor: null, sign_in: SIGN_IN });
     expect(response.headers.get('set-cookie')).toBeNull();
   });
 
@@ -329,7 +331,7 @@ describe('createExpertsHandler', () => {
     const { cookie, handler } = await verify();
     const tampered = `${cookie.slice(0, -2)}${cookie.endsWith('AA') ? 'BB' : 'AA'}`;
     const response = await handler.handler(get('session', tampered));
-    expect(await response.json()).toEqual({ actor: null });
+    expect(await response.json()).toEqual({ actor: null, sign_in: SIGN_IN });
     expect(response.headers.get('set-cookie')).toMatch(/^experts_session=; .*Max-Age=0/);
   });
 
@@ -347,7 +349,7 @@ describe('createExpertsHandler', () => {
     replies.push(reply(200, { ...signIn(2), id: 'atok_1', created: undefined }));
     const response = await handler.handler(get('session', cookie));
     const text = await response.clone().text();
-    expect(JSON.parse(text)).toEqual({ actor: { id: 'actor_ana', email: 'ana@example.com' } });
+    expect(JSON.parse(text)).toEqual({ actor: { id: 'actor_ana', email: 'ana@example.com', name: null }, sign_in: SIGN_IN });
     expect(text).not.toContain('asrt_');
     expect(calls).toEqual([
       {
@@ -392,7 +394,7 @@ describe('createExpertsHandler', () => {
     vi.setSystemTime(Date.now() + 601 * 1000);
     replies.push(refusal(401, 'ACTOR_TOKEN_INVALID'));
     const response = await handler.handler(get('session', cookie));
-    expect(await response.json()).toEqual({ actor: null });
+    expect(await response.json()).toEqual({ actor: null, sign_in: SIGN_IN });
     const cleared = response.headers.get('set-cookie') ?? '';
     expect(cleared).toMatch(/^experts_session=; /);
     expect(cleared).toContain('Max-Age=0');
@@ -1666,6 +1668,168 @@ describe('mcp', () => {
       const response = await experts().handler(post(`mcp/consent/${REQUEST_ID}/approve`, {}));
       expect(response.status).toBe(401);
       expect(calls).toEqual([]);
+    });
+  });
+});
+
+describe('sign-in through a provider', () => {
+  const OAUTH_CLIENT_ID = 'oac_x';
+  const AUTHORIZE_URL = 'https://x.com/i/oauth2/authorize?state=abc';
+  const withX = (overrides: Partial<ExpertsConfig> = {}) =>
+    createExpertsHandler({
+      ...config,
+      signIn: { email: false, providers: [{ id: 'x', name: 'X', oauthClientId: OAUTH_CLIENT_ID }] },
+      ...overrides,
+    });
+
+  const xSignIn = {
+    ...signIn(1),
+    created: true,
+    profile: { id: '42', name: 'Ana', username: 'ana', avatar_url: 'https://pbs.twimg.com/a.jpg' },
+  };
+
+  const start = async (handler: ReturnType<typeof withX>, next = '/app?consent_request=cr_1') => {
+    replies.push(reply(201, { id: 'oauthc_1', status: 'pending', authorize_url: AUTHORIZE_URL }));
+    const response = await handler.handler(get(`sign-in/oauth/x?next=${encodeURIComponent(next)}`));
+    const flow = response.headers.getSetCookie()[0] ?? '';
+    const returnUrl = new URL(
+      (calls.at(-1)?.body as { return_url: string } | undefined)?.return_url ?? '',
+    );
+    return { response, flow, flowCookie: flow.split(';')[0] ?? '', returnUrl };
+  };
+
+  const back = (returnUrl: URL, params: Record<string, string>, cookie: string) => {
+    const url = new URL(returnUrl);
+    for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+    return new Request(url, { headers: { Cookie: cookie } });
+  };
+
+  it('sends the browser to the provider through naturali, bound to a flow cookie', async () => {
+    const { response, flow, returnUrl } = await start(withX());
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe(AUTHORIZE_URL);
+    expect(calls).toEqual([
+      {
+        url: `${NATURALI}/oauth-connections`,
+        method: 'POST',
+        authorization: `Bearer ${API_KEY}`,
+        body: { oauth_client_id: OAUTH_CLIENT_ID, return_url: returnUrl.toString(), sign_in: true },
+      },
+    ]);
+    expect(returnUrl.origin + returnUrl.pathname).toBe(
+      `${ORIGIN}/api/experts/sign-in/oauth/x/callback`,
+    );
+    expect(returnUrl.searchParams.get('nonce')).toMatch(/.{20,}/);
+    expect(flow).toContain('Path=/api/experts/sign-in/oauth');
+    expect(flow).toContain('HttpOnly');
+  });
+
+  it('opens the session, runs onSignIn and returns to next', async () => {
+    const onSignIn = vi.fn(async () => undefined);
+    const handler = withX({ onSignIn });
+    const { flowCookie, returnUrl } = await start(handler);
+    replies.push(reply(200, expert()), reply(200, xSignIn));
+    const response = await handler.handler(
+      back(returnUrl, { status: 'connected', sign_in_code: 'sic_1' }, flowCookie),
+    );
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe('/app?consent_request=cr_1');
+    expect(calls.at(-1)).toEqual({
+      url: `${NATURALI}/oauth-connections/sign-in/verify`,
+      method: 'POST',
+      authorization: `Bearer ${API_KEY}`,
+      body: { sign_in_code: 'sic_1', audience: 'https://api.naturali.ai', policy_ids: [ACTOR_POLICY_ID] },
+    });
+    expect(onSignIn).toHaveBeenCalledWith({
+      actorId: 'actor_ana',
+      created: true,
+      method: 'x',
+      email: null,
+      profile: {
+        id: '42',
+        name: 'Ana',
+        username: 'ana',
+        email: null,
+        avatarUrl: 'https://pbs.twimg.com/a.jpg',
+      },
+    });
+    const [cleared, session] = response.headers.getSetCookie();
+    expect(cleared).toContain('Max-Age=0');
+    const read = await handler.handler(get('session', session?.split(';')[0]));
+    expect(await read.json()).toEqual({
+      actor: { id: 'actor_ana', email: null, name: '@ana' },
+      sign_in: { email: false, providers: [{ id: 'x', name: 'X' }] },
+    });
+  });
+
+  it('refuses a return without the browser\'s nonce before calling naturali', async () => {
+    const handler = withX();
+    const { flowCookie, returnUrl } = await start(handler);
+    const before = calls.length;
+    const wrongNonce = await handler.handler(
+      back(returnUrl, { nonce: 'other', status: 'connected', sign_in_code: 'sic_1' }, flowCookie),
+    );
+    expect(wrongNonce.headers.get('location')).toBe(
+      '/app?consent_request=cr_1&sign_in_error=SIGN_IN_EXPIRED',
+    );
+    const noCookie = await handler.handler(
+      back(returnUrl, { status: 'connected', sign_in_code: 'sic_1' }, ''),
+    );
+    expect(noCookie.headers.get('location')).toBe('/?sign_in_error=SIGN_IN_EXPIRED');
+    expect(calls).toHaveLength(before);
+  });
+
+  it('returns a denied or unreadable account as the error code', async () => {
+    const handler = withX();
+    const { flowCookie, returnUrl } = await start(handler, '/app');
+    const denied = await handler.handler(back(returnUrl, { status: 'denied' }, flowCookie));
+    expect(denied.headers.get('location')).toBe('/app?sign_in_error=OAUTH_DENIED');
+    const unreadable = await handler.handler(
+      back(returnUrl, { error: 'OAUTH_IDENTITY_FAILED' }, flowCookie),
+    );
+    expect(unreadable.headers.get('location')).toBe('/app?sign_in_error=OAUTH_IDENTITY_FAILED');
+  });
+
+  it('opens no session when onSignIn throws', async () => {
+    const handler = withX({
+      onSignIn: async () => {
+        throw new Error('provisioning failed');
+      },
+    });
+    const { flowCookie, returnUrl } = await start(handler, '/app');
+    replies.push(reply(200, expert()), reply(200, xSignIn));
+    const response = await handler.handler(
+      back(returnUrl, { status: 'connected', sign_in_code: 'sic_1' }, flowCookie),
+    );
+    expect(response.headers.get('location')).toBe('/app?sign_in_error=SIGN_IN_UNAVAILABLE');
+    expect(response.headers.getSetCookie()).toHaveLength(1);
+  });
+
+  it('returns only to a same-site path', async () => {
+    const { flowCookie, returnUrl, response } = await start(withX(), '//evil.example/x');
+    expect(response.status).toBe(303);
+    const denied = await withX().handler(back(returnUrl, { status: 'denied' }, flowCookie));
+    expect(denied.headers.get('location')).toBe('/?sign_in_error=OAUTH_DENIED');
+  });
+
+  it('serves no email sign-in when it is off, and needs one method', async () => {
+    const response = await withX().handler(post('sign-in/code', { email: 'ana@example.com' }));
+    expect(response.status).toBe(404);
+    expect(() => withX({ signIn: { email: false } })).toThrow(/signIn/);
+    expect(() =>
+      withX({ signIn: { providers: [{ id: 'X!', name: 'X', oauthClientId: 'oac_x' }] } }),
+    ).toThrow(/provider ids/);
+  });
+
+  it('runs onSignIn for an email sign-in too', async () => {
+    const onSignIn = vi.fn(async () => undefined);
+    await verify(createExpertsHandler({ ...config, onSignIn }));
+    expect(onSignIn).toHaveBeenCalledWith({
+      actorId: 'actor_ana',
+      created: true,
+      method: 'email',
+      email: 'ana@example.com',
+      profile: null,
     });
   });
 });
