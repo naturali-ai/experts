@@ -1,6 +1,6 @@
 /** The wire shapes of the handler's `data/*` routes, read by the browser. */
 
-export type NodeKind = 'collect' | 'execute' | 'confirm' | 'upstream';
+export type NodeKind = 'collect' | 'execute' | 'decision' | 'upstream';
 
 export type NodeState =
   | 'blocked'
@@ -77,7 +77,7 @@ export type CaseField = {
   /** The person answers it on this page: a collect node's manual input of a type it draws. */
   editable: boolean;
   value: unknown;
-  /** The revision read, sent back with a write or a confirmation; `null` while unset. */
+  /** The revision read, sent back with a write; `null` while unset. */
   revision: number | null;
 };
 
@@ -103,6 +103,13 @@ export type CaseNodeView = {
   presentation: Presentation | null;
   /** An upstream node's upstream name. */
   upstream: string | null;
+  /** A decision node's pending decision, asking the person to approve its inputs as they stand. */
+  decision_id: string | null;
+  /**
+   * A decision node whose inputs are complete has no pending decision: the
+   * last one expired unanswered, and changing a value opens a new one.
+   */
+  decision_expired: boolean;
 };
 
 export type CaseView = {

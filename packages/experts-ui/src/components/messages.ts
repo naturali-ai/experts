@@ -123,13 +123,16 @@ export type DataMessages = {
   /** The answer moved in a conversation since it was read. */
   conflict: string;
   saveFailed: string;
-  /** A confirm node's state while it waits for the person. */
+  /** A decision node's state while its decision waits for the person. */
   toConfirm: string;
   approve: string;
   reject: string;
   rejectReason: string;
   sendRejection: string;
-  notConfirmable: string;
+  /** The decision answered was cancelled or expired. */
+  decisionClosed: string;
+  /** A decision node's last decision expired unanswered. */
+  decisionExpired: string;
   confirmFailed: string;
   formatNumber: (value: number) => string;
   /** `currency` is an ISO 4217 code. */

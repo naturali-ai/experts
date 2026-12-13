@@ -145,7 +145,8 @@ export const dataText = ({ t, locale, prefixed }: Catalog): DataMessages => ({
   reject: t('experts.data.reject'),
   rejectReason: t('experts.data.rejectReason'),
   sendRejection: t('experts.data.sendRejection'),
-  notConfirmable: t('experts.data.notConfirmable'),
+  decisionClosed: t('experts.data.decisionClosed'),
+  decisionExpired: t('experts.data.decisionExpired'),
   confirmFailed: t('experts.data.confirmFailed'),
   formatNumber: (value) => new Intl.NumberFormat(locale).format(value),
   formatCurrency: (value, currency) =>

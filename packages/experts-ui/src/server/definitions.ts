@@ -71,7 +71,7 @@ type DefinitionNode = {
 };
 export type Definition = { perActor: boolean; subject: string | null; nodes: DefinitionNode[] };
 
-const KINDS = new Set<string>(['collect', 'execute', 'confirm', 'upstream']);
+const KINDS = new Set<string>(['collect', 'execute', 'decision', 'upstream']);
 const isKind = (value: unknown): value is NodeKind => typeof value === 'string' && KINDS.has(value);
 
 const readInput = (value: unknown): DefinitionInput | null => {
@@ -215,10 +215,24 @@ const fieldsOf = (definition: DefinitionNode, node: Record<string, unknown>): Ca
   });
 };
 
+const names = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : [];
+
+const AWAITING = new Set(['ready', 'stale']);
+
 // An execute node's inputs are wiring between nodes, and a collect node's
 // output repeats its fields: neither is shown.
 const nodeView = (definition: DefinitionNode, node: Record<string, unknown>): CaseNodeView => {
   const state = typeof node.state === 'string' && STATES.has(node.state) ? node.state : 'blocked';
+  const missing = names(node.missing);
+  const decisionId = definition.kind === 'decision' ? text(node.decision_id) : null;
+  // naturali opens a decision as soon as the node awaits one, so an awaiting node without one expired it.
+  const decisionExpired =
+    definition.kind === 'decision' &&
+    !decisionId &&
+    AWAITING.has(state) &&
+    !missing.length &&
+    !names(node.blocked_by).length;
   const showsOutput = definition.kind !== 'collect';
   const output = showsOutput ? outputOf(node) : null;
   return {
@@ -227,13 +241,13 @@ const nodeView = (definition: DefinitionNode, node: Record<string, unknown>): Ca
     kind: definition.kind,
     state: state as NodeState,
     final: definition.final,
-    missing: Array.isArray(node.missing)
-      ? node.missing.filter((name): name is string => typeof name === 'string')
-      : [],
-    fields: definition.kind === 'collect' || definition.kind === 'confirm' ? fieldsOf(definition, node) : [],
+    missing,
+    fields: definition.kind === 'collect' || definition.kind === 'decision' ? fieldsOf(definition, node) : [],
     output: output ?? null,
     presentation: readPresentation(output),
     upstream: definition.upstream,
+    decision_id: decisionId,
+    decision_expired: decisionExpired,
   };
 };
 
@@ -262,6 +276,13 @@ export const isEditable = (definition: Definition, nodeId: string, name: string)
   return !!node && !!input && editable(node.kind, input);
 };
 
-/** Whether `nodeId` is a confirm node of this definition. */
-export const isConfirm = (definition: Definition, nodeId: string): boolean =>
-  definition.nodes.some((node) => node.id === nodeId && node.kind === 'confirm');
+/** Whether `nodeId` is a decision node of this definition. */
+export const isDecision = (definition: Definition, nodeId: string): boolean =>
+  definition.nodes.some((node) => node.id === nodeId && node.kind === 'decision');
+
+/** The pending decision of `nodeId` in a case read, or `null`. */
+export const pendingDecision = (data: unknown, nodeId: string): string | null => {
+  if (!isRecord(data) || !Array.isArray(data.nodes)) return null;
+  const node = data.nodes.find((item) => isRecord(item) && item.id === nodeId);
+  return isRecord(node) ? text(node.decision_id) : null;
+};

@@ -5,6 +5,9 @@ import { call } from './sdk.js';
 
 const CASES_PAGE_SIZE = 50;
 
+// The one question naturali asks on a playbook decision node's decision.
+const APPROVAL_QUESTION = 'approval';
+
 const readSummary = (value: unknown): CaseSummary | null => {
   if (!isRecord(value) || typeof value.id !== 'string' || typeof value.playbook_id !== 'string') {
     return null;
@@ -104,30 +107,29 @@ export const createCases = (args: { projectId: string }) => {
       read: () => true as const,
     });
 
-  const confirm = (
+  /** Answers a decision node's pending decision: the case writes its confirmation or rejection. */
+  const answer = (
     actor: { accessToken: string },
-    args: {
-      caseId: string;
-      nodeId: string;
-      decision: 'approve' | 'reject';
-      reason: string | null;
-      expectedRevisions: Record<string, number | null>;
-    },
+    args: { decisionId: string; approved: boolean; reason: string | null },
   ) =>
     call({
       run: () =>
-        client(actor.accessToken).playbooks.confirmPlaybookCaseNode({
-          path: { ...path, case_id: args.caseId, node: args.nodeId },
+        client(actor.accessToken).deciders.answerDecision({
+          path: { ...path, decision_id: args.decisionId },
           body: {
-            decision: args.decision,
-            ...(args.reason ? { reason: args.reason } : {}),
-            expected_revisions: args.expectedRevisions,
+            answers: [
+              {
+                name: APPROVAL_QUESTION,
+                approved: args.approved,
+                ...(args.reason ? { reason: args.reason } : {}),
+              },
+            ],
           },
         }),
       read: () => true as const,
     });
 
-  return { list, get, create, write, confirm };
+  return { list, get, create, write, answer };
 };
 
 export type Cases = ReturnType<typeof createCases>;

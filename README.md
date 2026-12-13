@@ -87,20 +87,28 @@ Expert's playbooks:
 | `GET /api/experts/data/playbooks/{id}/cases/{case_id}` | One case laid out by its playbook version: `{ case }`             |
 | `POST /api/experts/data/playbooks/{id}/cases`          | Opens the person's case on `{ subject }`: `{ case }`              |
 | `POST /api/experts/data/playbooks/{id}/cases/{case_id}/inputs` | Writes `{ inputs: [{ node_id, name, value, expected_revision }] }`: `{ case }` |
-| `POST /api/experts/data/playbooks/{id}/cases/{case_id}/nodes/{node_id}/confirmation` | `{ decision, reason?, expected_revisions }` on a confirm node: `{ case }` |
+| `POST /api/experts/data/playbooks/{id}/cases/{case_id}/nodes/{node_id}/confirmation` | `{ decision, reason?, decision_id }` on a decision node: `{ case }` |
 
 A playbook is `{ id, name, description, entry, per_actor, subject }`:
 `per_actor` is a playbook with one case per person (`subject.per: actor`), and
 `subject` its `definition.subject.description`. A case's `nodes` follow its
 version's definition, each `{ id, title, kind, state, final, missing, fields,
-output, presentation, upstream }`. A collect node lists its `fields`: each
+output, presentation, upstream, decision_id, decision_expired }`. A collect node lists its `fields`: each
 input's `name`, value, `revision`, and its schema's `title`, `type`, `options`
 (`enum` values, or the `const` of each `oneOf`/`anyOf`, with its `title`),
 `minimum`, `maximum` and `pattern`. A field is `editable` when it is a collect
 node's manual input of a type the page draws (text, number, yes or no, a choice
-or several); the inputs route writes nothing else. Writes and confirmations
-carry the revisions read, so an answer changed in a conversation since is
-`409 PLAYBOOK_INPUT_CONFLICT` and nothing is written. An execute or
+or several); the inputs route writes nothing else. Writes carry the revisions
+read, so an answer changed in a conversation since is
+`409 PLAYBOOK_INPUT_CONFLICT` and nothing is written. A decision node lists its
+inputs as `fields` and, while it waits on the person, its pending decision in
+`decision_id`. The confirmation route answers that decision, `approve` or
+`reject` with a `reason`, and names the `decision_id` read: once a value
+changes, naturali cancels it and opens another, and a decision other than the
+node's pending one is `409 DECISION_NOT_PENDING`, as naturali answers a
+cancelled one (`409 DECISION_EXPIRED` an expired one). `decision_expired` marks
+a decision node whose last decision expired unanswered; changing a value opens
+a new one. An execute or
 upstream node carries its `output`. Definitions are read with the project key,
 since a person's token reaches no playbook; cases with the person's token, so
 naturali answers `404` for a case that is not theirs. A playbook that is not
@@ -367,7 +375,7 @@ the search. `useMcp()` reads the Expert's MCP server and disconnects a client;
 `useMcpConsent()` reads the request on `?consent_request=` and approves or
 denies it, then sends the browser to the URL the handler answers.
 `usePlaybooks()`, `useCases(playbookId)` and `useCase({ playbookId, caseId })`
-read the data routes; `useCase` also `write`s answers and `confirm`s a confirm
+read the data routes; `useCase` also `write`s answers and `confirm`s a decision
 node, and reads the case again while a node is working. `useOpenCase()` opens
 a case and shows it. `ask(message)`
 opens a new conversation whose first message `<Chat/>` sends, as "Continue in

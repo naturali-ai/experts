@@ -138,7 +138,8 @@ export const EN = {
   'experts.data.reject': 'Reject',
   'experts.data.rejectReason': 'What is wrong?',
   'experts.data.sendRejection': 'Send',
-  'experts.data.notConfirmable': 'This step cannot be confirmed yet.',
+  'experts.data.decisionClosed': 'This approval is no longer open. Reload the page to see the step as it stands.',
+  'experts.data.decisionExpired': 'This approval expired. Change a value to ask for a new one.',
   'experts.data.confirmFailed': 'This step could not be confirmed.',
 
   'experts.mcp.title': 'Connect an AI',
