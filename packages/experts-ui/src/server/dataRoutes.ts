@@ -1,6 +1,13 @@
 import type { InputWrite, PlaybookView } from '../shared/cases.js';
 import type { Cases } from './cases.js';
-import { caseView, isConfirm, isEditable, isRecord, type Definition } from './definitions.js';
+import {
+  caseView,
+  isDecision,
+  isEditable,
+  isRecord,
+  pendingDecision,
+  type Definition,
+} from './definitions.js';
 import { errorResponse, json } from './errors.js';
 import type { ExpertIds, Naturali } from './naturali.js';
 import type { Outcome, Refusal } from './sdk.js';
@@ -55,16 +62,6 @@ const readWrites = (value: unknown): InputWrite[] | null => {
     });
   }
   return writes;
-};
-
-const readRevisions = (value: unknown): Record<string, number | null> | null => {
-  if (!isRecord(value)) return null;
-  const revisions: Record<string, number | null> = {};
-  for (const [name, read] of Object.entries(value)) {
-    if (!revision(read)) return null;
-    revisions[name] = read;
-  }
-  return revisions;
 };
 
 const invalid = (message: string) =>
@@ -264,6 +261,7 @@ export const createDataRoutes = (args: {
         });
       },
     },
+    // Answers the node's pending decision; the one the person read, so a value changed since is not approved.
     'data/playbooks/:playbookId/cases/:caseId/nodes/:nodeId/confirmation': {
       POST: async (request, params) => {
         const body = await readBody(request);
@@ -275,21 +273,26 @@ export const createDataRoutes = (args: {
         const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
         if (decision === 'reject' && !reason) return invalid('Say why it is rejected.');
         if (reason.length > REASON_MAX) return invalid('The reason is too long.');
-        const expectedRevisions = readRevisions(body.expected_revisions);
-        if (!expectedRevisions) return invalid('Name the revision of each input read.');
+        const decisionId = body.decision_id;
+        if (!id(decisionId)) return invalid('Name the decision read.');
         return args.withActor(request, async (actor) => {
           const read = await readCase(actor, params);
           if (read instanceof Response) return read;
           const nodeId = params.nodeId ?? '';
-          if (!isConfirm(read.definition, nodeId)) return invalid('Only a confirm node is confirmed.');
-          const confirmed = await args.cases.confirm(actor, {
-            caseId: read.id,
-            nodeId,
-            decision,
+          if (!isDecision(read.definition, nodeId)) return invalid('Only a decision node is confirmed.');
+          if (pendingDecision(read.data, nodeId) !== decisionId) {
+            return errorResponse({
+              status: 409,
+              code: 'DECISION_NOT_PENDING',
+              message: 'This decision is no longer pending.',
+            });
+          }
+          const answered = await args.cases.answer(actor, {
+            decisionId,
+            approved: decision === 'approve',
             reason: decision === 'reject' ? reason : null,
-            expectedRevisions,
           });
-          if (!confirmed.ok) return relay(confirmed.refusal);
+          if (!answered.ok) return relay(answered.refusal);
           return reread(actor, params, read.definition);
         });
       },

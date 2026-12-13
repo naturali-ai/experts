@@ -105,7 +105,7 @@ export type UseCase = {
   actionError: ExpertsError | null;
   /** Writes answers on the revisions read; a conflict reads the case again. `null` once written. */
   write: (inputs: InputWrite[]) => Promise<ExpertsError | null>;
-  /** Approves or rejects a confirm node on its inputs' revisions as read. `null` once done. */
+  /** Approves or rejects a decision node by answering the pending decision read. `null` once done. */
   confirm: (args: {
     nodeId: string;
     decision: 'approve' | 'reject';
@@ -199,11 +199,10 @@ export const useCase = (args: { playbookId: string; caseId: string }): UseCase =
   const confirm = useCallback(
     (target: { nodeId: string; decision: 'approve' | 'reject'; reason?: string }) => {
       const node = shown?.case?.nodes.find((item) => item.id === target.nodeId);
-      const expected = Object.fromEntries((node?.fields ?? []).map((field) => [field.name, field.revision]));
       return act(`nodes/${encodeURIComponent(target.nodeId)}/confirmation`, {
         decision: target.decision,
         ...(target.reason ? { reason: target.reason } : {}),
-        expected_revisions: expected,
+        decision_id: node?.decision_id ?? null,
       });
     },
     [act, shown?.case],

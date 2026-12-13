@@ -20,8 +20,9 @@ export const actionText = (error: ExpertsError, text: DataMessages): string => {
     case 'PLAYBOOK_INPUT_INVALID':
     case 'VALIDATION_FAILED':
       return text.answerInvalid;
-    case 'PLAYBOOK_NODE_NOT_CONFIRMABLE':
-      return text.notConfirmable;
+    case 'DECISION_NOT_PENDING':
+    case 'DECISION_EXPIRED':
+      return text.decisionClosed;
     default:
       return text.saveFailed;
   }
@@ -187,7 +188,7 @@ export const FieldEditor = (props: {
   );
 };
 
-/** A confirm node's approval, or its rejection with a reason. */
+/** A decision node's approval, or its rejection with a reason. */
 export const ConfirmActions = (props: { node: CaseNodeView; answers: UseCase; text: DataMessages }) => {
   const { node, answers, text } = props;
   const id = useId();

@@ -139,7 +139,9 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.data.reject': 'Recusar',
   'experts.data.rejectReason': 'O que está errado?',
   'experts.data.sendRejection': 'Enviar',
-  'experts.data.notConfirmable': 'Esta etapa ainda não pode ser confirmada.',
+  'experts.data.decisionClosed':
+    'Esta aprovação não está mais aberta. Recarregue a página para ver a etapa como está agora.',
+  'experts.data.decisionExpired': 'Esta aprovação expirou. Altere um valor para pedir uma nova.',
   'experts.data.confirmFailed': 'Não foi possível confirmar esta etapa.',
 
   'experts.mcp.title': 'Conectar uma IA',

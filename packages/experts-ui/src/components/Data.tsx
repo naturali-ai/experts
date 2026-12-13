@@ -280,7 +280,7 @@ const Fields = (props: { node: CaseNodeView; text: DataMessages; answering: Answ
 
 const NodeBody = (props: { node: CaseNodeView; text: DataMessages; answering: Answering }) => {
   const { node, text } = props;
-  if (node.state === 'failed' || (node.state === 'rejected' && node.kind !== 'confirm')) {
+  if (node.state === 'failed' || (node.state === 'rejected' && node.kind !== 'decision')) {
     return <Notice>{node.state === 'failed' ? text.failed : text.rejected}</Notice>;
   }
   if (node.fields.length) return <Fields node={node} text={text} answering={props.answering} />;
@@ -299,7 +299,10 @@ const NodeBody = (props: { node: CaseNodeView; text: DataMessages; answering: An
   );
 };
 
-const CONFIRMABLE = new Set(['ready', 'rejected']);
+const AWAITING = new Set(['ready', 'stale']);
+
+/** A decision node the person approves or rejects now. */
+const awaitsApproval = (node: CaseNodeView) => node.kind === 'decision' && !!node.decision_id && AWAITING.has(node.state);
 
 const Node = (props: {
   node: CaseNodeView;
@@ -317,7 +320,7 @@ const Node = (props: {
       <header className="experts-data__node-header">
         <h2 className="experts-data__heading">{node.title ?? readable(node.id)}</h2>
         <span className="experts-data__state">
-          {node.kind === 'confirm' && node.state === 'ready' ? text.toConfirm : text.states[node.state]}
+          {awaitsApproval(node) ? text.toConfirm : text.states[node.state]}
         </span>
       </header>
       {node.upstream ? (
@@ -325,9 +328,8 @@ const Node = (props: {
       ) : null}
       <div onClickCapture={props.onAct} onSubmitCapture={props.onAct}>
         <NodeBody node={node} text={text} answering={answering} />
-        {node.kind === 'confirm' && CONFIRMABLE.has(node.state) ? (
-          <ConfirmActions node={node} answers={answering.answers} text={text} />
-        ) : null}
+        {awaitsApproval(node) ? <ConfirmActions node={node} answers={answering.answers} text={text} /> : null}
+        {node.decision_expired ? <Notice>{text.decisionExpired}</Notice> : null}
       </div>
       {refusal ? (
         <p role="alert" className="experts-data__error">

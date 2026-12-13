@@ -543,39 +543,74 @@ describe('answering on the data page', () => {
     ]);
   });
 
-  it('approves a confirm node, and rejects one with a reason', async () => {
+  const review = {
+    id: 'review',
+    title: 'Review',
+    kind: 'decision',
+    state: 'ready',
+    final: false,
+    missing: [],
+    fields: [field({ editable: false, revision: 3 })],
+    output: null,
+    presentation: null,
+    upstream: null,
+    decision_id: 'dcs_1',
+    decision_expired: false,
+  };
+  const confirmPath = 'POST data/playbooks/pbk_month/cases/pbk_case_oct/nodes/review/confirmation';
+
+  it('approves a decision node by its pending decision, and rejects one with a reason', async () => {
     const user = userEvent.setup();
-    const review = {
-      id: 'review',
-      title: 'Review',
-      kind: 'confirm',
-      state: 'ready',
-      final: false,
-      missing: [],
-      fields: [field({ editable: false, revision: 3 })],
-      output: null,
-      presentation: null,
-      upstream: null,
-    };
-    openCase(answerable([review]));
-    routes['POST data/playbooks/pbk_month/cases/pbk_case_oct/nodes/review/confirmation'] = [
-      { status: 409, body: { error: { code: 'PLAYBOOK_NODE_NOT_CONFIRMABLE', message: 'no' } } },
-      { status: 200, body: { case: answerable([{ ...review, state: 'rejected' }]) } },
+    openCase(answerable([{ ...review, state: 'stale' }]));
+    routes[confirmPath] = [
+      { status: 409, body: { error: { code: 'DECISION_NOT_PENDING', message: 'no' } } },
+      { status: 200, body: { case: answerable([{ ...review, state: 'rejected', decision_id: null }]) } },
     ];
     render(<ExpertsApp />);
 
     expect(await screen.findByText('Waiting for your approval')).toBeTruthy();
     await user.click(await screen.findByRole('button', { name: 'Approve' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('This step cannot be confirmed yet.');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'This approval is no longer open. Reload the page to see the step as it stands.',
+    );
     await user.click(screen.getByRole('button', { name: 'Reject' }));
     await user.type(screen.getByLabelText('What is wrong?'), 'Revenue is wrong');
     await user.click(screen.getByRole('button', { name: 'Send' }));
 
     expect(await screen.findByText('Rejected')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
     expect(posted().map((write) => write.body)).toEqual([
-      { decision: 'approve', expected_revisions: { revenue: 3 } },
-      { decision: 'reject', reason: 'Revenue is wrong', expected_revisions: { revenue: 3 } },
+      { decision: 'approve', decision_id: 'dcs_1' },
+      { decision: 'reject', reason: 'Revenue is wrong', decision_id: 'dcs_1' },
     ]);
+  });
+
+  it('tells the person to reload when the decision expired', async () => {
+    const user = userEvent.setup();
+    openCase(answerable([review]));
+    routes[confirmPath] = [{ status: 409, body: { error: { code: 'DECISION_EXPIRED', message: 'no' } } }];
+    render(<ExpertsApp />);
+
+    await user.click(await screen.findByRole('button', { name: 'Approve' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'This approval is no longer open. Reload the page to see the step as it stands.',
+    );
+  });
+
+  it('offers no approval without a pending decision, and says when it expired', async () => {
+    openCase(
+      answerable([
+        { ...review, id: 'expired', title: 'Expired', decision_id: null, decision_expired: true },
+        { ...review, id: 'rejected', title: 'Rejected step', state: 'rejected', decision_id: 'dcs_2' },
+      ]),
+    );
+    render(<ExpertsApp />);
+
+    expect(
+      await screen.findByText('This approval expired. Change a value to ask for a new one.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.queryByText('Waiting for your approval')).toBeNull();
   });
 });
 

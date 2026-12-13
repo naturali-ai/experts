@@ -1105,6 +1105,8 @@ describe('data', () => {
             output: null,
             presentation: null,
             upstream: null,
+            decision_id: null,
+            decision_expired: false,
           },
           {
             id: 'result',
@@ -1130,6 +1132,8 @@ describe('data', () => {
               indicators: [{ label: 'Margin', value: 50.3, format: 'percent' }],
             },
             upstream: null,
+            decision_id: null,
+            decision_expired: false,
           },
         ],
       },
@@ -1191,34 +1195,42 @@ describe('data', () => {
         {
           id: 'review',
           title: 'Review',
-          kind: 'confirm',
+          kind: 'decision',
           inputs: [
             { name: 'revenue', schema: { type: 'number' }, source: { node_id: 'sales', field: 'output.revenue' } },
           ],
         },
       ],
     };
-    const reviewCase = (overrides: Record<string, unknown> = {}) =>
+    const reviewCase = (review: Record<string, unknown> = {}, overrides: Record<string, unknown> = {}) =>
       caseRecord({
         nodes: [
           ...caseRecord().nodes,
-          { id: 'review', state: 'ready', missing: [], inputs: [{ name: 'revenue', value: 30000, revision: 3 }] },
+          {
+            id: 'review',
+            state: 'ready',
+            missing: [],
+            blocked_by: [],
+            decision_id: 'dcs_1',
+            inputs: [{ name: 'revenue', value: 30000, revision: 3 }],
+            ...review,
+          },
         ],
         ...overrides,
       });
-    const caseRead = (definition: unknown = reviewDefinition) => {
+    const caseRead = (read: unknown = reviewCase()) => {
       replies.push(
         reply(200, playbookRecord('pbk_entry')),
         reply(200, playbookRecord('pbk_month')),
-        reply(200, reviewCase()),
-        reply(200, { playbook_id: 'pbk_month', version: 2, config: { definition } }),
+        reply(200, read),
+        reply(200, { playbook_id: 'pbk_month', version: 2, config: { definition: reviewDefinition } }),
       );
     };
 
     it('writes the person’s answers with their token and answers the case again', async () => {
       const { cookie, handler } = await signedIn();
       caseRead();
-      replies.push(reply(200, reviewCase()), reply(200, reviewCase({ updated_at: '2026-12-10T11:00:00.000Z' })));
+      replies.push(reply(200, reviewCase()), reply(200, reviewCase({}, { updated_at: '2026-12-10T11:00:00.000Z' })));
       const writes = [{ node_id: 'sales', name: 'revenue', value: 31000, expected_revision: 1 }];
       const response = await handler.handler(
         post('data/playbooks/pbk_month/cases/pbk_case_oct/inputs', { inputs: writes }, cookie),
@@ -1305,46 +1317,114 @@ describe('data', () => {
       expect(calls).toHaveLength(3);
     });
 
-    it('approves or rejects a confirm node on the revisions read', async () => {
-      const { cookie, handler } = await signedIn();
-      caseRead();
-      replies.push(reply(200, reviewCase()), reply(200, reviewCase()));
-      const response = await handler.handler(
-        post(
-          'data/playbooks/pbk_month/cases/pbk_case_oct/nodes/review/confirmation',
-          { decision: 'reject', reason: ' Revenue is wrong ', expected_revisions: { revenue: 3 } },
-          cookie,
-        ),
-      );
-      expect(response.status).toBe(200);
-      expect(calls[4]).toEqual({
-        url: `${NATURALI}/playbook-cases/pbk_case_oct/nodes/review/confirmation`,
-        method: 'POST',
-        authorization: ACTOR_TOKEN,
-        body: { decision: 'reject', reason: 'Revenue is wrong', expected_revisions: { revenue: 3 } },
-      });
+    const confirmation = (body: unknown, cookie: string) =>
+      post('data/playbooks/pbk_month/cases/pbk_case_oct/nodes/review/confirmation', body, cookie);
+    const answerCall = (answer: Record<string, unknown>) => ({
+      url: `${NATURALI}/decisions/dcs_1/answer`,
+      method: 'POST',
+      authorization: ACTOR_TOKEN,
+      body: { answers: [{ name: 'approval', ...answer }] },
     });
 
-    it('confirms only a confirm node, and a rejection needs a reason', async () => {
+    it('shows a decision node with its pending decision, and one whose decision expired', async () => {
       const { cookie, handler } = await signedIn();
       caseRead();
-      const notConfirm = await handler.handler(
+      const pending = await handler.handler(get('data/playbooks/pbk_month/cases/pbk_case_oct', cookie));
+      const body = (await pending.json()) as { case: { nodes: Record<string, unknown>[] } };
+      expect(body.case.nodes[2]).toMatchObject({
+        id: 'review',
+        kind: 'decision',
+        state: 'ready',
+        decision_id: 'dcs_1',
+        decision_expired: false,
+        fields: [{ name: 'revenue', value: 30000, revision: 3, editable: false }],
+      });
+      for (const [review, expired] of [
+        [{ decision_id: null }, true],
+        [{ decision_id: null, state: 'stale' }, true],
+        [{ decision_id: null, state: 'rejected' }, false],
+        [{ decision_id: null, state: 'done' }, false],
+        [{ decision_id: null, state: 'blocked', missing: ['revenue'] }, false],
+      ] as const) {
+        replies.push(reply(200, reviewCase(review)));
+        const read = await handler.handler(get('data/playbooks/pbk_month/cases/pbk_case_oct', cookie));
+        const view = (await read.json()) as { case: { nodes: Record<string, unknown>[] } };
+        expect(view.case.nodes[2]).toMatchObject({ decision_id: null, decision_expired: expired });
+      }
+    });
+
+    it('approves a node by answering its pending decision with the person’s token', async () => {
+      const { cookie, handler } = await signedIn();
+      caseRead();
+      replies.push(reply(200, { id: 'dcs_1', status: 'completed' }), reply(200, reviewCase({ state: 'done', decision_id: null })));
+      const response = await handler.handler(confirmation({ decision: 'approve', decision_id: 'dcs_1' }, cookie));
+      expect(response.status).toBe(200);
+      expect(calls[4]).toEqual(answerCall({ approved: true }));
+      expect(calls[5]?.url).toBe(`${NATURALI}/playbook-cases/pbk_case_oct?actor_id=actor_ana`);
+      const body = (await response.json()) as { case: { nodes: Record<string, unknown>[] } };
+      expect(body.case.nodes[2]).toMatchObject({ state: 'done', decision_id: null });
+      expect(calls.some((call) => call.url.includes('/confirmation'))).toBe(false);
+    });
+
+    it('rejects a node with the reason, and answers a stale node’s decision', async () => {
+      const { cookie, handler } = await signedIn();
+      caseRead(reviewCase({ state: 'stale' }));
+      replies.push(reply(200, { id: 'dcs_1', status: 'completed' }), reply(200, reviewCase({ state: 'rejected', decision_id: null })));
+      const response = await handler.handler(
+        confirmation({ decision: 'reject', reason: ' Revenue is wrong ', decision_id: 'dcs_1' }, cookie),
+      );
+      expect(response.status).toBe(200);
+      expect(calls[4]).toEqual(answerCall({ approved: false, reason: 'Revenue is wrong' }));
+    });
+
+    it('answers no decision but the node’s pending one', async () => {
+      const { cookie, handler } = await signedIn();
+      // An input changed since the person read the node: its decision was cancelled and another opened.
+      caseRead(reviewCase({ decision_id: 'dcs_2' }));
+      const replaced = await handler.handler(confirmation({ decision: 'approve', decision_id: 'dcs_1' }, cookie));
+      expect(replaced.status).toBe(409);
+      expect(await replaced.json()).toMatchObject({ error: { code: 'DECISION_NOT_PENDING' } });
+      replies.push(reply(200, reviewCase({ decision_id: null })));
+      const none = await handler.handler(confirmation({ decision: 'approve', decision_id: 'dcs_1' }, cookie));
+      expect(none.status).toBe(409);
+      expect(await none.json()).toMatchObject({ error: { code: 'DECISION_NOT_PENDING' } });
+      expect(calls.some((call) => call.method === 'POST')).toBe(false);
+    });
+
+    it('relays a cancelled or expired decision, and a refused credential', async () => {
+      const { cookie, handler } = await signedIn();
+      for (const [round, [status, code]] of [
+        [409, 'DECISION_NOT_PENDING'],
+        [409, 'DECISION_EXPIRED'],
+        [403, 'FORBIDDEN'],
+      ].entries()) {
+        if (round === 0) caseRead();
+        else replies.push(reply(200, reviewCase()));
+        replies.push(refusal(status as number, code as string));
+        const response = await handler.handler(confirmation({ decision: 'approve', decision_id: 'dcs_1' }, cookie));
+        expect(response.status).toBe(status);
+        expect(await response.json()).toMatchObject({ error: { code } });
+      }
+    });
+
+    it('answers only a decision node, and a rejection needs a reason', async () => {
+      const { cookie, handler } = await signedIn();
+      caseRead();
+      const notDecision = await handler.handler(
         post(
           'data/playbooks/pbk_month/cases/pbk_case_oct/nodes/sales/confirmation',
-          { decision: 'approve', expected_revisions: {} },
+          { decision: 'approve', decision_id: 'dcs_1' },
           cookie,
         ),
       );
-      expect(notConfirm.status).toBe(400);
+      expect(notDecision.status).toBe(400);
       for (const body of [
-        { decision: 'maybe', expected_revisions: {} },
-        { decision: 'reject', expected_revisions: { revenue: 3 } },
+        { decision: 'maybe', decision_id: 'dcs_1' },
+        { decision: 'reject', decision_id: 'dcs_1' },
         { decision: 'approve' },
-        { decision: 'approve', expected_revisions: { revenue: 'x' } },
+        { decision: 'approve', decision_id: 7 },
       ]) {
-        const response = await handler.handler(
-          post('data/playbooks/pbk_month/cases/pbk_case_oct/nodes/review/confirmation', body, cookie),
-        );
+        const response = await handler.handler(confirmation(body, cookie));
         expect(response.status).toBe(400);
       }
       expect(calls.some((call) => call.method === 'POST')).toBe(false);
@@ -1353,7 +1433,7 @@ describe('data', () => {
     it('refuses answers and confirmations to someone not signed in', async () => {
       for (const [path, body] of [
         ['data/playbooks/pbk_month/cases/pbk_case_oct/inputs', { inputs: [{ node_id: 'sales', name: 'revenue', value: 1, expected_revision: 1 }] }],
-        ['data/playbooks/pbk_month/cases/pbk_case_oct/nodes/review/confirmation', { decision: 'approve', expected_revisions: {} }],
+        ['data/playbooks/pbk_month/cases/pbk_case_oct/nodes/review/confirmation', { decision: 'approve', decision_id: 'dcs_1' }],
       ] as const) {
         expect((await experts().handler(post(path, body))).status).toBe(401);
       }
