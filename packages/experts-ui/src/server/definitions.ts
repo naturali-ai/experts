@@ -5,7 +5,7 @@ import type {
   NodeKind,
   NodeState,
   PlaybookView,
-  Presentation,
+  PresentationView,
   PresentationFormat,
   PresentationItem,
   PresentationRow,
@@ -164,10 +164,10 @@ const list = <T>(value: unknown, read: (item: unknown) => T | null): T[] =>
  * A node output's `presentation` key: how a view draws a result without
  * knowing its playbook. Items that break the contract are left out.
  */
-export const readPresentation = (output: unknown): Presentation | null => {
+export const readPresentation = (output: unknown): PresentationView | null => {
   if (!isRecord(output) || !isRecord(output.presentation)) return null;
   const source = output.presentation;
-  const presentation: Presentation = {
+  const presentation: PresentationView = {
     summary: readItem(source.summary),
     rows: list(source.rows, readRow),
     indicators: list(source.indicators, readItem),

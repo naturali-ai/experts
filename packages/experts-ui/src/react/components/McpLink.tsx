@@ -1,6 +1,6 @@
 'use client';
 
-import { useExperts, useMcp } from '../react/index.js';
+import { useExperts, useMcp } from '../hooks.js';
 import { PlugIcon } from './icons.js';
 import type { McpMessages } from './messages.js';
 import { useMcpText } from './strings.js';

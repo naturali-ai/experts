@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { useOptionalExperts } from '../react/index.js';
+import { useOptionalExperts } from '../hooks.js';
 import { CloseIcon, MenuIcon, PanelIcon } from './icons.js';
 import type { ShellMessages } from './messages.js';
 import { useShellText } from './strings.js';

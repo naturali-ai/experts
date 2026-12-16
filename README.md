@@ -48,7 +48,7 @@ Render the app and its styles:
 
 ```tsx
 // app/page.tsx
-import { ExpertsApp } from "@naturali/experts-ui/components";
+import { ExpertsApp } from "@naturali/experts-ui/react";
 
 export default function Page() {
   return <ExpertsApp />;

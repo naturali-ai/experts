@@ -1,6 +1,6 @@
 'use client';
 
-import type { Presentation as PresentationData, PresentationItem } from '../react/index.js';
+import type { PresentationItem, PresentationView as PresentationData } from '../hooks.js';
 import type { DataMessages } from './messages.js';
 
 /** A presentation value as the person reads it. */

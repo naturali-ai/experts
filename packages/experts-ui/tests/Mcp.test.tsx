@@ -2,7 +2,7 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ExpertsApp } from '../src/components/index.js';
+import { ExpertsApp } from '../src/react/index.js';
 
 type Route = { status: number; body?: unknown };
 

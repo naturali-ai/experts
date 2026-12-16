@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
-import { useMcp, type McpClientView } from '../react/index.js';
+import { useMcp, type McpClientView } from '../hooks.js';
 import { readable } from './Data.js';
 import { CopyIcon } from './icons.js';
 import type { McpMessages } from './messages.js';

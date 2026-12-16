@@ -11,7 +11,7 @@ import {
   type ExpertsError,
   type PlaybookView,
   type UseCase,
-} from '../react/index.js';
+} from '../hooks.js';
 import { actionText, ConfirmActions, FieldEditor, fieldLabel, readable } from './CaseAnswers.js';
 import { BackIcon } from './icons.js';
 import type { DataMessages } from './messages.js';

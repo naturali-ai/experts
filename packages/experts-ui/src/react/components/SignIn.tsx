@@ -7,7 +7,7 @@ import {
   type SignedInActor,
   type UseSignIn,
   type UseSignInOptions,
-} from '../react/index.js';
+} from '../hooks.js';
 import type { ErrorMessages, SignInMessages } from './messages.js';
 import { errorText, useSignInText } from './strings.js';
 

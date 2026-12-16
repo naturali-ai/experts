@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { useExperts } from '../react/index.js';
+import { useExperts } from '../hooks.js';
 import type { ShellMessages } from './messages.js';
 import { useShellText } from './strings.js';
 

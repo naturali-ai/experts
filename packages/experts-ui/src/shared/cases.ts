@@ -51,7 +51,7 @@ export type PresentationRow = PresentationItem & {
 };
 
 /** A node output's `presentation` key: how any view draws the result. */
-export type Presentation = {
+export type PresentationView = {
   summary: PresentationItem | null;
   rows: PresentationRow[];
   indicators: PresentationItem[];
@@ -100,7 +100,7 @@ export type CaseNodeView = {
   fields: CaseField[];
   /** An execute or upstream node's result. */
   output: unknown;
-  presentation: Presentation | null;
+  presentation: PresentationView | null;
   /** An upstream node's upstream name. */
   upstream: string | null;
   /** A decision node's pending decision, asking the person to approve its inputs as they stand. */

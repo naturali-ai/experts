@@ -3,8 +3,13 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import { userEvent } from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Chat, ExpertsApp, SessionList } from '../src/components/index.js';
-import { ExpertsProvider, useExperts } from '../src/react/index.js';
+import {
+  Chat,
+  ExpertsApp,
+  ExpertsProvider,
+  SessionList,
+  useExperts,
+} from '../src/react/index.js';
 
 type Route = { status: number; body?: unknown } | (() => Response);
 

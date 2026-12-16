@@ -2,7 +2,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SignIn } from '../src/components/index.js';
+import { SignIn } from '../src/react/index.js';
 
 type Route = { status: number; body?: unknown };
 

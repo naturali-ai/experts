@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { useChat, useOptionalExperts, type UseChatOptions } from '../react/index.js';
+import { useChat, useOptionalExperts, type UseChatOptions } from '../hooks.js';
 import { SendIcon } from './icons.js';
 import type { ChatMessages, ErrorMessages } from './messages.js';
 import { RichText } from './RichText.js';

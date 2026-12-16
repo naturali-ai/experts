@@ -1,6 +1,6 @@
 'use client';
 
-import { useExperts } from '../react/index.js';
+import { useExperts } from '../hooks.js';
 import { DataIcon } from './icons.js';
 import type { DataMessages } from './messages.js';
 import { useDataText } from './strings.js';

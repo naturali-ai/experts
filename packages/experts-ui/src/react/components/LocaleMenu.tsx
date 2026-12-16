@@ -1,6 +1,6 @@
 'use client';
 
-import { useLocale } from '../react/locale.js';
+import { useLocale } from '../locale.js';
 import type { ShellMessages } from './messages.js';
 import { useShellText } from './strings.js';
 

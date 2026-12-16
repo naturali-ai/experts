@@ -1,9 +1,9 @@
 'use client';
 
 import { useMemo, type ComponentType, type ReactNode } from 'react';
-import { ExpertsProvider, useExperts, type ExpertsProviderProps } from '../react/index.js';
-import { LocaleProvider, useLocale, type LocaleProviderProps } from '../react/locale.js';
-import { LOCALES } from '../shared/locales.js';
+import { ExpertsProvider, useExperts, type ExpertsProviderProps } from '../hooks.js';
+import { LocaleProvider, useLocale, type LocaleProviderProps } from '../locale.js';
+import { LOCALES } from '../../shared/locales.js';
 import { AccountMenu } from './AccountMenu.js';
 import { AppShell } from './AppShell.js';
 import { Brand } from './Brand.js';
