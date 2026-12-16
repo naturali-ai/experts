@@ -1,4 +1,4 @@
-import { ExpertsApp } from '@naturali/experts-ui/components';
+import { ExpertsApp } from '@naturali/experts-ui/react';
 
 const Page = () => <ExpertsApp />;
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useExperts, type SessionSummary } from '../react/index.js';
+import { useExperts, type SessionSummary } from '../hooks.js';
 import type { ShellMessages } from './messages.js';
 import { useShellText } from './strings.js';
 

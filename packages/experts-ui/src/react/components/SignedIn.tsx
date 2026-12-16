@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { useExperts } from '../react/index.js';
+import { useExperts } from '../hooks.js';
 
 /** Renders its children only while a person is signed in. */
 export const SignedIn = (props: { children?: ReactNode }) =>

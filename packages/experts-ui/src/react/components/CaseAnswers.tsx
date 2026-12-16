@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState, type FormEvent } from 'react';
-import type { CaseField, CaseNodeView, ExpertsError, UseCase } from '../react/index.js';
+import type { CaseField, CaseNodeView, ExpertsError, UseCase } from '../hooks.js';
 import type { DataMessages } from './messages.js';
 
 /** `receita_bruta` → `Receita bruta`. */

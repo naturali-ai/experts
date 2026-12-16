@@ -1,5 +1,5 @@
 import { createI18n, type I18n } from '@ttoss/i18n-core';
-import { DEFAULT_LOCALE } from '../../shared/locales.js';
+import { DEFAULT_LOCALE } from '../../../shared/locales.js';
 import type { LocaleMessages } from '../messages.js';
 import { EN, type MessageId } from './en.js';
 import { PT_BR } from './pt-BR.js';

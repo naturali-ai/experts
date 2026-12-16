@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useMemo } from 'react';
-import { useLocale } from '../react/locale.js';
+import { useLocale } from '../locale.js';
 import { catalogFor, type Catalog } from './catalog/index.js';
 import type {
   ChatMessages,

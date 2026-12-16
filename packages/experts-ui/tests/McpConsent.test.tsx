@@ -2,9 +2,9 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EN } from '../src/components/catalog/en.js';
-import { PT_BR } from '../src/components/catalog/pt-BR.js';
-import { ExpertsApp, McpConsent } from '../src/components/index.js';
+import { EN } from '../src/react/components/catalog/en.js';
+import { PT_BR } from '../src/react/components/catalog/pt-BR.js';
+import { ExpertsApp, McpConsent } from '../src/react/index.js';
 
 type Route = { status: number; body?: unknown };
 

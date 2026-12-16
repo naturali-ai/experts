@@ -1,7 +1,7 @@
 'use client';
 
-import { useExperts } from '../react/ExpertsProvider.js';
-import { useMcpConsent } from '../react/consent.js';
+import { useExperts } from '../ExpertsProvider.js';
+import { useMcpConsent } from '../consent.js';
 import { readable } from './Data.js';
 import type { McpConsentMessages } from './messages.js';
 import { useConsentText, useMcpText } from './strings.js';
