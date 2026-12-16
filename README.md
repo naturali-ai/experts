@@ -1,4 +1,4 @@
-# experts
+# Experts
 
 `@naturali/experts-ui` is the UI people talk to a [naturali](https://naturali.ai)
 Expert in: sign-in, the chat, their data and a page to connect an AI, from one
