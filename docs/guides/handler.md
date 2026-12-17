@@ -1,0 +1,84 @@
+# The handler
+
+`createExpertsHandler` serves every route the UI calls, written on the Web
+`Request`/`Response` API. In Next.js, mount it on a catch-all route at
+`app/api/experts/[...path]/route.ts`:
+
+```ts
+import { createExpertsHandler } from '@naturali/experts-ui/server';
+
+const experts = createExpertsHandler({
+  apiKey: process.env.NATURALI_API_KEY!,
+  projectId: process.env.NATURALI_PROJECT_ID!,
+  sessionSecret: process.env.EXPERTS_SESSION_SECRET!,
+  expertId: process.env.EXPERTS_EXPERT_ID!,
+});
+
+export const { GET, POST } = experts;
+```
+
+| Option          | Value                                                       |
+| --------------- | ----------------------------------------------------------- |
+| `apiKey`        | A project API key (`nat_sk_…`); server only                 |
+| `projectId`     | The project's id (`proj_…`)                                 |
+| `sessionSecret` | At least 32 random characters: encrypts the session cookie  |
+| `expertId`      | The Expert people talk to (`exp_…`)                         |
+| `signIn`        | The sign-in methods ([Sign-in](sign-in.md))               |
+| `onSignIn`      | Runs after every sign-in, before the cookie is set          |
+| `basePath`      | Where it is mounted; default `/api/experts`                 |
+| `publicUrl`     | The origin people reach the app at; default `request.url`'s |
+| `audience`      | The access token's `aud`; default `https://api.naturali.ai` |
+| `cookieName`    | Default `experts_session`                                   |
+| `secureCookie`  | Default `true`                                              |
+
+A provider sign-in returns the browser to the origin of `request.url`. Behind
+a proxy, or in a container where `request.url` carries the address the server
+listens on (such as `http://0.0.0.0:3000`), set `publicUrl` to the origin
+people reach the app at, such as `publicUrl: 'https://app.example.com'`.
+
+`export const { GET, POST }` works where the handler can be built at import.
+Where `next build` runs without the environment, build it on the first
+request instead:
+
+```ts
+let handler: ReturnType<typeof createExpertsHandler> | undefined;
+
+const experts = () => (handler ??= createExpertsHandler({/* … */}));
+
+export const GET = (request: Request) => experts().handler(request);
+export const POST = (request: Request) => experts().handler(request);
+```
+
+## What it does as whom
+
+The handler reads the Expert once with the project key: the chat talks to its
+agent (`generated.agent_id`), and the person's token acts under its actor
+policy (`generated.actor_policy_id`) only. Its playbooks are read again after a
+minute.
+
+| Call                                                     | Credential                |
+| -------------------------------------------------------- | ------------------------- |
+| Sign-in, reading the Expert and its playbook definitions | The project key           |
+| The chat, the person's cases and decisions, MCP consent  | The person's access token |
+
+So naturali answers `404` for a session or a case that is not the person's.
+An Expert that cannot be read, or is not deployed yet, answers
+`502 SIGN_IN_UNAVAILABLE` on sign-in and `502 EXPERT_UNAVAILABLE` on the chat;
+the next request reads it again.
+
+## The key's permissions
+
+A key bounded by policies needs `experts:GetExpert`,
+`actor-auth:SendActorSignInCode`, `actor-auth:VerifyActorSignInCode`,
+`actors:ListActors`, `actors:GetActor`, `actors:CreateActor`,
+`actors:CreateActorToken` and `actors:RefreshActorToken`, and every grant the
+Expert's actor policy carries. A project that caps actor tokens
+([`actor_policy_ids`](https://naturali.ai/docs/modules/projects#capping-actor-tokens))
+must allow the actor policy.
+
+## Guard your own routes
+
+`experts.getSession(request)` answers the signed-in person, or none; call it
+in `proxy.ts` to guard a route on the server.
+
+Every route it serves: [Handler routes](../reference/handler-routes.md).

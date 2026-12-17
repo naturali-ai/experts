@@ -1,0 +1,46 @@
+# @naturali/experts-ui
+
+`@naturali/experts-ui` is the UI people talk to an Expert in: sign-in by a
+code emailed to them or an OAuth provider, the chat, their data and a page to
+connect an AI. A person becomes an actor of your project; the browser holds
+only an encrypted httpOnly session cookie, and the project API key and the
+person's refresh token stay on your server.
+
+| Entry                             | Exports                                                                                          |
+| --------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `@naturali/experts-ui/server`     | `createExpertsHandler(config)`, `readLocale`                                                     |
+| `@naturali/experts-ui/react`      | `<ExpertsProvider>`, the hooks, `<ExpertsApp/>`, its parts, `<SignIn/>`, `<Chat/>`, the catalogs |
+| `@naturali/experts-ui/styles.css` | The default theme                                                                                |
+
+Three levels, each built only from the one below it:
+
+| Level | Use                                        | When                      |
+| ----- | ------------------------------------------ | ------------------------- |
+| Page  | `<ExpertsApp/>`                            | The whole app, as it is   |
+| Parts | `<ExpertsProvider>` and the parts          | Your own layout or routes |
+| Hooks | `useExperts()`, `useChat()`, `useSignIn()` | Your own markup           |
+
+Start with [Getting started](getting-started.md): a Next.js app that mounts
+the handler and renders `<ExpertsApp/>`.
+
+## Guides
+
+- [The handler](guides/handler.md): the server routes every level calls.
+- [Sign-in](guides/sign-in.md): email codes, OAuth providers, and calling
+  naturali as the person.
+- [`<ExpertsApp/>`](guides/experts-app.md): the whole app, and replacing its
+  parts.
+- [Compose your own page](guides/compose.md): the provider, the parts and the
+  hooks in your layout.
+- [Languages](guides/languages.md): English and Brazilian Portuguese, and your
+  own messages.
+- [Theme](guides/theme.md): fonts, colors and corners.
+
+## Reference
+
+- [Handler routes](reference/handler-routes.md)
+- [Components](reference/components.md)
+- [Hooks](reference/hooks.md)
+
+Projects, Experts, playbooks and the naturali API are documented at
+[naturali.ai/experts/docs](https://naturali.ai/experts/docs/).
