@@ -1,3 +1,4 @@
+import { PERSON_FACING_SIGN_IN_CODES } from '../shared/signInCodes.js';
 import { createCases } from './cases.js';
 import { createChat, type ChatSession } from './chat.js';
 import { MIN_SECRET_LENGTH } from './crypto.js';
@@ -66,13 +67,7 @@ export type Actor = { actorId: string; accessToken: string };
 
 // Refusals a person can act on reach the browser with naturali's code; any
 // other refusal concerns the server's configuration and is not the browser's.
-const PERSON_FACING_CODES = new Set([
-  'INVALID_TOKEN',
-  'EXPIRED_TOKEN',
-  'TOO_MANY_ATTEMPTS',
-  'QUOTA_EXCEEDED',
-  'ACTOR_ISSUER_NOT_CONFIGURED',
-]);
+const PERSON_FACING_CODES: ReadonlySet<string> = new Set(PERSON_FACING_SIGN_IN_CODES);
 // Only the fields the person typed; a refused `audience` or `policy_ids` is
 // the server's.
 const PERSON_FIELDS = new Set(['email', 'code']);

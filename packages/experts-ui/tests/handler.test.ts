@@ -122,7 +122,20 @@ const cookieOf = (response: Response) => {
 };
 
 const verify = async (handler = experts()) => {
-  replies.push(reply(200, expert()), reply(200, signIn(1)));
+  replies.push(
+    reply(200, expert()),
+    reply(
+      201,
+      signIn(1, {
+        id: 'atok_1',
+        project_id: PROJECT_ID,
+        audience: 'https://api.naturali.ai',
+        policy_ids: [ACTOR_POLICY_ID],
+        last_refreshed_at: null,
+        created_at: '2026-12-17T11:00:00.000Z',
+      }),
+    ),
+  );
   const response = await handler.handler(
     post('sign-in/verify', { email: 'Ana@Example.com ', code: '482 913' }),
   );
@@ -174,13 +187,28 @@ describe('createExpertsHandler', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('passes a rate limit through', async () => {
-    replies.push(refusal(429, 'QUOTA_EXCEEDED'));
+  it.each(['ACTOR_SIGN_IN_CODE_ADDRESS_LIMIT', 'QUOTA_EXCEEDED'])(
+    'passes the rate limit %s through',
+    async (code) => {
+      replies.push(refusal(429, code, { limit: 10 }));
+      const response = await experts().handler(post('sign-in/code', { email: 'ana@example.com' }));
+      expect(response.status).toBe(429);
+      expect(await response.json()).toEqual({ error: { code, message: `${code} message` } });
+    },
+  );
+
+  it.each([
+    [429, 'ACTOR_SIGN_IN_CODE_PROJECT_LIMIT'],
+    [503, 'ACTOR_SIGN_IN_CODE_DELIVERY_NOT_CONFIGURED'],
+    [502, 'ACTOR_SIGN_IN_CODE_DELIVERY_FAILED'],
+  ])('hides a refusal of the project (%s %s) behind SIGN_IN_UNAVAILABLE', async (status, code) => {
+    replies.push(refusal(status, code, { limit: 500 }));
     const response = await experts().handler(post('sign-in/code', { email: 'ana@example.com' }));
-    expect(response.status).toBe(429);
-    expect(await response.json()).toEqual({
-      error: { code: 'QUOTA_EXCEEDED', message: 'QUOTA_EXCEEDED message' },
-    });
+    expect(response.status).toBe(502);
+    const text = await response.text();
+    expect(JSON.parse(text)).toMatchObject({ error: { code: 'SIGN_IN_UNAVAILABLE' } });
+    expect(text).not.toContain(code);
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining(code));
   });
 
   it('verifies a code, sets the session cookie and answers only the actor', async () => {
@@ -216,7 +244,7 @@ describe('createExpertsHandler', () => {
   it('reads the Expert once and signs everyone in under its actor policy', async () => {
     const { handler } = await verify();
     calls = [];
-    replies.push(reply(200, signIn(2)));
+    replies.push(reply(201, signIn(2)));
     await handler.handler(post('sign-in/verify', { email: 'ana@example.com', code: '111111' }));
     expect(calls.map((call) => call.url)).toEqual([`${NATURALI}/actor-auth/code/verify`]);
     expect(calls[0]?.body).toMatchObject({ policy_ids: [ACTOR_POLICY_ID] });
@@ -251,15 +279,17 @@ describe('createExpertsHandler', () => {
     }
   });
 
-  it('passes a wrong or spent code through as 401 INVALID_TOKEN and sets no cookie', async () => {
-    replies.push(reply(200, expert()), refusal(401, 'INVALID_TOKEN'));
+  it.each([
+    [401, 'INVALID_TOKEN'],
+    [401, 'EXPIRED_TOKEN'],
+    [429, 'TOO_MANY_ATTEMPTS'],
+  ])('passes a refused code through as %s %s and sets no cookie', async (status, code) => {
+    replies.push(reply(200, expert()), refusal(status, code));
     const response = await experts().handler(
       post('sign-in/verify', { email: 'ana@example.com', code: '000000' }),
     );
-    expect(response.status).toBe(401);
-    expect(await response.json()).toEqual({
-      error: { code: 'INVALID_TOKEN', message: 'INVALID_TOKEN message' },
-    });
+    expect(response.status).toBe(status);
+    expect(await response.json()).toEqual({ error: { code, message: `${code} message` } });
     expect(response.headers.get('set-cookie')).toBeNull();
   });
 

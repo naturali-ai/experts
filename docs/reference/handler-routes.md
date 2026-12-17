@@ -18,6 +18,13 @@ Every route `createExpertsHandler` serves, under its `basePath` (default
 `next` is a same-site path, default `/`. With `signIn.email: false` the email
 routes are `404`.
 
+The email routes pass on the refusals a person can act on with naturali's
+status and code: `INVALID_TOKEN`, `EXPIRED_TOKEN`, `TOO_MANY_ATTEMPTS`,
+`ACTOR_SIGN_IN_CODE_ADDRESS_LIMIT`, `QUOTA_EXCEEDED`,
+`ACTOR_ISSUER_NOT_CONFIGURED`, and `VALIDATION_FAILED` on `email` or `code`.
+Any other refusal, such as the project's daily code limit or an undelivered
+code, is `502 SIGN_IN_UNAVAILABLE` and is logged on the server.
+
 ## Chat
 
 Each called as the signed-in person.
