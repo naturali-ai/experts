@@ -28,8 +28,9 @@ the handler and renders `<ExpertsApp/>`.
 - [The handler](guides/handler.md): the server routes every level calls.
 - [Sign-in](guides/sign-in.md): email codes, OAuth providers, and calling
   naturali as the person.
-- [`<ExpertsApp/>`](guides/experts-app.md): the whole app, and replacing its
-  parts.
+- [`<ExpertsApp/>`](guides/experts-app.md): the whole app.
+- [The layout and its slots](guides/layout.md): what each slot is for, and
+  filling it with your own part or panel.
 - [Compose your own page](guides/compose.md): the provider, the parts and the
   hooks in your layout.
 - [Languages](guides/languages.md): English and Brazilian Portuguese, and your

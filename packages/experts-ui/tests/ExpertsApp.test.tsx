@@ -124,7 +124,7 @@ describe('<ExpertsApp/>', () => {
     expect(screen.getByRole('button', { name: /Overtime/ }).getAttribute('aria-current')).toBe(
       'page',
     );
-    const tools = screen.getByRole('region', { name: 'Session' });
+    const tools = screen.getByRole('region', { name: 'Details' });
     expect(within(tools).getByText('Overtime')).toBeTruthy();
     expect(within(tools).getByText('Open')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Conversation of/ })).toBeTruthy();
@@ -265,7 +265,7 @@ describe('<ExpertsApp/>', () => {
             'experts.chat.empty': 'Conte o caso.',
           },
         }}
-        components={{ SessionTools: Ficha }}
+        components={{ SessionDetails: Ficha }}
       />,
     );
     expect(await screen.findByText('Conte o caso.')).toBeTruthy();
@@ -276,10 +276,10 @@ describe('<ExpertsApp/>', () => {
 
     routes['GET session'] = [signedIn];
     routes['GET chat/sessions'] = [{ status: 200, body: { sessions: [], next_cursor: null } }];
-    const { container } = render(<ExpertsApp components={{ SessionTools: null }} />);
+    const { container } = render(<ExpertsApp components={{ SessionDetails: null }} />);
     await screen.findByText('Ask anything to start.');
-    expect(container.querySelector('.experts-shell__right')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Open the session panel' })).toBeNull();
+    expect(container.querySelector('.experts-chat-page__details')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
   });
 });
 

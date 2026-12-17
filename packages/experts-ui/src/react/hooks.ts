@@ -26,7 +26,9 @@ export {
   useOptionalExperts,
   type ExpertsContextValue,
   type ExpertsPage,
+  type ExpertsPanel,
   type ExpertsProviderProps,
+  type ExpertsSidePanel,
 } from './ExpertsProvider.js';
 export type { ExpertsError } from './api.js';
 export {

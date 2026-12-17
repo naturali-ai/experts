@@ -7,16 +7,16 @@ session instead of `?session=`:
 
 ```tsx
 // app/(app)/layout.tsx
-'use client';
+"use client";
 
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter } from "next/navigation";
 import {
   AccountMenu,
   AppShell,
   ExpertsProvider,
   SessionActions,
   SessionList,
-} from '@naturali/experts-ui/react';
+} from "@naturali/experts-ui/react";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const { id } = useParams<{ id?: string }>();
@@ -24,8 +24,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <ExpertsProvider
       sessionId={id ?? null}
-      onSelectSession={(next) => router.push(next ? `/sessions/${next}` : '/')}
-      onSignedOut={() => router.push('/login')}
+      onSelectSession={(next) => router.push(next ? `/sessions/${next}` : "/")}
+      onSignedOut={() => router.push("/login")}
     >
       <AppShell
         left={
@@ -45,16 +45,20 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
 ```tsx
 // app/(app)/page.tsx and app/(app)/sessions/[id]/page.tsx
-import { Chat } from '@naturali/experts-ui/react';
+import { ChatPage } from "@naturali/experts-ui/react";
 
 export default function Page() {
-  return <Chat />;
+  return <ChatPage />;
 }
 ```
 
 - `<SignedIn>` and `<SignedOut>` render their children by the person's state.
-- Inside the provider, `<Chat/>` shows the open session and `<SignIn/>` signs
-  in the provider's person.
+- `<ChatPage/>` is the chat page with its header, details and side panel; it
+  takes the chat page's slots as `components`
+  ([The layout and its slots](layout.md)). The side panel's panels are
+  `panels` on `<ExpertsProvider>`.
+- Inside the provider, `<Chat/>` shows the open session without a header,
+  which is the page's, and `<SignIn/>` signs in the provider's person.
 - `ask(message)` from `useExperts()` opens a new conversation whose first
   message `<Chat/>` sends.
 

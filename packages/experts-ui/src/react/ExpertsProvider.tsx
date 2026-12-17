@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentType,
   type ReactNode,
 } from 'react';
 import { useSessions, type SessionSummary, type UseSessions } from './sessions.js';
@@ -25,8 +26,25 @@ export type ExpertsProviderProps = {
   onSelectSession?: (sessionId: string | null) => void;
   onSignedIn?: (actor: SignedInActor) => void;
   onSignedOut?: () => void;
+  /** What the chat page's side panel can show. */
+  panels?: ExpertsPanel[];
   children?: ReactNode;
 };
+
+/** Content the side panel shows beside the conversation. */
+export type ExpertsPanel = {
+  /** Names the panel for `openPanel(id)`. */
+  id: string;
+  /** In the side panel's bar and the list of panels. */
+  title: string;
+  /** In the list of panels. */
+  icon?: ReactNode;
+  /** Renders the panel with what `openPanel` passed, `undefined` from the list. */
+  component: ComponentType<{ data: unknown }>;
+};
+
+/** The open side panel: a panel and its data, or the list of panels (`panelId: null`). */
+export type ExpertsSidePanel = { panelId: string | null; data: unknown };
 
 /**
  * What the page shows: the chat, the person's data in the Expert's playbooks,
@@ -65,6 +83,16 @@ export type ExpertsContextValue = {
   /** The session search, shared by the parts that filter by it. */
   query: string;
   setQuery: (query: string) => void;
+  /** Whether the chat page shows the open session's details. */
+  detailsOpen: boolean;
+  setDetailsOpen: (open: boolean) => void;
+  /** The panels the side panel can show. */
+  panels: ExpertsPanel[];
+  /** What the side panel shows; `null` when it is closed. */
+  sidePanel: ExpertsSidePanel | null;
+  /** Opens the side panel on panel `id` with `data`, or on the list of panels without `id`. */
+  openPanel: (id?: string | null, data?: unknown) => void;
+  closePanel: () => void;
 };
 
 const ExpertsContext = createContext<ExpertsContextValue | null>(null);
@@ -87,6 +115,21 @@ const CASE = 'case';
 const CONSENT_REQUEST = 'consent_request';
 
 const readSearch = () => window.location.search;
+
+// The width from which the details sit beside the chat instead of over it.
+const WIDE = '(min-width: 1100px)';
+
+const subscribeWide = (onChange: () => void) => {
+  if (typeof window.matchMedia !== 'function') return () => {};
+  const query = window.matchMedia(WIDE);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+};
+
+const readWide = () =>
+  typeof window.matchMedia === 'function' ? window.matchMedia(WIDE).matches : true;
+
+const NO_PANELS: ExpertsPanel[] = [];
 
 const readPage = (search: string): ExpertsPage => {
   const params = new URLSearchParams(search);
@@ -126,6 +169,16 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
   const sessionId = controlled ? (props.sessionId ?? null) : fromUrl;
   const [query, setQuery] = useState('');
   const [opened, setOpened] = useState<SessionSummary | null>(null);
+  // Until the person chooses, the details show where they fit beside the chat.
+  const wide = useSyncExternalStore(subscribeWide, readWide, () => true);
+  const [detailsChoice, setDetailsOpen] = useState<boolean | null>(null);
+  const detailsOpen = detailsChoice ?? wide;
+  const panels = props.panels ?? NO_PANELS;
+  const [sidePanel, setSidePanel] = useState<ExpertsSidePanel | null>(null);
+  const openPanel = useCallback((id?: string | null, data?: unknown) => {
+    setSidePanel({ panelId: id ?? null, data: id ? data : undefined });
+  }, []);
+  const closePanel = useCallback(() => setSidePanel(null), []);
 
   const { onSelectSession } = props;
   const selectSession = useCallback(
@@ -200,20 +253,31 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       takeAsked,
       query,
       setQuery,
+      detailsOpen,
+      setDetailsOpen,
+      panels,
+      sidePanel,
+      openPanel,
+      closePanel,
     }),
     [
       ask,
       auth,
       basePath,
+      closePanel,
+      detailsOpen,
       openData,
       openMcp,
+      openPanel,
       page,
+      panels,
       query,
       selectSession,
       session,
       sessionId,
       sessionOpened,
       sessions,
+      sidePanel,
       takeAsked,
     ],
   );

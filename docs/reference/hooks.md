@@ -9,20 +9,24 @@ at `basePath`, default `/api/experts`. An error is
 Everything `<ExpertsProvider>` holds; throws outside it
 (`useOptionalExperts()` answers `null` instead).
 
-| Key                    | Is                                                                        |
-| ---------------------- | ------------------------------------------------------------------------- |
-| `auth`                 | `useSignIn()`'s value for the person                                      |
-| `sessions`             | Their open sessions (`UseSessions`)                                       |
-| `sessionId`, `session` | The open session; `null` is a new conversation                            |
-| `selectSession(id)`    | Opens a session, or a new conversation with `null`                        |
-| `page`                 | `chat`, `data` (`playbookId`, `caseId`), `mcp` or `consent` (`requestId`) |
-| `openData(target?)`    | Shows the person's data: one case, or every playbook                      |
-| `openMcp()`            | Shows how to connect an AI client                                         |
-| `ask(message)`         | Opens a new conversation whose first message the chat sends               |
-| `query`, `setQuery`    | The session search                                                        |
+| Key                                     | Is                                                                                            |
+| --------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `auth`                                  | `useSignIn()`'s value for the person                                                          |
+| `sessions`                              | Their open sessions (`UseSessions`)                                                           |
+| `sessionId`, `session`                  | The open session; `null` is a new conversation                                                |
+| `selectSession(id)`                     | Opens a session, or a new conversation with `null`                                            |
+| `page`                                  | `chat`, `data` (`playbookId`, `caseId`), `mcp` or `consent` (`requestId`)                     |
+| `openData(target?)`                     | Shows the person's data: one case, or every playbook                                          |
+| `openMcp()`                             | Shows how to connect an AI client                                                             |
+| `ask(message)`                          | Opens a new conversation whose first message the chat sends                                   |
+| `query`, `setQuery`                     | The session search                                                                            |
+| `detailsOpen`, `setDetailsOpen(open)`   | Whether the chat page shows the session's details                                             |
+| `panels`                                | The panels the side panel can show                                                            |
+| `sidePanel`                             | `{ panelId, data }` while the side panel is open (`panelId` `null` for the list), else `null` |
+| `openPanel(id?, data?)`, `closePanel()` | Opens the side panel on a panel, or on the list without `id`; closes it                       |
 
 `<ExpertsProvider>` takes `basePath`, `sessionId` with `onSelectSession`,
-`onSignedIn` and `onSignedOut`.
+`onSignedIn`, `onSignedOut` and `panels` ([panels](../guides/layout.md#panels)).
 
 ## `useSignIn(options?)`
 

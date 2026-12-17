@@ -8,6 +8,8 @@ import { AccountMenu } from './AccountMenu.js';
 import { AppShell } from './AppShell.js';
 import { Brand } from './Brand.js';
 import { Chat } from './Chat.js';
+import { ChatHeader } from './ChatHeader.js';
+import { ChatPage } from './ChatPage.js';
 import { Data } from './Data.js';
 import { DataLink } from './DataLink.js';
 import { Mcp } from './Mcp.js';
@@ -15,18 +17,21 @@ import { McpConsentPage } from './McpConsentPage.js';
 import { McpLink } from './McpLink.js';
 import { LocaleMenu } from './LocaleMenu.js';
 import type { LocaleMessages } from './messages.js';
+import { MessageContent } from './MessageContent.js';
+import type { ChatPageComponents } from './parts.js';
 import { SessionActions } from './SessionActions.js';
+import { SessionDetails } from './SessionDetails.js';
 import { SessionList } from './SessionList.js';
-import { SessionTools } from './SessionTools.js';
+import { SidePanel } from './SidePanel.js';
 import { SignedIn, SignedOut } from './SignedIn.js';
 import { SignInPage } from './SignInPage.js';
 import { MessagesContext, useShellText } from './strings.js';
 
 /**
- * The parts `<ExpertsApp/>` renders. Each reads what it needs from
- * `useExperts()`; `null` leaves an optional part out.
+ * The parts `<ExpertsApp/>` renders, one per slot. Each reads what it needs
+ * from `useExperts()`; `null` leaves an optional slot out.
  */
-export type ExpertsAppComponents = {
+export type ExpertsAppComponents = ChatPageComponents & {
   Brand: ComponentType | null;
   SignInPage: ComponentType<{ brand?: ReactNode }>;
   SessionActions: ComponentType | null;
@@ -38,13 +43,10 @@ export type ExpertsAppComponents = {
   LocaleMenu: ComponentType | null;
   /** The account menu item opening `Mcp`; `null` leaves the MCP page out. */
   McpLink: ComponentType | null;
-  Chat: ComponentType;
   /** The person's data in the Expert's playbooks, in place of the chat. */
   Data: ComponentType;
   /** How to connect an AI client to the Expert's MCP server, in place of the chat. */
   Mcp: ComponentType;
-  /** The right sidebar; `null` renders two columns. */
-  SessionTools: ComponentType | null;
   /**
    * In place of the shell on `?consent_request=`: the person allows or refuses
    * an AI client; `null` leaves it out.
@@ -54,7 +56,7 @@ export type ExpertsAppComponents = {
 
 export type ExpertsAppProps = Pick<
   ExpertsProviderProps,
-  'basePath' | 'onSignedIn' | 'onSignedOut'
+  'basePath' | 'onSignedIn' | 'onSignedOut' | 'panels'
 > &
   Pick<LocaleProviderProps, 'locale' | 'initialLocale' | 'onLocaleChange'> & {
   /**
@@ -78,10 +80,13 @@ const DEFAULT_COMPONENTS: ExpertsAppComponents = {
   AccountMenu,
   LocaleMenu,
   McpLink,
+  ChatHeader,
   Chat,
+  MessageContent,
+  SessionDetails,
+  SidePanel,
   Data,
   Mcp,
-  SessionTools,
   McpConsentPage,
 };
 
@@ -112,7 +117,21 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
   }
   const data = page.kind === 'data' && parts.DataLink !== null;
   const mcp = page.kind === 'mcp' && parts.McpLink !== null;
-  const main = data ? <parts.Data /> : mcp ? <parts.Mcp /> : <parts.Chat />;
+  const main = data ? (
+    <parts.Data />
+  ) : mcp ? (
+    <parts.Mcp />
+  ) : (
+    <ChatPage
+      components={{
+        ChatHeader: parts.ChatHeader,
+        Chat: parts.Chat,
+        MessageContent: parts.MessageContent,
+        SessionDetails: parts.SessionDetails,
+        SidePanel: parts.SidePanel,
+      }}
+    />
+  );
   return (
     <AppShell
       brand={brand}
@@ -130,7 +149,6 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
           ) : null}
         </>
       }
-      right={!data && !mcp && parts.SessionTools ? <parts.SessionTools /> : undefined}
     >
       {main}
     </AppShell>
@@ -138,8 +156,9 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
 };
 
 /**
- * The whole page: sign-in for a signed-out person, then the session list, the
- * chat and the session's tools, or the person's data. The open session is the
+ * The whole page: sign-in for a signed-out person, then the sidebar and the
+ * current page: the chat with its details and side panel, the person's data or
+ * connecting an AI. The open session is the
  * URL's `?session=`; the data page is `?view=data`, the MCP page `?view=mcp`,
  * and an AI client's request to connect `?consent_request=`.
  */
@@ -166,6 +185,7 @@ export const ExpertsApp = (props: ExpertsAppProps) => {
         basePath={props.basePath}
         onSignedIn={props.onSignedIn}
         onSignedOut={props.onSignedOut}
+        panels={props.panels}
       >
           <Page className={className}>
             <Loading />
