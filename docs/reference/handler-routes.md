@@ -1,0 +1,90 @@
+# Handler routes
+
+Every route `createExpertsHandler` serves, under its `basePath` (default
+`/api/experts`). Every `POST` takes `application/json`; any other body is
+`415 UNSUPPORTED_MEDIA_TYPE`. An error is `{ error: { code, message } }`.
+
+## Sign-in
+
+| Route                              | Does                                                                                         |
+| ---------------------------------- | -------------------------------------------------------------------------------------------- |
+| `POST /sign-in/code`               | Emails a code to `{ email }`                                                                 |
+| `POST /sign-in/verify`             | Redeems `{ email, code }`, sets the session cookie                                           |
+| `GET /sign-in/oauth/{id}?next=`    | Sends the browser to the provider through naturali                                           |
+| `GET /sign-in/oauth/{id}/callback` | naturali's return: opens the session and goes back to `next`                                 |
+| `POST /sign-out`                   | Clears the session cookie                                                                    |
+| `GET /session`                     | `{ actor: { id, email, name? } }` or `{ actor: null }`, with `sign_in: { email, providers }` |
+
+`next` is a same-site path, default `/`. With `signIn.email: false` the email
+routes are `404`.
+
+## Chat
+
+Each called as the signed-in person.
+
+| Route                               | Does                                                                                         |
+| ----------------------------------- | -------------------------------------------------------------------------------------------- |
+| `GET /chat/session`                 | The person's latest open session with the agent, or `null`                                   |
+| `GET /chat/sessions`                | Their open sessions, newest first: `{ sessions, next_cursor }`; `?cursor=` for the next page |
+| `POST /chat/sessions`               | Opens a session, named by an optional `{ name }`: `{ session }`                              |
+| `GET /chat/sessions/{id}/messages`  | The history: `{ messages: [{ id, role, content }] }`                                         |
+| `POST /chat/sessions/{id}/messages` | Posts `{ message }` and streams the answer (`text/event-stream`)                             |
+
+A session is `{ id, name, status, created_at, last_activity_at }`; a name is
+kept on one line and cut at 80 characters. The stream sends `text` events
+(`{ text }`, each step's text as it ends), then `done` (`{ status }`) or
+`error` (`{ error: { code, message } }`).
+
+## Data
+
+The person's cases in the Expert's playbooks. Definitions are read with the
+project key, cases with the person's token. A playbook that is not the
+Expert's, or a case of another playbook, is `404`.
+
+| Route                                                                    | Does                                                                              |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `GET /data/playbooks`                                                    | The Expert's playbooks, entry first: `{ playbooks }`                              |
+| `GET /data/playbooks/{id}/cases`                                         | The person's cases in one, newest first: `{ cases, next_cursor }`                 |
+| `GET /data/playbooks/{id}/cases/{case_id}`                               | One case laid out by its playbook version: `{ case }`                             |
+| `POST /data/playbooks/{id}/cases`                                        | Opens the person's case on `{ subject }`: `{ case }`, `201` new or `200` existing |
+| `POST /data/playbooks/{id}/cases/{case_id}/inputs`                       | Writes `{ inputs: [{ node_id, name, value, expected_revision }] }`: `{ case }`    |
+| `POST /data/playbooks/{id}/cases/{case_id}/nodes/{node_id}/confirmation` | Answers a decision node: `{ decision, reason?, decision_id }`: `{ case }`         |
+
+- A playbook is `{ id, name, description, entry, per_actor, subject }`. A
+  `per_actor` playbook takes no subject: its case is the person's.
+- A case's `nodes` follow its version, each `{ id, title, kind, state, final,
+missing, fields, output, presentation, upstream, decision_id,
+decision_expired }`.
+- A field is `{ name, value, revision, title, type, options, minimum, maximum,
+pattern, editable }`. `editable` marks a collect node's manual input of a
+  type the page draws; the inputs route writes nothing else.
+
+| Error                                | When                                                                                      |
+| ------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `409 PLAYBOOK_INPUT_CONFLICT`        | An answer changed since it was read; nothing is written                                   |
+| `409 DECISION_NOT_PENDING`           | `decision_id` is not the node's pending decision                                          |
+| `409 DECISION_EXPIRED`               | The decision expired unanswered                                                           |
+| `400 PLAYBOOK_CASE_UPSTREAM_INVALID` | The playbook reads another playbook's case the person lacks, named in `error.playbook_id` |
+
+## MCP
+
+For an Expert declared with `mcp` ([Connect an AI](https://naturali.ai/experts/docs/connect-an-ai)).
+
+| Route                               | Does                                                                   |
+| ----------------------------------- | ---------------------------------------------------------------------- |
+| `GET /mcp`                          | `{ mcp: { url, title, actions, clients } }`, or `{ mcp: null }`        |
+| `POST /mcp/clients/{id}/disconnect` | Disconnects one of the person's clients                                |
+| `GET /mcp/consent/{id}`             | `{ consent: { id, client_name, redirect_host, actions, expires_at } }` |
+| `POST /mcp/consent/{id}/approve`    | Connects the client as the person: `{ redirect_url }`                  |
+| `POST /mcp/consent/{id}/deny`       | Refuses the client: `{ redirect_url }`                                 |
+
+A client is `{ id, name, connected_at, last_used_at }`; another person's is
+`404`. A consent request expired, answered or not the Expert's is
+`404 CONSENT_NOT_FOUND`.
+
+## Expert errors
+
+| Error                     | When                                                        |
+| ------------------------- | ----------------------------------------------------------- |
+| `502 SIGN_IN_UNAVAILABLE` | Sign-in, while the Expert cannot be read or is not deployed |
+| `502 EXPERT_UNAVAILABLE`  | The chat, in the same case                                  |
