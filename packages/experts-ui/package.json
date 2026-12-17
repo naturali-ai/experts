@@ -33,7 +33,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@naturali/sdk": "^0.379.0",
+    "@naturali/sdk": "^0.386.0",
     "@ttoss/i18n-core": "^0.10.1"
   },
   "peerDependencies": {

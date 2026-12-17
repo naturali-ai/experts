@@ -26,6 +26,8 @@ export const EN = {
     'That code is wrong or was already used. Check the email and try again.',
   'experts.signIn.errors.EXPIRED_TOKEN': 'That code has expired. Send a new one.',
   'experts.signIn.errors.TOO_MANY_ATTEMPTS': 'Too many wrong codes. Send a new one.',
+  'experts.signIn.errors.ACTOR_SIGN_IN_CODE_ADDRESS_LIMIT':
+    'Too many codes sent to this address. Wait a minute and try again.',
   'experts.signIn.errors.QUOTA_EXCEEDED': 'Too many codes requested. Wait a minute and try again.',
   'experts.signIn.errors.VALIDATION_FAILED': 'Check the email address and try again.',
   'experts.signIn.errors.ACTOR_ISSUER_NOT_CONFIGURED':

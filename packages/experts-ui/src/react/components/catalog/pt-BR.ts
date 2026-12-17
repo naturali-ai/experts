@@ -24,6 +24,8 @@ export const PT_BR: Record<MessageId, string> = {
     'Código errado ou já usado. Confira o e-mail e tente de novo.',
   'experts.signIn.errors.EXPIRED_TOKEN': 'O código expirou. Peça outro.',
   'experts.signIn.errors.TOO_MANY_ATTEMPTS': 'Muitas tentativas erradas. Peça outro código.',
+  'experts.signIn.errors.ACTOR_SIGN_IN_CODE_ADDRESS_LIMIT':
+    'Muitos códigos enviados para este e-mail. Espere um minuto e tente de novo.',
   'experts.signIn.errors.QUOTA_EXCEEDED':
     'Muitos pedidos seguidos. Espere um minuto e tente de novo.',
   'experts.signIn.errors.VALIDATION_FAILED': 'Confira o e-mail e tente de novo.',
