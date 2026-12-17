@@ -261,6 +261,52 @@ Each takes all of main and has its own header. Replace one to change the
 whole page; a part of yours reads `page` from `useExperts()` for where the
 person is.
 
+### A page of your own
+
+`<PageLayout/>` lays out a page like these: breadcrumbs, then a header with
+an eyebrow, the title, a description and the page's actions, then the content
+in one scrolling column of the chat's width. `<PageSection/>` is one part of
+it, under a rule, with its own heading. Use them for a page you put in a slot,
+so it looks like the rest of the app.
+
+```tsx
+'use client';
+
+import {
+  PageLayout,
+  PageSection,
+  useExperts,
+} from '@naturali/experts-ui/react';
+
+const Connect = () => {
+  const { openData } = useExperts();
+  return (
+    <PageLayout
+      breadcrumbs={[
+        { label: 'Your data', onSelect: openData },
+        { label: 'Connect an AI' },
+      ]}
+      eyebrow="MCP"
+      title="Connect an AI"
+      description="Use the product from an AI assistant."
+    >
+      <PageSection title="How to connect">…</PageSection>
+    </PageLayout>
+  );
+};
+
+<ExpertsApp components={{ Mcp: Connect }} />;
+```
+
+- **Breadcrumbs** name where the page is, from the top; the last step is the
+  page itself. A step with `onSelect` moves inside the app (`openData()`,
+  `openMcp()`, `selectSession()` from `useExperts()`); one with `href` is a
+  link; one with both is a link that `onSelect` follows without reloading.
+- Leave `title` out while the page loads what names it: the header waits, the
+  breadcrumbs and the content show.
+- Texts are yours to translate; the breadcrumbs' name for screen readers is
+  `experts.shell.breadcrumbs`.
+
 ## Outside the layout
 
 | Slot             | Shows                                                                             |

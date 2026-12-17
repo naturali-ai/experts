@@ -692,6 +692,28 @@ describe('the data page', () => {
     expect(`${window.location.pathname}${window.location.search}`).toBe('/app/my-data?utm=mail');
   });
 
+  it('names where a case is, and goes back to all the data from it', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', '/data?playbook=pbk_month&case=pbk_case_oct');
+    routes['GET session'] = [signedIn];
+    routes['GET chat/sessions'] = [{ status: 200, body: { sessions: [], next_cursor: null } }];
+    routes['GET data/playbooks'] = [playbooks, playbooks];
+    routes['GET data/playbooks/pbk_month/cases/pbk_case_oct'] = [{ status: 200, body: { case: october } }];
+    routes['GET data/playbooks/pbk_entry/cases'] = [{ status: 200, body: { cases: [], next_cursor: null } }];
+    routes['GET data/playbooks/pbk_month/cases'] = [{ status: 200, body: { cases: [], next_cursor: null } }];
+    render(<ExpertsApp />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: '2026-10' })).toBeTruthy();
+    const trail = screen.getByRole('navigation', { name: 'Breadcrumbs' });
+    expect(within(trail).getByText('2026-10').getAttribute('aria-current')).toBe('page');
+    expect(screen.getByText('Monthly result', { selector: '.experts-label' })).toBeTruthy();
+
+    await user.click(within(trail).getByRole('button', { name: 'Your data' }));
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/data');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your data' })).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumbs' })).toBeNull();
+  });
+
   it('opens the case the URL names and says when the data cannot be read', async () => {
     window.history.replaceState(null, '', '/data?playbook=pbk_month&case=pbk_case_x');
     routes['GET session'] = [signedIn];

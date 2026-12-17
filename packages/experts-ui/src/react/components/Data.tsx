@@ -13,8 +13,8 @@ import {
   type UseCase,
 } from '../hooks.js';
 import { actionText, ConfirmActions, FieldEditor, fieldLabel, readable } from './CaseAnswers.js';
-import { BackIcon } from './icons.js';
 import type { DataMessages } from './messages.js';
+import { PageLayout } from './PageLayout.js';
 import { Presentation } from './Presentation.js';
 import { useDataText } from './strings.js';
 
@@ -76,7 +76,11 @@ const openError = (error: ExpertsError, playbooks: PlaybookView[], text: DataMes
     : text.openFailed;
 };
 
-const NewCase = (props: { playbook: PlaybookView; playbooks: PlaybookView[]; text: DataMessages }) => {
+const NewCase = (props: {
+  playbook: PlaybookView;
+  playbooks: PlaybookView[];
+  text: DataMessages;
+}) => {
   const { playbook, playbooks, text } = props;
   const opening = useOpenCase();
   const [editing, setEditing] = useState(false);
@@ -146,7 +150,11 @@ const NewCase = (props: { playbook: PlaybookView; playbooks: PlaybookView[]; tex
   );
 };
 
-const CaseList = (props: { playbook: PlaybookView; playbooks: PlaybookView[]; text: DataMessages }) => {
+const CaseList = (props: {
+  playbook: PlaybookView;
+  playbooks: PlaybookView[];
+  text: DataMessages;
+}) => {
   const { openData } = useExperts();
   const { playbook, playbooks, text } = props;
   const cases = useCases(playbook.id);
@@ -202,15 +210,11 @@ const CaseList = (props: { playbook: PlaybookView; playbooks: PlaybookView[]; te
   );
 };
 
-const Overview = (props: { text: DataMessages }) => {
+const Overview = (props: { text: DataMessages; className?: string }) => {
   const { text } = props;
   const playbooks = usePlaybooks();
   return (
-    <>
-      <header className="experts-data__header">
-        <h1 className="experts-data__title">{text.title}</h1>
-        <p className="experts-data__intro">{text.intro}</p>
-      </header>
+    <PageLayout title={text.title} description={text.intro} className={props.className}>
       {playbooks.status === 'loading' ? <Notice>{text.loading}</Notice> : null}
       {playbooks.status === 'unavailable' ? <Notice alert>{text.unavailable}</Notice> : null}
       {playbooks.playbooks.map((playbook) => (
@@ -222,7 +226,7 @@ const Overview = (props: { text: DataMessages }) => {
           <CaseList playbook={playbook} playbooks={playbooks.playbooks} text={text} />
         </section>
       ))}
-    </>
+    </PageLayout>
   );
 };
 
@@ -302,7 +306,8 @@ const NodeBody = (props: { node: CaseNodeView; text: DataMessages; answering: An
 const AWAITING = new Set(['ready', 'stale']);
 
 /** A decision node the person approves or rejects now. */
-const awaitsApproval = (node: CaseNodeView) => node.kind === 'decision' && !!node.decision_id && AWAITING.has(node.state);
+const awaitsApproval = (node: CaseNodeView) =>
+  node.kind === 'decision' && !!node.decision_id && AWAITING.has(node.state);
 
 const Node = (props: {
   node: CaseNodeView;
@@ -313,10 +318,17 @@ const Node = (props: {
   onAct: () => void;
 }) => {
   const { node, text, answering, refusal } = props;
-  const labels = new Map(node.fields.map((field) => [field.name, field.title ?? readable(field.name)]));
-  const missing = node.state === 'blocked' ? node.missing.map((name) => labels.get(name) ?? readable(name)) : [];
+  const labels = new Map(
+    node.fields.map((field) => [field.name, field.title ?? readable(field.name)]),
+  );
+  const missing =
+    node.state === 'blocked' ? node.missing.map((name) => labels.get(name) ?? readable(name)) : [];
   return (
-    <section className="experts-data__node" data-state={node.state} data-final={node.final || undefined}>
+    <section
+      className="experts-data__node"
+      data-state={node.state}
+      data-final={node.final || undefined}
+    >
       <header className="experts-data__node-header">
         <h2 className="experts-data__heading">{node.title ?? readable(node.id)}</h2>
         <span className="experts-data__state">
@@ -328,7 +340,9 @@ const Node = (props: {
       ) : null}
       <div onClickCapture={props.onAct} onSubmitCapture={props.onAct}>
         <NodeBody node={node} text={text} answering={answering} />
-        {awaitsApproval(node) ? <ConfirmActions node={node} answers={answering.answers} text={text} /> : null}
+        {awaitsApproval(node) ? (
+          <ConfirmActions node={node} answers={answering.answers} text={text} />
+        ) : null}
         {node.decision_expired ? <Notice>{text.decisionExpired}</Notice> : null}
       </div>
       {refusal ? (
@@ -345,7 +359,12 @@ const Node = (props: {
   );
 };
 
-const CaseDetail = (props: { playbookId: string; caseId: string; text: DataMessages }) => {
+const CaseDetail = (props: {
+  playbookId: string;
+  caseId: string;
+  text: DataMessages;
+  className?: string;
+}) => {
   const { text } = props;
   const { openData, ask } = useExperts();
   const playbooks = usePlaybooks();
@@ -356,46 +375,42 @@ const CaseDetail = (props: { playbookId: string; caseId: string; text: DataMessa
   const playbook = playbooks.playbooks.find((item) => item.id === props.playbookId) ?? null;
   const title = playbook ? playbookTitle(playbook, text) : null;
   const found = read.case;
+  const heading = found ? (playbook?.per_actor ? title : (found.subject ?? title)) : null;
   return (
-    <>
-      <button type="button" className="experts-link experts-data__back" onClick={() => openData()}>
-        <BackIcon />
-        {text.back}
-      </button>
+    <PageLayout
+      className={props.className}
+      breadcrumbs={[
+        { label: text.title, onSelect: () => openData() },
+        { label: heading ?? text.loading },
+      ]}
+      eyebrow={title && !playbook?.per_actor ? title : undefined}
+      title={heading ?? undefined}
+      description={
+        found?.updated_at ? `${text.updated} ${text.formatDate(found.updated_at)}` : undefined
+      }
+      actions={
+        found && title ? (
+          <button
+            type="button"
+            className="experts-button"
+            onClick={() =>
+              ask(
+                text.continuePrompt({
+                  playbook: title,
+                  subject: playbook?.per_actor ? null : found.subject,
+                }),
+              )
+            }
+          >
+            {text.continueInChat}
+          </button>
+        ) : undefined
+      }
+    >
       {read.status === 'loading' ? <Notice>{text.loading}</Notice> : null}
       {read.status === 'unavailable' ? <Notice alert>{text.unavailable}</Notice> : null}
-      {found ? (
-        <>
-          <header className="experts-data__header">
-            {title && !playbook?.per_actor ? <p className="experts-label">{title}</p> : null}
-            <h1 className="experts-data__title">
-              {playbook?.per_actor ? title : (found.subject ?? title)}
-            </h1>
-            {found.updated_at ? (
-              <p className="experts-data__intro">
-                {text.updated} {text.formatDate(found.updated_at)}
-              </p>
-            ) : null}
-            {title ? (
-              <div className="experts-data__actions">
-                <button
-                  type="button"
-                  className="experts-button"
-                  onClick={() =>
-                    ask(
-                      text.continuePrompt({
-                        playbook: title,
-                        subject: playbook?.per_actor ? null : found.subject,
-                      }),
-                    )
-                  }
-                >
-                  {text.continueInChat}
-                </button>
-              </div>
-            ) : null}
-          </header>
-          {found.nodes.map((node) => (
+      {found
+        ? found.nodes.map((node) => (
             <Node
               key={node.id}
               node={node}
@@ -404,10 +419,9 @@ const CaseDetail = (props: { playbookId: string; caseId: string; text: DataMessa
               refusal={actedOn === node.id && !read.pending ? read.actionError : null}
               onAct={() => setActedOn(node.id)}
             />
-          ))}
-        </>
-      ) : null}
-    </>
+          ))
+        : null}
+    </PageLayout>
   );
 };
 
@@ -415,16 +429,14 @@ const CaseDetail = (props: { playbookId: string; caseId: string; text: DataMessa
 export const Data = (props: DataProps) => {
   const { page } = useExperts();
   const text = useDataText(props.messages);
-  const className = ['experts-data', props.className].filter(Boolean).join(' ');
-  return (
-    <div className={className}>
-      <div className="experts-data__scroll">
-        {page.kind === 'data' && page.playbookId && page.caseId ? (
-          <CaseDetail playbookId={page.playbookId} caseId={page.caseId} text={text} />
-        ) : (
-          <Overview text={text} />
-        )}
-      </div>
-    </div>
+  return page.kind === 'data' && page.playbookId && page.caseId ? (
+    <CaseDetail
+      playbookId={page.playbookId}
+      caseId={page.caseId}
+      text={text}
+      className={props.className}
+    />
+  ) : (
+    <Overview text={text} className={props.className} />
   );
 };

@@ -19,6 +19,13 @@ export { Mcp, type McpProps } from './Mcp.js';
 export { McpLink, type McpLinkProps } from './McpLink.js';
 export { McpConsent, type McpConsentProps } from './McpConsent.js';
 export { McpConsentPage, type McpConsentPageProps } from './McpConsentPage.js';
+export {
+  PageLayout,
+  PageSection,
+  type Breadcrumb,
+  type PageLayoutProps,
+  type PageSectionProps,
+} from './PageLayout.js';
 export { Presentation, type PresentationProps } from './Presentation.js';
 export { SignIn, type SignInProps } from './SignIn.js';
 export { LocaleMenu, type LocaleMenuProps } from './LocaleMenu.js';

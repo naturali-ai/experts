@@ -5,6 +5,7 @@ import { useMcp, type McpClientView } from '../hooks.js';
 import { readable } from './Data.js';
 import { CopyIcon } from './icons.js';
 import type { McpMessages } from './messages.js';
+import { PageLayout, PageSection } from './PageLayout.js';
 import { useMcpText } from './strings.js';
 
 export type McpProps = {
@@ -24,7 +25,7 @@ const Address = (props: { url: string; text: McpMessages }) => {
   }, [copied]);
 
   return (
-    <section className="experts-mcp__section">
+    <PageSection>
       <label className="experts-label" htmlFor={id}>
         {text.address}
       </label>
@@ -47,7 +48,7 @@ const Address = (props: { url: string; text: McpMessages }) => {
           <span aria-live="polite">{copied ? text.copied : text.copy}</span>
         </button>
       </div>
-    </section>
+    </PageSection>
   );
 };
 
@@ -58,8 +59,7 @@ const Guides = (props: { url: string; text: McpMessages }) => {
   const guide = text.clients[selected] ?? text.clients[0];
   if (!guide) return null;
   return (
-    <section className="experts-mcp__section">
-      <h2 className="experts-data__heading">{text.howTo}</h2>
+    <PageSection title={text.howTo}>
       <div className="experts-mcp__tabs" role="tablist">
         {text.clients.map((client, index) => (
           <button
@@ -90,7 +90,7 @@ const Guides = (props: { url: string; text: McpMessages }) => {
         {guide.command ? <pre className="experts-mcp__command">{guide.command(url)}</pre> : null}
         <p className="experts-data__intro">{text.signInNote}</p>
       </div>
-    </section>
+    </PageSection>
   );
 };
 
@@ -127,63 +127,54 @@ const Client = (props: {
 export const Mcp = (props: McpProps) => {
   const read = useMcp();
   const text = useMcpText(props.messages);
-  const className = ['experts-data', 'experts-mcp', props.className].filter(Boolean).join(' ');
+  const className = ['experts-mcp', props.className].filter(Boolean).join(' ');
   const { mcp } = read;
   return (
-    <div className={className}>
-      <div className="experts-data__scroll">
-        <header className="experts-data__header">
-          <p className="experts-label">MCP</p>
-          <h1 className="experts-data__title">{text.title}</h1>
-          <p className="experts-data__intro">{text.intro}</p>
-        </header>
-        {read.status === 'loading' ? <p className="experts-data__notice">{text.loading}</p> : null}
-        {read.status === 'unavailable' ? (
-          <p className="experts-data__notice" role="alert">
-            {text.unavailable}
-          </p>
-        ) : null}
-        {read.status === 'ready' && !mcp ? (
-          <p className="experts-data__notice">{text.notOffered}</p>
-        ) : null}
-        {mcp ? (
-          <>
-            <Address url={mcp.url} text={text} />
-            <Guides url={mcp.url} text={text} />
-            <section className="experts-mcp__section">
-              <h2 className="experts-data__heading">{text.actionsTitle}</h2>
-              <ul className="experts-mcp__actions">
-                {mcp.actions.map((action) => (
-                  <li key={action}>{text.actions[action] ?? readable(action)}</li>
+    <PageLayout eyebrow="MCP" title={text.title} description={text.intro} className={className}>
+      {read.status === 'loading' ? <p className="experts-data__notice">{text.loading}</p> : null}
+      {read.status === 'unavailable' ? (
+        <p className="experts-data__notice" role="alert">
+          {text.unavailable}
+        </p>
+      ) : null}
+      {read.status === 'ready' && !mcp ? (
+        <p className="experts-data__notice">{text.notOffered}</p>
+      ) : null}
+      {mcp ? (
+        <>
+          <Address url={mcp.url} text={text} />
+          <Guides url={mcp.url} text={text} />
+          <PageSection title={text.actionsTitle}>
+            <ul className="experts-mcp__actions">
+              {mcp.actions.map((action) => (
+                <li key={action}>{text.actions[action] ?? readable(action)}</li>
+              ))}
+            </ul>
+          </PageSection>
+          <PageSection title={text.connected}>
+            {read.disconnectError ? (
+              <p className="experts-data__error" role="alert">
+                {text.disconnectFailed}
+              </p>
+            ) : null}
+            {mcp.clients.length ? (
+              <ul className="experts-mcp__clients">
+                {mcp.clients.map((client) => (
+                  <Client
+                    key={client.id}
+                    client={client}
+                    text={text}
+                    pending={read.disconnecting === client.id}
+                    onDisconnect={() => void read.disconnect(client.id)}
+                  />
                 ))}
               </ul>
-            </section>
-            <section className="experts-mcp__section">
-              <h2 className="experts-data__heading">{text.connected}</h2>
-              {read.disconnectError ? (
-                <p className="experts-data__error" role="alert">
-                  {text.disconnectFailed}
-                </p>
-              ) : null}
-              {mcp.clients.length ? (
-                <ul className="experts-mcp__clients">
-                  {mcp.clients.map((client) => (
-                    <Client
-                      key={client.id}
-                      client={client}
-                      text={text}
-                      pending={read.disconnecting === client.id}
-                      onDisconnect={() => void read.disconnect(client.id)}
-                    />
-                  ))}
-                </ul>
-              ) : (
-                <p className="experts-data__intro">{text.noClients}</p>
-              )}
-            </section>
-          </>
-        ) : null}
-      </div>
-    </div>
+            ) : (
+              <p className="experts-data__intro">{text.noClients}</p>
+            )}
+          </PageSection>
+        </>
+      ) : null}
+    </PageLayout>
   );
 };

@@ -72,6 +72,8 @@ export type ShellMessages = {
   openPanels: string;
   closePanel: string;
   resizePanel: string;
+  /** The name of a page's breadcrumbs, for screen readers. */
+  breadcrumbs: string;
   started: string;
   lastActivity: string;
   status: string;
@@ -88,7 +90,6 @@ export type DataMessages = {
   unavailable: string;
   noCases: string;
   loadMore: string;
-  back: string;
   /** A playbook's title by its `name`, from `experts.data.playbookTitles.<name>`; a name not listed is shown readable. */
   playbookTitles: Record<string, string>;
   /** A case's name when its playbook has one case per person. */

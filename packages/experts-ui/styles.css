@@ -1054,11 +1054,43 @@
   padding: 8px 0;
 }
 
-.experts-data__back {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-bottom: 24px;
+/* A page of main other than the chat (PageLayout) */
+
+.experts-page__breadcrumbs {
+  margin-bottom: 20px;
+  font-size: 0.875rem;
+  color: var(--experts-color-muted);
+}
+
+.experts-page__breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.experts-page__breadcrumbs li + li::before {
+  content: '/';
+  margin-right: 8px;
+  color: var(--experts-color-rule);
+}
+
+.experts-page__breadcrumbs .experts-link {
+  font-size: inherit;
+  color: inherit;
+  text-decoration: none;
+}
+
+.experts-page__breadcrumbs .experts-link:hover {
+  color: var(--experts-color-text);
+  text-decoration: underline;
+}
+
+.experts-page__breadcrumbs [aria-current='page'] {
+  color: var(--experts-color-text);
 }
 
 .experts-data__playbook,
@@ -1258,14 +1290,16 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Connecting an AI client */
+/* A part of a page (PageSection) */
 
-.experts-mcp__section {
+.experts-page__section {
   display: grid;
   gap: 12px;
   padding: 20px 0;
   border-top: 1px solid var(--experts-color-rule);
 }
+
+/* Connecting an AI client */
 
 .experts-mcp__address {
   display: flex;

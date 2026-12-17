@@ -29,26 +29,28 @@ header is the page's (`<ChatHeader/>`).
 
 Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 
-| Component                   | Is                                                                                               |
-| --------------------------- | ------------------------------------------------------------------------------------------------ |
-| `<AppShell/>`               | The sidebar as `left`, main as `children`, and `brand` for the narrow bar                        |
-| `<Brand/>`                  | The product name                                                                                 |
-| `<SignInPage/>`             | The brand above the centered `<SignIn/>` card                                                    |
-| `<SessionActions/>`         | New conversation and the session search                                                          |
-| `<SessionList/>`            | The person's open sessions                                                                       |
-| `<ChatPage/>`               | The chat page; `components` replaces its slots                                                   |
-| `<ChatHeader/>`             | The chat page's header                                                                           |
-| `<MessageContent/>`         | One message's content; takes `message`                                                           |
-| `<SessionDetails/>`         | The open session's details                                                                       |
-| `<SidePanel/>`              | The side panel: the open panel, or the list of panels                                            |
-| `<AccountMenu/>`            | The person, "Connect an AI", the language and "Sign out"                                         |
-| `<LocaleMenu/>`             | The language switch                                                                              |
-| `<DataLink/>`, `<Data/>`    | "Your data", and the page it opens                                                               |
-| `<McpLink/>`, `<Mcp/>`      | "Connect an AI", and the page it opens                                                           |
-| `<McpConsent/>`             | The card where a person allows an AI client; `navigate` takes the URL to go to                   |
-| `<McpConsentPage/>`         | The brand above `<McpConsent/>`                                                                  |
-| `<Presentation/>`           | A result drawn from its [`presentation`](https://naturali.ai/experts/docs/concepts/presentation) |
-| `<SignedIn>`, `<SignedOut>` | Render their children by the person's state                                                      |
+| Component                   | Is                                                                                                                                                        |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<AppShell/>`               | The sidebar as `left`, main as `children`, and `brand` for the narrow bar                                                                                 |
+| `<Brand/>`                  | The product name                                                                                                                                          |
+| `<SignInPage/>`             | The brand above the centered `<SignIn/>` card                                                                                                             |
+| `<SessionActions/>`         | New conversation and the session search                                                                                                                   |
+| `<SessionList/>`            | The person's open sessions                                                                                                                                |
+| `<ChatPage/>`               | The chat page; `components` replaces its slots                                                                                                            |
+| `<ChatHeader/>`             | The chat page's header                                                                                                                                    |
+| `<MessageContent/>`         | One message's content; takes `message`                                                                                                                    |
+| `<SessionDetails/>`         | The open session's details                                                                                                                                |
+| `<SidePanel/>`              | The side panel: the open panel, or the list of panels                                                                                                     |
+| `<AccountMenu/>`            | The person, "Connect an AI", the language and "Sign out"                                                                                                  |
+| `<LocaleMenu/>`             | The language switch                                                                                                                                       |
+| `<DataLink/>`, `<Data/>`    | "Your data", and the page it opens                                                                                                                        |
+| `<McpLink/>`, `<Mcp/>`      | "Connect an AI", and the page it opens                                                                                                                    |
+| `<McpConsent/>`             | The card where a person allows an AI client; `navigate` takes the URL to go to                                                                            |
+| `<McpConsentPage/>`         | The brand above `<McpConsent/>`                                                                                                                           |
+| `<PageLayout/>`             | A page of main: `breadcrumbs`, `eyebrow`, `title`, `description`, `actions` and `children` ([a page of your own](../guides/layout.md#a-page-of-your-own)) |
+| `<PageSection/>`            | A part of a `<PageLayout/>`: `title`, `description` and `children`                                                                                        |
+| `<Presentation/>`           | A result drawn from its [`presentation`](https://naturali.ai/experts/docs/concepts/presentation)                                                          |
+| `<SignedIn>`, `<SignedOut>` | Render their children by the person's state                                                                                                               |
 
 ## Catalogs
 
