@@ -33,6 +33,8 @@ const experts = createExpertsHandler({
 - A nonce bound to an encrypted cookie ties the provider's return to the
   browser that started it.
 - With `email: false`, the email routes are `404`.
+- The provider returns the browser to the origin of `request.url`, or of
+  `publicUrl` when set ([The handler](handler.md)).
 
 ## Call naturali as the person
 

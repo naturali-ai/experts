@@ -33,6 +33,13 @@ export type ExpertsConfig = {
   /** Where the handler is mounted. Default `/api/experts`. */
   basePath?: string;
   /**
+   * The origin people reach the app at, such as `https://app.example.com`:
+   * a provider sign-in returns the browser there. Set it when the server sits
+   * behind a proxy or `request.url` does not carry the public host. Default:
+   * the origin of `request.url`.
+   */
+  publicUrl?: string;
+  /**
    * The `aud` of the actor's access tokens: the API they are presented to.
    * Default `https://api.naturali.ai`, the only audience it accepts them for.
    */
@@ -170,6 +177,21 @@ const notFound = () => errorResponse({ status: 404, code: 'NOT_FOUND', message: 
 
 type Serve = (request: Request, params: Record<string, string>) => Promise<Response>;
 
+// An explicit setting, never a request header: a request must not choose
+// where a sign-in code is sent.
+const readOrigin = (publicUrl: string): string => {
+  let url: URL | null = null;
+  try {
+    url = new URL(publicUrl);
+  } catch {
+    // Falls through to the refusal below.
+  }
+  if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:')) {
+    throw new Error('createExpertsHandler: `publicUrl` must be an absolute http(s) URL.');
+  }
+  return url.origin;
+};
+
 const invalid = (message: string) =>
   errorResponse({ status: 400, code: 'VALIDATION_FAILED', message });
 
@@ -183,6 +205,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     );
   }
   const basePath = (config.basePath ?? '/api/experts').replace(/\/+$/, '');
+  const publicOrigin = config.publicUrl === undefined ? null : readOrigin(config.publicUrl);
   const emailSignIn = config.signIn?.email ?? true;
   const providers = config.signIn?.providers ?? [];
   validateProviders(providers);
@@ -268,6 +291,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     cookieName,
     secureCookie,
     basePath,
+    publicOrigin,
     audience,
     naturali,
     expert,

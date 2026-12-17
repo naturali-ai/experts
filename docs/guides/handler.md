@@ -26,9 +26,15 @@ export const { GET, POST } = experts;
 | `signIn`        | The sign-in methods ([Sign-in](sign-in.md))               |
 | `onSignIn`      | Runs after every sign-in, before the cookie is set          |
 | `basePath`      | Where it is mounted; default `/api/experts`                 |
+| `publicUrl`     | The origin people reach the app at; default `request.url`'s |
 | `audience`      | The access token's `aud`; default `https://api.naturali.ai` |
 | `cookieName`    | Default `experts_session`                                   |
 | `secureCookie`  | Default `true`                                              |
+
+A provider sign-in returns the browser to the origin of `request.url`. Behind
+a proxy, or in a container where `request.url` carries the address the server
+listens on (such as `http://0.0.0.0:3000`), set `publicUrl` to the origin
+people reach the app at, such as `publicUrl: 'https://app.example.com'`.
 
 `export const { GET, POST }` works where the handler can be built at import.
 Where `next build` runs without the environment, build it on the first
