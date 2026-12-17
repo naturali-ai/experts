@@ -5,29 +5,29 @@ import { useExperts } from '../hooks.js';
 import type { ShellMessages } from './messages.js';
 import { useShellText } from './strings.js';
 
-export type SessionToolsProps = {
+export type SessionDetailsProps = {
   messages?: Partial<ShellMessages>;
-  /** More tools, below the session's details. */
+  /** More details, below the built-in ones. */
   children?: ReactNode;
   className?: string;
 };
 
-/** The right sidebar's default: the open session's details. */
-export const SessionTools = (props: SessionToolsProps) => {
+/** The open session's details: its name, status and activity. */
+export const SessionDetails = (props: SessionDetailsProps) => {
   const { session, sessionId } = useExperts();
   const text = useShellText(props.messages);
-  const className = ['experts-tools', props.className].filter(Boolean).join(' ');
+  const className = ['experts-details', props.className].filter(Boolean).join(' ');
 
   return (
-    <section className={className} aria-label={text.tools}>
-      <header className="experts-tools__header">
-        <p className="experts-label experts-label--accent">{text.tools}</p>
+    <section className={className} aria-label={text.details}>
+      <header className="experts-details__header">
+        <p className="experts-label experts-label--accent">{text.details}</p>
         {session ? (
-          <h2 className="experts-tools__title">{session.name ?? text.untitled(session.created_at)}</h2>
+          <h2 className="experts-details__title">{session.name ?? text.untitled(session.created_at)}</h2>
         ) : null}
       </header>
       {session ? (
-        <dl className="experts-tools__details">
+        <dl className="experts-details__details">
           <div>
             <dt className="experts-label">{text.status}</dt>
             <dd>{text.statuses[session.status]}</dd>
@@ -46,7 +46,7 @@ export const SessionTools = (props: SessionToolsProps) => {
           ) : null}
         </dl>
       ) : (
-        <p className="experts-tools__notice">{sessionId ? text.loading : text.toolsEmpty}</p>
+        <p className="experts-details__notice">{sessionId ? text.loading : text.detailsEmpty}</p>
       )}
       {props.children}
     </section>

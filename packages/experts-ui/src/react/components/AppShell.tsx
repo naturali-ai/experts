@@ -2,69 +2,52 @@
 
 import { useState, type ReactNode } from 'react';
 import { useOptionalExperts } from '../hooks.js';
-import { CloseIcon, MenuIcon, PanelIcon } from './icons.js';
+import { CloseIcon, MenuIcon } from './icons.js';
 import type { ShellMessages } from './messages.js';
 import { useShellText } from './strings.js';
 
 export type AppShellProps = {
-  /** The left sidebar: actions, the session list, the account menu. */
+  /** The sidebar: the brand, actions, the session list, the account menu. */
   left?: ReactNode;
-  /** The right sidebar: the open session's tools. Left out, there is none. */
-  right?: ReactNode;
-  /** Shown in the bar that replaces the sidebars on narrow screens. */
+  /** Shown in the bar that replaces the sidebar on narrow screens. */
   brand?: ReactNode;
-  /** The center: the chat. */
+  /** Main: the current page, which lays out its own columns. */
   children?: ReactNode;
   messages?: Partial<ShellMessages>;
   className?: string;
 };
 
-type Drawer = { side: 'left' | 'right'; sessionId: string | null } | null;
-
 /**
- * Three columns that fill the viewport. On narrow screens the sidebars become
- * drawers, which close when another session is selected.
+ * The sidebar and main, filling the viewport. On narrow screens the sidebar
+ * becomes a drawer, which closes when another session is selected.
  */
 export const AppShell = (props: AppShellProps) => {
   const text = useShellText(props.messages);
   const experts = useOptionalExperts();
   const sessionId = experts?.sessionId ?? null;
-  const [drawer, setDrawer] = useState<Drawer>(null);
-  const open = drawer && drawer.sessionId === sessionId ? drawer.side : null;
-  const toggle = (side: 'left' | 'right') =>
-    setDrawer(open === side ? null : { side, sessionId });
+  // The drawer is open for the session it was opened on.
+  const [drawer, setDrawer] = useState<{ sessionId: string | null } | null>(null);
+  const open = drawer !== null && drawer.sessionId === sessionId;
   const className = ['experts-shell', props.className].filter(Boolean).join(' ');
 
   return (
-    <div className={className} data-drawer={open ?? undefined}>
+    <div className={className} data-drawer={open ? 'left' : undefined}>
       <header className="experts-shell__bar">
         {props.left ? (
           <button
             type="button"
             className="experts-icon-button"
-            aria-label={open === 'left' ? text.close : text.openMenu}
-            aria-expanded={open === 'left'}
-            onClick={() => toggle('left')}
+            aria-label={open ? text.close : text.openMenu}
+            aria-expanded={open}
+            onClick={() => setDrawer(open ? null : { sessionId })}
           >
-            {open === 'left' ? <CloseIcon /> : <MenuIcon />}
+            {open ? <CloseIcon /> : <MenuIcon />}
           </button>
         ) : null}
         <div className="experts-shell__bar-brand">{props.brand}</div>
-        {props.right ? (
-          <button
-            type="button"
-            className="experts-icon-button"
-            aria-label={open === 'right' ? text.close : text.openTools}
-            aria-expanded={open === 'right'}
-            onClick={() => toggle('right')}
-          >
-            {open === 'right' ? <CloseIcon /> : <PanelIcon />}
-          </button>
-        ) : null}
       </header>
       {props.left ? <aside className="experts-shell__left">{props.left}</aside> : null}
       <main className="experts-shell__main">{props.children}</main>
-      {props.right ? <aside className="experts-shell__right">{props.right}</aside> : null}
       {open ? (
         <div className="experts-shell__scrim" aria-hidden="true" onClick={() => setDrawer(null)} />
       ) : null}

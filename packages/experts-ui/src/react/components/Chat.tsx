@@ -1,10 +1,18 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { useChat, useOptionalExperts, type UseChatOptions } from '../hooks.js';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
+import { useChat, useOptionalExperts, type ChatMessage, type UseChatOptions } from '../hooks.js';
 import { SendIcon } from './icons.js';
+import { MessageContent } from './MessageContent.js';
 import type { ChatMessages, ErrorMessages } from './messages.js';
-import { RichText } from './RichText.js';
+import { useChatParts } from './parts.js';
 import { errorText, useChatText } from './strings.js';
 
 export type ChatProps = Pick<UseChatOptions, 'basePath'> & {
@@ -12,16 +20,21 @@ export type ChatProps = Pick<UseChatOptions, 'basePath'> & {
   messages?: Partial<ChatMessages>;
   /** Overrides the text shown for an error code. */
   errorMessages?: Partial<ErrorMessages>;
+  /** Renders one message's content; by default the text, `**bold**` in bold. */
+  MessageContent?: ComponentType<{ message: ChatMessage }>;
   className?: string;
 };
 
 /**
  * The conversation. Inside `<ExpertsProvider>` it shows the selected session
- * and selects each session it opens; on its own it resumes the person's
- * latest open session.
+ * and selects each session it opens, and leaves the header to the page
+ * (`<ChatHeader/>`); on its own it resumes the person's latest open session
+ * under a header of its own.
  */
 export const Chat = (props: ChatProps) => {
   const experts = useOptionalExperts();
+  const parts = useChatParts();
+  const Content = props.MessageContent ?? parts.MessageContent ?? MessageContent;
   const chat = useChat(
     experts
       ? {
@@ -106,19 +119,16 @@ export const Chat = (props: ChatProps) => {
     }
   };
 
-  const title = experts
-    ? chat.sessionId
-      ? (experts.session?.name ?? text.title)
-      : text.newTitle
-    : text.title;
   const empty = chat.messages.length === 0 && chat.reply === null;
 
   return (
     <section className={className}>
-      <header className="experts-chat__header">
-        <h2 className="experts-chat__title">{title}</h2>
-        {newButton}
-      </header>
+      {experts ? null : (
+        <header className="experts-chat__header">
+          <h2 className="experts-chat__title">{text.title}</h2>
+          {newButton}
+        </header>
+      )}
       <div className="experts-chat__scroll">
         {empty ? (
           <p className="experts-chat__notice experts-chat__empty">{text.empty}</p>
@@ -132,9 +142,9 @@ export const Chat = (props: ChatProps) => {
                 <span className="experts-chat__author">
                   {item.role === 'user' ? text.you : text.expert}
                 </span>
-                <p className="experts-chat__content">
-                  <RichText text={item.content} />
-                </p>
+                <div className="experts-chat__content">
+                  <Content message={item} />
+                </div>
               </li>
             ))}
             {chat.reply !== null ? (
@@ -144,9 +154,9 @@ export const Chat = (props: ChatProps) => {
               >
                 <span className="experts-chat__author">{text.expert}</span>
                 {chat.reply ? (
-                  <p className="experts-chat__content">
-                    <RichText text={chat.reply} />
-                  </p>
+                  <div className="experts-chat__content">
+                    <Content message={{ id: 'reply', role: 'assistant', content: chat.reply }} />
+                  </div>
                 ) : (
                   <p className="experts-chat__thinking">{text.thinking}</p>
                 )}

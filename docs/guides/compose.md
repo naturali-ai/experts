@@ -45,16 +45,22 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
 ```tsx
 // app/(app)/page.tsx and app/(app)/sessions/[id]/page.tsx
-import { Chat } from '@naturali/experts-ui/react';
+import { ChatPage } from '@naturali/experts-ui/react';
 
 export default function Page() {
-  return <Chat />;
+  return <ChatPage />;
 }
 ```
 
 - `<SignedIn>` and `<SignedOut>` render their children by the person's state.
-- Inside the provider, `<Chat/>` shows the open session and `<SignIn/>` signs
-  in the provider's person.
+- `<ChatPage/>` is the chat page with its header, details and side panel; it
+  takes the chat page's slots as `components`
+  ([The layout and its slots](layout.md)). The side panel's panels are
+  `panels` on `<ExpertsProvider>`.
+- `openData()` and `openMcp()` go to the provider's `paths` (`/data` and
+  `/mcp` by default): give those routes `<Data/>` and `<Mcp/>`.
+- Inside the provider, `<Chat/>` shows the open session without a header,
+  which is the page's, and `<SignIn/>` signs in the provider's person.
 - `ask(message)` from `useExperts()` opens a new conversation whose first
   message `<Chat/>` sends.
 

@@ -1,0 +1,276 @@
+# The layout and its slots
+
+A signed-in person sees one layout. Each region of it is a **slot**: a
+place with one job. The component that fills a slot is a **part**. Each slot
+has a default part, and `components` on `<ExpertsApp/>` changes it:
+
+| In `components`         | The slot shows                        |
+| ----------------------- | ------------------------------------- |
+| Left out                | The default part                      |
+| `null` (optional slots) | Nothing: the slot and its space close |
+| A component             | Your part instead of the default      |
+
+```tsx
+<ExpertsApp components={{ Brand: Logo, DataLink: null }} />
+```
+
+Unless a slot below says it takes props, a part takes none. It reads what it
+needs from `useExperts()` ([Hooks](../reference/hooks.md#useexperts)), so a
+part of yours works wherever the default did.
+
+## The map
+
+```
+┌───────────────┬─────────────────────────────────┬──────────────────┐
+│ Brand         │ ChatHeader                      │ SidePanel        │
+├───────────────┼──────────────────────┬──────────┤                  │
+│ SessionActions│                      │          │  a panel, or the │
+│ DataLink      │ Chat                 │ Session- │  list of panels  │
+│               │   MessageContent     │ Details  │                  │
+│ SessionList   │                      │          │                  │
+│               │                      │          │                  │
+│ AccountMenu   │                      │          │                  │
+└───────────────┴──────────────────────┴──────────┴──────────────────┘
+  the sidebar     main: the chat page
+```
+
+The map shows every slot at once. On screen, `SessionDetails` hides while the
+side panel is open, and the side panel takes no space while it is closed.
+
+The layout has two columns: **the sidebar**, which is the same on every page,
+and **main**, where the current page renders. A page owns all of main: its
+header, its columns and what opens beside it. The pages are the chat (the
+default, `/`), the person's data (`/data`) and connecting an AI (`/mcp`);
+`paths` moves them ([Paths](experts-app.md#paths)). Only the chat page has a
+header, details and a side panel.
+
+On narrow screens the sidebar is a drawer, opened from a bar with `Brand`.
+Below 1100px wide, the details and the side panel open over the chat as
+drawers.
+
+## The sidebar
+
+What the person needs on every page, top to bottom.
+
+### `Brand`
+
+The product's identity: its name or logo, at the top of the sidebar and in
+the narrow-screen bar. The sign-in and consent pages show it above their
+cards too. It is not a link and holds no action.
+
+- **Default:** `experts.shell.brand` in the display face.
+- **Use it** to show your logo. Keep it about the height of a line of text.
+- **`null`** leaves the brand out everywhere.
+
+```tsx
+const Logo = () => <img src="/logo.svg" alt="Acme" height={28} />;
+<ExpertsApp components={{ Brand: Logo }} />;
+```
+
+### `SessionActions`
+
+Actions on the person's conversations: start a new one, and search them. The
+search filters `SessionList` through `query` in `useExperts()`.
+
+- **Default:** "New conversation" and the search.
+- **Use it** to add an action on conversations. The default takes `children`,
+  rendered after its own; give each the `experts-nav-item` class.
+- **Do not** put links to other pages here: that is `DataLink`'s place.
+- **`null`** leaves both actions out.
+
+```tsx
+const Actions = () => (
+  <SessionActions>
+    <button type="button" className="experts-nav-item" onClick={importCase}>
+      Import a case
+    </button>
+  </SessionActions>
+);
+```
+
+### `DataLink`
+
+Navigation to a page other than the chat. The default opens the person's
+data.
+
+- **Default:** "Your data", marked current on the data page.
+- **`null`** leaves the data page out: the link, and its path shows the chat.
+
+### `SessionList`
+
+The person's open conversations, newest first, filtered by the search. The
+one open is marked current; choosing one opens it in the chat.
+
+- **Default:** the list, with "Show more" while there are more.
+- **Use it** to group or label conversations your way; read
+  `sessions`, `sessionId`, `query` and `selectSession` from `useExperts()`.
+- **`null`** leaves the list out: the person reaches only the open
+  conversation.
+
+### `AccountMenu`
+
+The person and their settings, at the bottom of the sidebar. The menu opens
+upwards.
+
+- **Default:** the person's email, then `McpLink`, `LocaleMenu` and "Sign
+  out".
+- **Use it** to add a setting. A replacement receives `children` (the
+  `McpLink` and `LocaleMenu` parts) and should render them; items in the
+  default take the `experts-menu__item` class.
+- **`null`** leaves the menu out, and with it signing out.
+
+Two slots live inside it:
+
+| Slot         | Default                                                       | `null`                  |
+| ------------ | ------------------------------------------------------------- | ----------------------- |
+| `McpLink`    | "Connect an AI" (`/mcp`), only when the Expert declares `mcp` | Leaves the MCP page out |
+| `LocaleMenu` | The language switch                                           | Leaves it out           |
+
+## Main: the chat page
+
+The conversation with the Expert and what helps it. Its slots:
+
+### `ChatHeader`
+
+The header of the chat page, across the conversation and the details. It
+names the conversation and holds the actions on the page itself.
+
+- **Default:** the open conversation's name ("New conversation" before the
+  first message); "New conversation" while one is open; the details button;
+  and, while the side panel is closed and the app has panels, the button that
+  opens it.
+- **Use it** to add actions on the open conversation. Read `session` for its
+  name, `detailsOpen` and `setDetailsOpen` for the details, `openPanel` for
+  the side panel.
+- **`null`** leaves the header out. Without it nothing opens the details or
+  the side panel unless your parts call `setDetailsOpen` or `openPanel`.
+
+### `Chat`
+
+The conversation: its messages and the box that sends the next one. It
+renders no header; the page has `ChatHeader`.
+
+- **Default:** `<Chat/>`.
+- **Use it** to wrap the chat, for example with a notice above it. To change
+  how a message reads, replace `MessageContent` instead.
+
+### `MessageContent`
+
+The content of one message in `Chat`, and of the answer while it streams in.
+It **takes the message as a prop**: `{ message: { id, role, content } }`. It is the place where a message
+becomes more than text: a chart, a link to a case, or a button that opens a
+panel.
+
+- **Default:** the text, with `**bold**` runs in bold.
+- **Use it** to recognize something in a message and render it, or open it in
+  the side panel with `openPanel(id, data)`.
+
+```tsx
+const Content = ({ message }: { message: ChatMessage }) => {
+  const { openPanel } = useExperts();
+  const chart = readChart(message.content); // your format
+  if (!chart) return <>{message.content}</>;
+  return (
+    <button
+      type="button"
+      className="experts-link"
+      onClick={() => openPanel('chart', chart)}
+    >
+      See the chart
+    </button>
+  );
+};
+
+<ExpertsApp components={{ MessageContent: Content }} panels={[chartPanel]} />;
+```
+
+### `SessionDetails`
+
+Facts about the open conversation, in a column of fixed width under the
+header, to the right of the chat. The header's details button shows and
+hides it. Until the person chooses, it shows where it fits beside the chat
+(1100px wide and up) and stays closed on narrower screens. It hides while the
+side panel is open.
+
+- **Default:** the conversation's name, status, when it started and its last
+  activity.
+- **Use it** for what describes the open conversation: its case, its status
+  in your system. Read `session` and `sessionId` from `useExperts()`. The
+  default takes `children`, rendered below its own details.
+- **Do not** put content the person works with here, such as a chart or a
+  document: that is a panel.
+- **`null`** leaves the details and their button out.
+- **Width:** `--experts-details-width` ([Theme](theme.md)).
+
+### `SidePanel`
+
+Content that helps the conversation, beside it: a chart the Expert's answer
+describes, a document, a form. It is a column of its own, the full height of
+the page, outside the chat's header, and the person resizes it by dragging
+its edge. It hides `SessionDetails` while open.
+
+What it shows is a **panel**, one of those the app gives in `panels`. Open
+without a panel, it lists them so the person picks one. Closed, it takes no
+space. Without `panels`, there is no side panel.
+
+- **Default:** a bar with the panel's title, the button that lists the
+  panels and the one that closes it; below it, the panel.
+- **Use it** to change the side panel's frame. To add content, add a panel.
+- **`null`** leaves the side panel out, whatever `panels` holds.
+- **Width:** starts at `--experts-side-panel-width`. The person drags the
+  edge, or focuses it and uses the arrow keys; the width is kept in the
+  browser.
+
+#### Panels
+
+```tsx
+import type { ExpertsPanel } from '@naturali/experts-ui/react';
+
+const chartPanel: ExpertsPanel = {
+  id: 'chart',
+  title: 'Chart',
+  icon: <ChartIcon />,
+  component: ({ data }) =>
+    data ? <Chart spec={data as ChartSpec} /> : <p>No chart yet.</p>,
+};
+
+<ExpertsApp panels={[chartPanel]} />;
+```
+
+| Key         | Is                                                                                    |
+| ----------- | ------------------------------------------------------------------------------------- |
+| `id`        | Names the panel for `openPanel(id)`                                                   |
+| `title`     | In the side panel's bar and the list of panels; translate it yourself                 |
+| `icon`      | Optional, in the list of panels                                                       |
+| `component` | Renders the panel; gets `data`, what `openPanel` passed, or `undefined` from the list |
+
+Anything inside the provider opens one: `openPanel(id, data?)` from
+`useExperts()` shows panel `id` with `data`; `openPanel()` shows the list;
+`closePanel()` closes the side panel. The open panel is `sidePanel`:
+`{ panelId, data }`, `panelId` `null` for the list, or `null` when closed. It
+stays open when the person changes conversation.
+
+## Main: the other pages
+
+| Slot   | Page                        | `null`               |
+| ------ | --------------------------- | -------------------- |
+| `Data` | The person's data (`/data`) | Use `DataLink: null` |
+| `Mcp`  | Connecting an AI (`/mcp`)   | Use `McpLink: null`  |
+
+Each takes all of main and has its own header. Replace one to change the
+whole page; a part of yours reads `page` from `useExperts()` for where the
+person is.
+
+## Outside the layout
+
+| Slot             | Shows                                                                             |
+| ---------------- | --------------------------------------------------------------------------------- |
+| `SignInPage`     | The page of a signed-out person; gets `brand`, the `Brand` part                   |
+| `McpConsentPage` | In place of the layout on `?consent_request=`; gets `brand`. `null` leaves it out |
+
+## Your own layout
+
+The same slots are components you place yourself: `<AppShell/>` takes the
+sidebar as `left` and main as `children`, and `<ChatPage/>` is the chat page,
+taking the chat page's slots as `components`
+([Compose your own page](compose.md)).

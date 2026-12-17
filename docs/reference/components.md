@@ -4,44 +4,51 @@ From `@naturali/experts-ui/react`, with `@naturali/experts-ui/styles.css`.
 
 ## `<ExpertsApp/>`
 
-| Prop                                                               | Is                                                                       |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| `basePath`                                                         | Where the handler is mounted                                             |
-| `onSignedIn`, `onSignedOut`                                        |                                                                          |
-| `locale`, `initialLocale`, `locales`, `onLocaleChange`, `messages` | [Languages](../guides/languages.md)                                          |
-| `components`                                                       | Replaces or removes parts ([parts](../guides/experts-app.md#replace-a-part)) |
-| `className`                                                        |                                                                          |
+| Prop                                                               | Is                                                               |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| `basePath`                                                         | Where the handler is mounted                                     |
+| `onSignedIn`, `onSignedOut`                                        |                                                                  |
+| `locale`, `initialLocale`, `locales`, `onLocaleChange`, `messages` | [Languages](../guides/languages.md)                              |
+| `components`                                                       | Replaces or removes parts ([slots](../guides/layout.md))         |
+| `panels`                                                           | What the side panel shows ([panels](../guides/layout.md#panels)) |
+| `paths`                                                            | Where each page lives ([paths](../guides/experts-app.md#paths))  |
+| `className`                                                        |                                                                  |
 
 ## Standalone
 
 | Component   | Props                                                                             |
 | ----------- | --------------------------------------------------------------------------------- |
 | `<SignIn/>` | `basePath`, `onSignedIn`, `onSignedOut`, `messages`, `errorMessages`, `className` |
-| `<Chat/>`   | `basePath`, `messages`, `errorMessages`, `className`                              |
+| `<Chat/>`   | `basePath`, `messages`, `errorMessages`, `MessageContent`, `className`            |
 
-On its own, `<Chat/>` resumes the person's latest open session; inside
-`<ExpertsProvider>`, it shows the selected one.
+On its own, `<Chat/>` resumes the person's latest open session under a header
+of its own; inside `<ExpertsProvider>`, it shows the selected one, and the
+header is the page's (`<ChatHeader/>`).
 
 ## Parts
 
 Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 
-| Component                   | Is                                                                             |
-| --------------------------- | ------------------------------------------------------------------------------ |
-| `<AppShell/>`               | The columns: `left`, `right`, `brand`, `children` in the center                |
-| `<Brand/>`                  | The product name                                                               |
-| `<SignInPage/>`             | The brand above the centered `<SignIn/>` card                                  |
-| `<SessionActions/>`         | New conversation and the session search                                        |
-| `<SessionList/>`            | The person's open sessions                                                     |
-| `<SessionTools/>`           | The open session's details                                                     |
-| `<AccountMenu/>`            | The person, "Connect an AI", the language and "Sign out"                       |
-| `<LocaleMenu/>`             | The language switch                                                            |
-| `<DataLink/>`, `<Data/>`    | "Your data", and the page it opens                                             |
-| `<McpLink/>`, `<Mcp/>`      | "Connect an AI", and the page it opens                                         |
-| `<McpConsent/>`             | The card where a person allows an AI client; `navigate` takes the URL to go to |
-| `<McpConsentPage/>`         | The brand above `<McpConsent/>`                                                |
-| `<Presentation/>`           | A result drawn from its [`presentation`](https://naturali.ai/experts/docs/concepts/presentation)          |
-| `<SignedIn>`, `<SignedOut>` | Render their children by the person's state                                    |
+| Component                   | Is                                                                                               |
+| --------------------------- | ------------------------------------------------------------------------------------------------ |
+| `<AppShell/>`               | The sidebar as `left`, main as `children`, and `brand` for the narrow bar                        |
+| `<Brand/>`                  | The product name                                                                                 |
+| `<SignInPage/>`             | The brand above the centered `<SignIn/>` card                                                    |
+| `<SessionActions/>`         | New conversation and the session search                                                          |
+| `<SessionList/>`            | The person's open sessions                                                                       |
+| `<ChatPage/>`               | The chat page; `components` replaces its slots                                                   |
+| `<ChatHeader/>`             | The chat page's header                                                                           |
+| `<MessageContent/>`         | One message's content; takes `message`                                                           |
+| `<SessionDetails/>`         | The open session's details                                                                       |
+| `<SidePanel/>`              | The side panel: the open panel, or the list of panels                                            |
+| `<AccountMenu/>`            | The person, "Connect an AI", the language and "Sign out"                                         |
+| `<LocaleMenu/>`             | The language switch                                                                              |
+| `<DataLink/>`, `<Data/>`    | "Your data", and the page it opens                                                               |
+| `<McpLink/>`, `<Mcp/>`      | "Connect an AI", and the page it opens                                                           |
+| `<McpConsent/>`             | The card where a person allows an AI client; `navigate` takes the URL to go to                   |
+| `<McpConsentPage/>`         | The brand above `<McpConsent/>`                                                                  |
+| `<Presentation/>`           | A result drawn from its [`presentation`](https://naturali.ai/experts/docs/concepts/presentation) |
+| `<SignedIn>`, `<SignedOut>` | Render their children by the person's state                                                      |
 
 ## Catalogs
 

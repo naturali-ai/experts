@@ -59,14 +59,19 @@ export type ShellMessages = {
   untitled: (createdAt: string | null) => string;
   formatDate: (iso: string) => string;
   openMenu: string;
-  openTools: string;
   close: string;
   account: string;
   signOut: string;
   /** The caption above the language switch. */
   language: string;
-  tools: string;
-  toolsEmpty: string;
+  /** The session's details: their label, and the header button's name. */
+  details: string;
+  detailsEmpty: string;
+  /** The list of panels: its title, and the button's name that shows it. */
+  panels: string;
+  openPanels: string;
+  closePanel: string;
+  resizePanel: string;
   started: string;
   lastActivity: string;
   status: string;
