@@ -15,7 +15,8 @@ Everything `<ExpertsProvider>` holds; throws outside it
 | `sessions`                              | Their open sessions (`UseSessions`)                                                           |
 | `sessionId`, `session`                  | The open session; `null` is a new conversation                                                |
 | `selectSession(id)`                     | Opens a session, or a new conversation with `null`                                            |
-| `page`                                  | `chat`, `data` (`playbookId`, `caseId`), `mcp` or `consent` (`requestId`)                     |
+| `page`                                  | `chat`, `data` (`playbookId`, `caseId`), `mcp` or `consent` (`requestId`), by the URL's path  |
+| `paths`                                 | Where each page lives: `{ chat, data, mcp }`                                                  |
 | `openData(target?)`                     | Shows the person's data: one case, or every playbook                                          |
 | `openMcp()`                             | Shows how to connect an AI client                                                             |
 | `ask(message)`                          | Opens a new conversation whose first message the chat sends                                   |
@@ -26,7 +27,8 @@ Everything `<ExpertsProvider>` holds; throws outside it
 | `openPanel(id?, data?)`, `closePanel()` | Opens the side panel on a panel, or on the list without `id`; closes it                       |
 
 `<ExpertsProvider>` takes `basePath`, `sessionId` with `onSelectSession`,
-`onSignedIn`, `onSignedOut` and `panels` ([panels](../guides/layout.md#panels)).
+`onSignedIn`, `onSignedOut`, `panels` ([panels](../guides/layout.md#panels))
+and `paths` ([paths](../guides/experts-app.md#paths)).
 
 ## `useSignIn(options?)`
 

@@ -462,7 +462,7 @@ const salesNode = (fields: Record<string, unknown>[]) => ({
 
 describe('answering on the data page', () => {
   const openCase = (view: unknown) => {
-    window.history.replaceState(null, '', '/?view=data&playbook=pbk_month&case=pbk_case_oct');
+    window.history.replaceState(null, '', '/data?playbook=pbk_month&case=pbk_case_oct');
     routes['GET session'] = [signedIn];
     routes['GET chat/sessions'] = [{ status: 200, body: { sessions: [], next_cursor: null } }];
     routes['GET data/playbooks'] = [playbooks];
@@ -643,14 +643,14 @@ describe('the data page', () => {
     );
 
     await user.click(await screen.findByRole('button', { name: 'Your data' }));
-    expect(window.location.search).toBe('?view=data');
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/data');
     expect(await screen.findByRole('heading', { name: 'Your business' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Monthly result' })).toBeTruthy();
     expect(screen.queryByText('actor_ana')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Session' })).toBeNull();
 
     await user.click(await screen.findByRole('button', { name: /2026-10/ }));
-    expect(window.location.search).toBe('?view=data&playbook=pbk_month&case=pbk_case_oct');
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/data?playbook=pbk_month&case=pbk_case_oct');
     expect(await screen.findByRole('heading', { name: '2026-10' })).toBeTruthy();
     expect(screen.getByText('Revenue', { selector: 'dt' }).nextSibling?.textContent).toBe('30,000');
     expect(screen.getByText('Simples nacional')).toBeTruthy();
@@ -663,12 +663,37 @@ describe('the data page', () => {
     expect(screen.getByText('12.5%')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'New conversation' }));
-    expect(window.location.search).toBe('');
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/');
     expect(await screen.findByText('Ask anything to start.')).toBeTruthy();
   });
 
+  it('puts each page on the path the app gives it', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', '/app/my-data/?utm=mail');
+    routes['GET session'] = [signedIn];
+    routes['GET chat/sessions'] = [
+      { status: 200, body: { sessions: [session('sess_1', 'Overtime')], next_cursor: null } },
+    ];
+    routes['GET data/playbooks'] = [playbooks];
+    routes['GET chat/sessions/sess_1/messages'] = [history([])];
+    render(<ExpertsApp paths={{ chat: '/app', data: '/app/my-data' }} />);
+
+    expect(await screen.findByRole('heading', { name: 'Monthly result' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Your data' }).getAttribute('aria-current'),
+    ).toBe('page');
+
+    await user.click(screen.getByRole('button', { name: /Overtime/ }));
+    expect(`${window.location.pathname}${window.location.search}`).toBe(
+      '/app?utm=mail&session=sess_1',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Your data' }));
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/app/my-data?utm=mail');
+  });
+
   it('opens the case the URL names and says when the data cannot be read', async () => {
-    window.history.replaceState(null, '', '/?view=data&playbook=pbk_month&case=pbk_case_x');
+    window.history.replaceState(null, '', '/data?playbook=pbk_month&case=pbk_case_x');
     routes['GET session'] = [signedIn];
     routes['GET chat/sessions'] = [{ status: 200, body: { sessions: [], next_cursor: null } }];
     routes['GET data/playbooks'] = [playbooks];
@@ -682,7 +707,7 @@ describe('the data page', () => {
 
   it('opens a case on the subject the person names and shows it', async () => {
     const user = userEvent.setup();
-    window.history.replaceState(null, '', '/?view=data');
+    window.history.replaceState(null, '', '/data');
     routes['GET session'] = [signedIn];
     routes['GET chat/sessions'] = [{ status: 200, body: { sessions: [], next_cursor: null } }];
     routes['GET data/playbooks'] = [playbooks, playbooks];
@@ -708,7 +733,7 @@ describe('the data page', () => {
     await user.click(within(month).getByRole('button', { name: 'Open' }));
 
     expect(await screen.findByRole('heading', { name: '2026-10' })).toBeTruthy();
-    expect(window.location.search).toBe('?view=data&playbook=pbk_month&case=pbk_case_oct');
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/data?playbook=pbk_month&case=pbk_case_oct');
     expect(requests.filter((r) => r.method === 'POST').map((r) => r.body)).toEqual([
       { subject: '2026-10' },
       { subject: '2026-10' },
@@ -717,7 +742,7 @@ describe('the data page', () => {
 
   it('starts the case of a playbook with one case per person', async () => {
     const user = userEvent.setup();
-    window.history.replaceState(null, '', '/?view=data');
+    window.history.replaceState(null, '', '/data');
     routes['GET session'] = [signedIn];
     routes['GET chat/sessions'] = [{ status: 200, body: { sessions: [], next_cursor: null } }];
     routes['GET data/playbooks'] = [playbooks, playbooks];
@@ -735,13 +760,13 @@ describe('the data page', () => {
     if (!entry) throw new Error('no section');
     await user.click(await within(entry).findByRole('button', { name: 'Start' }));
     expect(within(entry).queryByRole('button', { name: 'New' })).toBeNull();
-    expect(window.location.search).toBe('?view=data&playbook=pbk_entry&case=pbk_case_me');
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/data?playbook=pbk_entry&case=pbk_case_me');
     expect(requests.find((r) => r.method === 'POST')?.body).toEqual({});
   });
 
   it('continues a case in a new conversation that asks about it', async () => {
     const user = userEvent.setup();
-    window.history.replaceState(null, '', '/?view=data&playbook=pbk_month&case=pbk_case_oct');
+    window.history.replaceState(null, '', '/data?playbook=pbk_month&case=pbk_case_oct');
     routes['GET session'] = [signedIn];
     routes['GET chat/sessions'] = [
       { status: 200, body: { sessions: [], next_cursor: null } },
@@ -769,7 +794,7 @@ describe('the data page', () => {
   });
 
   it('leaves the data page out when its link is removed', async () => {
-    window.history.replaceState(null, '', '/?view=data');
+    window.history.replaceState(null, '', '/data');
     routes['GET session'] = [signedIn];
     routes['GET chat/sessions'] = [{ status: 200, body: { sessions: [], next_cursor: null } }];
     render(<ExpertsApp components={{ DataLink: null }} />);

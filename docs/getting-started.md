@@ -35,10 +35,11 @@ pnpm add @naturali/experts-ui
    export const { GET, POST } = experts;
    ```
 
-3. **The page** and its styles:
+3. **The page** and its styles. The app's pages have paths of their own
+   (`/`, `/data`, `/mcp`), so the route renders it on every path:
 
    ```tsx
-   // app/page.tsx
+   // app/[[...path]]/page.tsx
    import { ExpertsApp } from '@naturali/experts-ui/react';
 
    export default function Page() {

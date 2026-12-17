@@ -11,6 +11,7 @@ From `@naturali/experts-ui/react`, with `@naturali/experts-ui/styles.css`.
 | `locale`, `initialLocale`, `locales`, `onLocaleChange`, `messages` | [Languages](../guides/languages.md)                              |
 | `components`                                                       | Replaces or removes parts ([slots](../guides/layout.md))         |
 | `panels`                                                           | What the side panel shows ([panels](../guides/layout.md#panels)) |
+| `paths`                                                            | Where each page lives ([paths](../guides/experts-app.md#paths))  |
 | `className`                                                        |                                                                  |
 
 ## Standalone

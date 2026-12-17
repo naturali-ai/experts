@@ -56,7 +56,7 @@ export type ExpertsAppComponents = ChatPageComponents & {
 
 export type ExpertsAppProps = Pick<
   ExpertsProviderProps,
-  'basePath' | 'onSignedIn' | 'onSignedOut' | 'panels'
+  'basePath' | 'onSignedIn' | 'onSignedOut' | 'panels' | 'paths'
 > &
   Pick<LocaleProviderProps, 'locale' | 'initialLocale' | 'onLocaleChange'> & {
   /**
@@ -158,9 +158,9 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
 /**
  * The whole page: sign-in for a signed-out person, then the sidebar and the
  * current page: the chat with its details and side panel, the person's data or
- * connecting an AI. The open session is the
- * URL's `?session=`; the data page is `?view=data`, the MCP page `?view=mcp`,
- * and an AI client's request to connect `?consent_request=`.
+ * connecting an AI. Each page has its path (`paths`: `/`, `/data` and `/mcp`
+ * by default); the open session is the chat's `?session=`, and an AI client's
+ * request to connect `?consent_request=` on any path.
  */
 export const ExpertsApp = (props: ExpertsAppProps) => {
   const parts = { ...DEFAULT_COMPONENTS, ...props.components };
@@ -186,6 +186,7 @@ export const ExpertsApp = (props: ExpertsAppProps) => {
         onSignedIn={props.onSignedIn}
         onSignedOut={props.onSignedOut}
         panels={props.panels}
+        paths={props.paths}
       >
           <Page className={className}>
             <Loading />

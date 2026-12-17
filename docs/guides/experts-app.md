@@ -3,8 +3,8 @@
 The whole app, in one component:
 
 ```tsx
-// app/page.tsx
-import { ExpertsApp } from "@naturali/experts-ui/react";
+// app/[[...path]]/page.tsx
+import { ExpertsApp } from '@naturali/experts-ui/react';
 
 export default function Page() {
   return <ExpertsApp />;
@@ -13,7 +13,7 @@ export default function Page() {
 
 ```tsx
 // app/layout.tsx
-import "@naturali/experts-ui/styles.css";
+import '@naturali/experts-ui/styles.css';
 ```
 
 ## What a person sees
@@ -23,13 +23,16 @@ import "@naturali/experts-ui/styles.css";
   and the current page. The chat page has a header, the open session's
   details and a side panel for the app's panels. On narrow screens the
   sidebar, the details and the side panel are drawers.
-- **The open session** is the page URL's `?session=`, so a session can be
-  linked to. The first message of a new conversation names it.
+- **Each page has its path**, so a page can be linked to and reloaded: the
+  chat at `/`, the person's data at `/data`, connecting an AI at `/mcp`
+  ([Paths](#paths)).
+- **The open session** is the chat's `?session=`, so a session can be linked
+  to. The first message of a new conversation names it.
 
 ### Your data
 
-"Your data" (`?view=data`) shows the person's cases, playbook by playbook. A
-case (`&playbook=&case=`) shows each node of its playbook in order: the
+"Your data" (`/data`) shows the person's cases, playbook by playbook. A
+case (`?playbook=&case=`) shows each node of its playbook in order: the
 answers of a `collect` node, the [`presentation`](https://naturali.ai/experts/docs/concepts/presentation)
 of a result, and what is still needed. The person can:
 
@@ -43,9 +46,26 @@ An answer changed in a conversation since the page read it is
 
 ### Connect an AI
 
-"Connect an AI" in the account menu (`?view=mcp`) shows how to reach the
+"Connect an AI" in the account menu (`/mcp`) shows how to reach the
 Expert from an MCP client, and the clients the person connected. It is there
 only when the Expert declares `mcp` ([Connect an AI](https://naturali.ai/experts/docs/connect-an-ai)).
+
+## Paths
+
+`paths` moves any page; a path is from the site's root, and a page left out
+keeps its default.
+
+```tsx
+<ExpertsApp
+  paths={{ chat: '/app', data: '/app/my-data', mcp: '/app/connect' }}
+/>
+```
+
+Render `<ExpertsApp/>` on every path you give: in Next.js, an optional
+catch-all route (`app/[[...path]]/page.tsx`, or `app/app/[[...path]]/page.tsx`
+for the paths above). A path no page has shows the chat. An AI client's
+request to connect (`?consent_request=`) opens on whatever path the person
+signed in from.
 
 ## Replace a part
 
@@ -54,9 +74,9 @@ only when the Expert declares `mcp` ([Connect an AI](https://naturali.ai/experts
 it and how to fill it: [The layout and its slots](layout.md).
 
 ```tsx
-"use client";
+'use client';
 
-import { useExperts } from "@naturali/experts-ui/react";
+import { useExperts } from '@naturali/experts-ui/react';
 
 const Facts = () => {
   const { session } = useExperts();

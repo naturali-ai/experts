@@ -7,16 +7,16 @@ session instead of `?session=`:
 
 ```tsx
 // app/(app)/layout.tsx
-"use client";
+'use client';
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter } from 'next/navigation';
 import {
   AccountMenu,
   AppShell,
   ExpertsProvider,
   SessionActions,
   SessionList,
-} from "@naturali/experts-ui/react";
+} from '@naturali/experts-ui/react';
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const { id } = useParams<{ id?: string }>();
@@ -24,8 +24,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <ExpertsProvider
       sessionId={id ?? null}
-      onSelectSession={(next) => router.push(next ? `/sessions/${next}` : "/")}
-      onSignedOut={() => router.push("/login")}
+      onSelectSession={(next) => router.push(next ? `/sessions/${next}` : '/')}
+      onSignedOut={() => router.push('/login')}
     >
       <AppShell
         left={
@@ -45,7 +45,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
 ```tsx
 // app/(app)/page.tsx and app/(app)/sessions/[id]/page.tsx
-import { ChatPage } from "@naturali/experts-ui/react";
+import { ChatPage } from '@naturali/experts-ui/react';
 
 export default function Page() {
   return <ChatPage />;
@@ -57,6 +57,8 @@ export default function Page() {
   takes the chat page's slots as `components`
   ([The layout and its slots](layout.md)). The side panel's panels are
   `panels` on `<ExpertsProvider>`.
+- `openData()` and `openMcp()` go to the provider's `paths` (`/data` and
+  `/mcp` by default): give those routes `<Data/>` and `<Mcp/>`.
 - Inside the provider, `<Chat/>` shows the open session without a header,
   which is the page's, and `<SignIn/>` signs in the provider's person.
 - `ask(message)` from `useExperts()` opens a new conversation whose first

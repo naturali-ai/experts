@@ -40,8 +40,9 @@ side panel is open, and the side panel takes no space while it is closed.
 The layout has two columns: **the sidebar**, which is the same on every page,
 and **main**, where the current page renders. A page owns all of main: its
 header, its columns and what opens beside it. The pages are the chat (the
-default), the person's data (`?view=data`) and connecting an AI
-(`?view=mcp`). Only the chat page has a header, details and a side panel.
+default, `/`), the person's data (`/data`) and connecting an AI (`/mcp`);
+`paths` moves them ([Paths](experts-app.md#paths)). Only the chat page has a
+header, details and a side panel.
 
 On narrow screens the sidebar is a drawer, opened from a bar with `Brand`.
 Below 1100px wide, the details and the side panel open over the chat as
@@ -92,8 +93,8 @@ const Actions = () => (
 Navigation to a page other than the chat. The default opens the person's
 data.
 
-- **Default:** "Your data", marked current on `?view=data`.
-- **`null`** leaves the data page out: the link and `?view=data`.
+- **Default:** "Your data", marked current on the data page.
+- **`null`** leaves the data page out: the link, and its path shows the chat.
 
 ### `SessionList`
 
@@ -120,10 +121,10 @@ upwards.
 
 Two slots live inside it:
 
-| Slot         | Default                                                            | `null`                  |
-| ------------ | ------------------------------------------------------------------ | ----------------------- |
-| `McpLink`    | "Connect an AI" (`?view=mcp`), only when the Expert declares `mcp` | Leaves the MCP page out |
-| `LocaleMenu` | The language switch                                                | Leaves it out           |
+| Slot         | Default                                                       | `null`                  |
+| ------------ | ------------------------------------------------------------- | ----------------------- |
+| `McpLink`    | "Connect an AI" (`/mcp`), only when the Expert declares `mcp` | Leaves the MCP page out |
+| `LocaleMenu` | The language switch                                           | Leaves it out           |
 
 ## Main: the chat page
 
@@ -173,7 +174,7 @@ const Content = ({ message }: { message: ChatMessage }) => {
     <button
       type="button"
       className="experts-link"
-      onClick={() => openPanel("chart", chart)}
+      onClick={() => openPanel('chart', chart)}
     >
       See the chart
     </button>
@@ -223,11 +224,11 @@ space. Without `panels`, there is no side panel.
 #### Panels
 
 ```tsx
-import type { ExpertsPanel } from "@naturali/experts-ui/react";
+import type { ExpertsPanel } from '@naturali/experts-ui/react';
 
 const chartPanel: ExpertsPanel = {
-  id: "chart",
-  title: "Chart",
+  id: 'chart',
+  title: 'Chart',
   icon: <ChartIcon />,
   component: ({ data }) =>
     data ? <Chart spec={data as ChartSpec} /> : <p>No chart yet.</p>,
@@ -251,10 +252,10 @@ stays open when the person changes conversation.
 
 ## Main: the other pages
 
-| Slot   | Page                             | `null`               |
-| ------ | -------------------------------- | -------------------- |
-| `Data` | The person's data (`?view=data`) | Use `DataLink: null` |
-| `Mcp`  | Connecting an AI (`?view=mcp`)   | Use `McpLink: null`  |
+| Slot   | Page                        | `null`               |
+| ------ | --------------------------- | -------------------- |
+| `Data` | The person's data (`/data`) | Use `DataLink: null` |
+| `Mcp`  | Connecting an AI (`/mcp`)   | Use `McpLink: null`  |
 
 Each takes all of main and has its own header. Replace one to change the
 whole page; a part of yours reads `page` from `useExperts()` for where the

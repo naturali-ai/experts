@@ -74,7 +74,7 @@ describe('connecting an AI client', () => {
     render(<ExpertsApp />);
 
     await user.click(await screen.findByRole('menuitem', { name: 'Connect an AI' }));
-    expect(new URLSearchParams(window.location.search).get('view')).toBe('mcp');
+    expect(window.location.pathname).toBe('/mcp');
     expect(await screen.findByRole('heading', { name: 'Connect an AI' })).toBeTruthy();
     expect((screen.getByLabelText('Address') as HTMLInputElement).value).toBe(
       'https://mcp.naturali.ai/servers/mcps_coach',
@@ -92,7 +92,7 @@ describe('connecting an AI client', () => {
 
   it('disconnects a client and reads the list again', async () => {
     const user = userEvent.setup();
-    window.history.replaceState(null, '', '/?view=mcp');
+    window.history.replaceState(null, '', '/mcp');
     routes['GET session'] = [signedIn];
     routes['GET chat/sessions'] = [noSessions];
     routes['GET mcp'] = [mcp([client]), mcp([client]), mcp([])];
@@ -106,7 +106,7 @@ describe('connecting an AI client', () => {
   });
 
   it('says so when the Expert serves no MCP server and the page is opened directly', async () => {
-    window.history.replaceState(null, '', '/?view=mcp');
+    window.history.replaceState(null, '', '/mcp');
     routes['GET session'] = [signedIn];
     routes['GET chat/sessions'] = [noSessions];
     routes['GET mcp'] = [{ status: 200, body: { mcp: null } }, { status: 200, body: { mcp: null } }];

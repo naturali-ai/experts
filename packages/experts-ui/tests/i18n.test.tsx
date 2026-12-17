@@ -179,7 +179,7 @@ describe('locales', () => {
       },
     ];
     routes['GET data/playbooks/pbk_dre/cases'] = [{ status: 200, body: { cases: [], next_cursor: null } }];
-    window.history.replaceState(null, '', '/?view=data');
+    window.history.replaceState(null, '', '/data');
     render(
       <ExpertsApp
         locale="pt-BR"
