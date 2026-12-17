@@ -1804,6 +1804,33 @@ describe('sign-in through a provider', () => {
     expect(flow).toContain('HttpOnly');
   });
 
+  it('returns the browser to publicUrl, not the address the server listens on', async () => {
+    const handler = withX({ publicUrl: `${ORIGIN}/ignored/path` });
+    replies.push(reply(201, { id: 'oauthc_1', status: 'pending', authorize_url: AUTHORIZE_URL }));
+    const response = await handler.handler(
+      new Request('http://0.0.0.0:3000/api/experts/sign-in/oauth/x?next=%2Fapp'),
+    );
+    expect(response.status).toBe(303);
+    const returnUrl = new URL((calls.at(-1)?.body as { return_url: string }).return_url);
+    expect(returnUrl.origin + returnUrl.pathname).toBe(
+      `${ORIGIN}/api/experts/sign-in/oauth/x/callback`,
+    );
+  });
+
+  it('returns the browser to the request\'s origin without publicUrl', async () => {
+    replies.push(reply(201, { id: 'oauthc_1', status: 'pending', authorize_url: AUTHORIZE_URL }));
+    await withX().handler(new Request('http://0.0.0.0:3000/api/experts/sign-in/oauth/x'));
+    const returnUrl = new URL((calls.at(-1)?.body as { return_url: string }).return_url);
+    expect(returnUrl.origin).toBe('http://0.0.0.0:3000');
+  });
+
+  it('refuses a publicUrl that is not an absolute http(s) URL', () => {
+    for (const publicUrl of ['', 'app.example.com', '/app', 'ftp://app.example.com']) {
+      expect(() => withX({ publicUrl })).toThrow(/publicUrl/);
+    }
+    expect(() => withX({ publicUrl: 'http://localhost:3000' })).not.toThrow();
+  });
+
   it('opens the session, runs onSignIn and returns to next', async () => {
     const onSignIn = vi.fn(async () => undefined);
     const handler = withX({ onSignIn });

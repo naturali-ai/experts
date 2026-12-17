@@ -92,6 +92,8 @@ export const createOauthSignIn = (args: {
   cookieName: string;
   secureCookie: boolean;
   basePath: string;
+  /** Where the browser returns to; `null` for the origin of `request.url`. */
+  publicOrigin: string | null;
   audience: string;
   naturali: Naturali;
   expert: () => Promise<ExpertIds | null>;
@@ -120,7 +122,7 @@ export const createOauthSignIn = (args: {
     const provider = byId.get(params.provider ?? '');
     if (!provider) return redirect(withError(url.origin, next, 'SIGN_IN_UNAVAILABLE'), []);
     const nonce = crypto.randomUUID();
-    const returnUrl = new URL(callbackPath(provider.id), url.origin);
+    const returnUrl = new URL(callbackPath(provider.id), args.publicOrigin ?? url.origin);
     returnUrl.searchParams.set('nonce', nonce);
     const started = await args.naturali.startOauthSignIn({
       oauthClientId: provider.oauthClientId,

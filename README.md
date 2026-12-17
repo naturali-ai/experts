@@ -44,6 +44,11 @@ const experts = createExpertsHandler({
 export const { GET, POST } = experts;
 ```
 
+A provider sign-in returns the browser to the origin of `request.url`. Behind
+a proxy, or in a container where `request.url` carries the address the server
+listens on (such as `http://0.0.0.0:3000`), set `publicUrl` to the origin
+people reach the app at, such as `publicUrl: "https://app.example.com"`.
+
 Render the app and its styles:
 
 ```tsx
