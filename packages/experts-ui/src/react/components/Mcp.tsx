@@ -5,7 +5,7 @@ import { useMcp, type McpClientView } from '../hooks.js';
 import { readable } from './Data.js';
 import { CopyIcon } from './icons.js';
 import type { McpMessages } from './messages.js';
-import { PageSection } from './PageLayout.js';
+import { PageSection, PageTabs } from './PageLayout.js';
 import { useMcpText } from './strings.js';
 
 export type McpProps = {
@@ -62,22 +62,13 @@ const Guides = (props: { url: string; text: McpMessages }) => {
   if (!guide) return null;
   return (
     <PageSection title={text.howTo}>
-      <div className="experts-mcp__tabs" role="tablist">
-        {text.clients.map((client, index) => (
-          <button
-            key={client.name}
-            type="button"
-            role="tab"
-            id={`${base}-tab-${index}`}
-            aria-selected={index === selected}
-            aria-controls={`${base}-panel`}
-            className="experts-mcp__tab"
-            onClick={() => setSelected(index)}
-          >
-            {client.name}
-          </button>
-        ))}
-      </div>
+      <PageTabs
+        tabs={text.clients.map((client, index) => ({ id: String(index), label: client.name }))}
+        selected={String(selected)}
+        onSelect={(id) => setSelected(Number(id))}
+        idPrefix={`${base}-tab`}
+        panelId={`${base}-panel`}
+      />
       <div
         className="experts-mcp__panel"
         role="tabpanel"

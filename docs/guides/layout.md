@@ -312,6 +312,41 @@ const Delete = () => {
 - Texts are yours to translate; the breadcrumbs' name for screen readers is
   `experts.shell.breadcrumbs`.
 
+### Tabs
+
+`<PageTabs/>` switches between views of one subject. Give it the `tabs`
+(`id` and `label`), the `selected` one and `onSelect`; it draws nothing for
+fewer than two tabs, so the bar goes away with a view the Expert doesn't
+offer.
+
+Use tabs for views the person switches between in any order and never needs
+side by side:
+
+- **On the page**, under the header, for sibling views that each are a page:
+  each has its own path, `onSelect` goes there, and the page reads `page` to
+  pick the view. "Connections" is one: `/mcp` and `/accounts`.
+- **In a section**, for variations of the same content with no path of their
+  own, kept in state: the steps per AI client in the "AI assistants" tab.
+  There they are smaller and flush with the section.
+
+Don't use tabs for steps in order (show them in sequence), for content the
+person compares (put it side by side) or for a single view (show it on its
+own). Name the panel a tab shows: `idPrefix` and `panelId` tie the panel's
+`aria-labelledby` to the tab, or give the panel an `aria-label`.
+
+```tsx
+const { page, openMcp, openAccounts } = useExperts();
+
+<PageTabs
+  tabs={[
+    { id: 'mcp', label: 'AI assistants' },
+    { id: 'accounts', label: 'Accounts' },
+  ]}
+  selected={page.kind === 'accounts' ? 'accounts' : 'mcp'}
+  onSelect={(id) => (id === 'accounts' ? openAccounts() : openMcp())}
+/>;
+```
+
 ## Outside the layout
 
 | Slot             | Shows                                                                             |

@@ -5,7 +5,7 @@ import { useExperts, useLinkedAccounts, useMcp } from '../hooks.js';
 import { LinkedAccounts } from './LinkedAccounts.js';
 import { Mcp } from './Mcp.js';
 import type { ConnectionsMessages } from './messages.js';
-import { PageLayout } from './PageLayout.js';
+import { PageLayout, PageTabs } from './PageLayout.js';
 import { useConnectionsText } from './strings.js';
 
 export type ConnectionsProps = {
@@ -42,22 +42,11 @@ export const Connections = (props: ConnectionsProps) => {
   const className = ['experts-connections', props.className].filter(Boolean).join(' ');
   return (
     <PageLayout title={text.title} description={text.intro} className={className}>
-      {tabs.length > 1 ? (
-        <div className="experts-tabs" role="tablist">
-          {tabs.map((tab) => (
-            <button
-              key={tab.kind}
-              type="button"
-              role="tab"
-              aria-selected={experts.page.kind === tab.kind}
-              className="experts-tabs__tab"
-              onClick={tab.open}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
+      <PageTabs
+        tabs={tabs.map((tab) => ({ id: tab.kind, label: tab.label }))}
+        selected={accounts ? 'accounts' : 'mcp'}
+        onSelect={(id) => tabs.find((tab) => tab.kind === id)?.open()}
+      />
       {accounts ? (
         AccountsPart ? (
           <AccountsPart label={tabs.length > 1 ? text.accountsTab : undefined} />

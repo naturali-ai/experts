@@ -52,6 +52,7 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<McpConsentPage/>`         | The brand above `<McpConsent/>`                                                                                                                           |
 | `<PageLayout/>`             | A page of main: `breadcrumbs`, `eyebrow`, `title`, `description`, `actions` and `children` ([a page of your own](../guides/layout.md#a-page-of-your-own)) |
 | `<PageSection/>`            | A part of a `<PageLayout/>`: `title`, `description` and `children`                                                                                        |
+| `<PageTabs/>`               | Tabs between views of one subject: `tabs`, `selected`, `onSelect`; nothing for fewer than two ([tabs](../guides/layout.md#tabs))                          |
 | `<Presentation/>`           | A result drawn from its [`presentation`](https://naturali.ai/experts/docs/concepts/presentation)                                                          |
 | `<SignedIn>`, `<SignedOut>` | Render their children by the person's state                                                                                                               |
 

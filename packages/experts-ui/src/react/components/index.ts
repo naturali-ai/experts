@@ -23,9 +23,12 @@ export { McpConsentPage, type McpConsentPageProps } from './McpConsentPage.js';
 export {
   PageLayout,
   PageSection,
+  PageTabs,
   type Breadcrumb,
   type PageLayoutProps,
   type PageSectionProps,
+  type PageTab,
+  type PageTabsProps,
 } from './PageLayout.js';
 export { Presentation, type PresentationProps } from './Presentation.js';
 export { SignIn, type SignInProps } from './SignIn.js';
