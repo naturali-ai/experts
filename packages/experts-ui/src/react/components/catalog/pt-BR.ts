@@ -149,7 +149,10 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.data.decisionExpired': 'Esta aprovação expirou. Altere um valor para pedir uma nova.',
   'experts.data.confirmFailed': 'Não foi possível confirmar esta etapa.',
 
-  'experts.mcp.title': 'Conectar uma IA',
+  'experts.connections.title': 'Conexões',
+  'experts.connections.intro': 'Conecte assistentes de IA e suas contas de outros apps ao especialista.',
+  'experts.connections.mcpTab': 'Assistentes de IA',
+  'experts.connections.accountsTab': 'Contas',
   'experts.mcp.intro':
     'Converse com o especialista pelo Claude, pelo ChatGPT ou por outro assistente de IA. Ele alcança só as suas conversas com o especialista.',
   'experts.mcp.loading': 'Carregando…',
@@ -188,7 +191,6 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.mcp.disconnect': 'Desconectar',
   'experts.mcp.disconnecting': 'Desconectando…',
   'experts.mcp.disconnectFailed': 'Não foi possível desconectar o cliente. Tente de novo.',
-  'experts.accounts.title': 'Contas conectadas',
   'experts.accounts.intro':
     'Conecte suas contas de outros apps para conversar com o especialista por lá como você mesmo, com as suas conversas e os seus dados.',
   'experts.accounts.loading': 'Carregando…',

@@ -2,11 +2,13 @@
 
 import { useAccountLinkResult, useLinkedAccounts, type AccountProviderView } from '../hooks.js';
 import type { LinkedAccountsMessages } from './messages.js';
-import { PageLayout, PageSection } from './PageLayout.js';
+import { PageSection } from './PageLayout.js';
 import { useLinkedAccountsText } from './strings.js';
 
 export type LinkedAccountsProps = {
   messages?: Partial<LinkedAccountsMessages>;
+  /** The tab's name, for the panel's label. */
+  label?: string;
   className?: string;
 };
 
@@ -54,9 +56,9 @@ const Provider = (props: {
 };
 
 /**
- * The main column's page of the accounts the person linked at other
- * providers, such as Discord: linking one sends the browser to the provider
- * and back here.
+ * The "Connections" tab of the accounts the person linked at other providers,
+ * such as Discord: linking one sends the browser to the provider and back
+ * here.
  */
 export const LinkedAccounts = (props: LinkedAccountsProps) => {
   const read = useLinkedAccounts();
@@ -76,7 +78,8 @@ export const LinkedAccounts = (props: LinkedAccountsProps) => {
         ? text.linkFailed
         : text.unlinkFailed;
   return (
-    <PageLayout title={text.title} description={text.intro} className={className}>
+    <div className={className} role={props.label ? 'tabpanel' : undefined} aria-label={props.label}>
+      <p className="experts-data__intro">{text.intro}</p>
       {linkedName ? (
         <p className="experts-data__notice" role="status">
           {text.linkedNow(linkedName)}
@@ -118,6 +121,6 @@ export const LinkedAccounts = (props: LinkedAccountsProps) => {
           </ul>
         </PageSection>
       ) : null}
-    </PageLayout>
+    </div>
   );
 };

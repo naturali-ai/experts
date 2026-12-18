@@ -24,8 +24,8 @@ import '@naturali/experts-ui/styles.css';
   details and a side panel for the app's panels. On narrow screens the
   sidebar, the details and the side panel are drawers.
 - **Each page has its path**, so a page can be linked to and reloaded: the
-  chat at `/`, the person's data at `/data`, connecting an AI at `/mcp`, the
-  linked accounts at `/accounts`, deleting the account at `/delete-account`
+  chat at `/`, the person's data at `/data`, the connections' tabs at `/mcp`
+  and `/accounts`, deleting the account at `/delete-account`
   ([Paths](#paths)).
 - **The open session** is the chat's `?session=`, so a session can be linked
   to. The first message of a new conversation names it.
@@ -45,18 +45,19 @@ of a result, and what is still needed. The person can:
 An answer changed in a conversation since the page read it is
 `409 PLAYBOOK_INPUT_CONFLICT`, and nothing is written.
 
-### Connect an AI
+### Connections
 
-"Connect an AI" in the account menu (`/mcp`) shows how to reach the
-Expert from an MCP client, and the clients the person connected. It is there
-only when the Expert declares `mcp` ([Connect an AI](https://naturali.ai/experts/docs/connect-an-ai)).
+"Connections" in the account menu is one page with a tab for each thing the
+person connects to the Expert, each tab at its own path:
 
-### Linked accounts
+- **AI assistants** (`/mcp`): how to reach the Expert from an MCP client, and
+  the clients the person connected. There only when the Expert declares `mcp`
+  ([Connect an AI](https://naturali.ai/experts/docs/connect-an-ai)).
+- **Accounts** (`/accounts`): the person's accounts at other providers, such
+  as Discord, so the Expert's bot talks to them as themselves. There only
+  when the handler names `accounts` ([Linked accounts](linked-accounts.md)).
 
-"Linked accounts" in the account menu (`/accounts`) links the person's account
-at another provider, such as Discord, so the Expert's bot talks to them as
-themselves. It is there only when the handler names `accounts`
-([Linked accounts](linked-accounts.md)).
+The tab bar shows when both are there; the menu item, when one is.
 
 ### Delete account
 

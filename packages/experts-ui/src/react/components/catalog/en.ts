@@ -147,7 +147,10 @@ export const EN = {
   'experts.data.decisionExpired': 'This approval expired. Change a value to ask for a new one.',
   'experts.data.confirmFailed': 'This step could not be confirmed.',
 
-  'experts.mcp.title': 'Connect an AI',
+  'experts.connections.title': 'Connections',
+  'experts.connections.intro': 'Connect AI assistants and your accounts on other apps to the expert.',
+  'experts.connections.mcpTab': 'AI assistants',
+  'experts.connections.accountsTab': 'Accounts',
   'experts.mcp.intro':
     'Talk to the expert from Claude, ChatGPT or another AI assistant. It reaches only your own conversations with the expert.',
   'experts.mcp.loading': 'Loading…',
@@ -185,7 +188,6 @@ export const EN = {
   'experts.mcp.disconnect': 'Disconnect',
   'experts.mcp.disconnecting': 'Disconnecting…',
   'experts.mcp.disconnectFailed': 'The client could not be disconnected. Try again.',
-  'experts.accounts.title': 'Linked accounts',
   'experts.accounts.intro':
     'Link your accounts on other apps to talk to the expert there as yourself, with your conversations and your data.',
   'experts.accounts.loading': 'Loading…',

@@ -41,7 +41,9 @@ beforeEach(() => {
       const method = init?.method ?? 'GET';
       const path = input.replace('/api/experts/', '');
       requests.push(`${method} ${path}`);
-      const route = routes[`${method} ${path}`]?.shift() ?? { status: 404 };
+      // The last response repeats: several parts read the same route.
+      const queue = routes[`${method} ${path}`];
+      const route = (queue && queue.length > 1 ? queue.shift() : queue?.[0]) ?? { status: 404 };
       return new Response(route.body === undefined ? null : JSON.stringify(route.body), {
         status: route.status,
         headers: route.body === undefined ? {} : { 'Content-Type': 'application/json' },
@@ -63,7 +65,7 @@ describe('connecting an AI client', () => {
     render(<ExpertsApp />);
     await screen.findByText('Ask anything to start.');
     await waitFor(() => expect(requests).toContain('GET mcp'));
-    expect(screen.queryByRole('menuitem', { name: 'Connect an AI' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Connections' })).toBeNull();
   });
 
   it('opens the page from the account menu, with the address, the actions and the clients', async () => {
@@ -73,9 +75,11 @@ describe('connecting an AI client', () => {
     routes['GET mcp'] = [mcp([client]), mcp([client])];
     render(<ExpertsApp />);
 
-    await user.click(await screen.findByRole('menuitem', { name: 'Connect an AI' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Connections' }));
     expect(window.location.pathname).toBe('/mcp');
-    expect(await screen.findByRole('heading', { name: 'Connect an AI' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Connections' })).toBeTruthy();
+    // Without linked accounts there is one tab, so no tab bar.
+    expect(screen.queryByRole('tab', { name: 'AI assistants' })).toBeNull();
     expect((screen.getByLabelText('Address') as HTMLInputElement).value).toBe(
       'https://mcp.naturali.ai/servers/mcps_coach',
     );
@@ -95,11 +99,12 @@ describe('connecting an AI client', () => {
     window.history.replaceState(null, '', '/mcp');
     routes['GET session'] = [signedIn];
     routes['GET chat/sessions'] = [noSessions];
-    routes['GET mcp'] = [mcp([client]), mcp([client]), mcp([])];
+    routes['GET mcp'] = [mcp([client])];
     routes['POST mcp/clients/mcpag_one/disconnect'] = [{ status: 204 }];
     render(<ExpertsApp />);
 
     const item = (await screen.findByText('Claude', { selector: '.experts-mcp__client-name' })).closest('li');
+    routes['GET mcp'] = [mcp([])];
     await user.click(within(item as HTMLElement).getByRole('button', { name: 'Disconnect' }));
     expect(await screen.findByText('No AI assistant is connected yet.')).toBeTruthy();
     expect(requests).toContain('POST mcp/clients/mcpag_one/disconnect');

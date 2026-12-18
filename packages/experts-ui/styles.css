@@ -1409,6 +1409,46 @@
   border-bottom: 1px solid var(--experts-color-rule);
 }
 
+/* The tabs of a page (Connections) */
+
+.experts-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--experts-color-rule);
+}
+
+.experts-tabs__tab {
+  margin-bottom: -1px;
+  padding: 10px 14px;
+  font: inherit;
+  color: var(--experts-color-muted);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+
+.experts-tabs__tab:hover {
+  color: var(--experts-color-text);
+}
+
+.experts-tabs__tab[aria-selected='true'] {
+  color: var(--experts-color-text);
+  border-bottom-color: var(--experts-color-accent);
+}
+
+.experts-tabs__tab:focus-visible {
+  outline: 2px solid var(--experts-color-accent);
+  outline-offset: -2px;
+}
+
+.experts-mcp > .experts-data__intro,
+.experts-accounts > .experts-data__intro {
+  margin: 12px 0 8px;
+}
+
 .experts-accounts__providers {
   margin: 0;
   padding: 0;

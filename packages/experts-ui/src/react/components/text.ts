@@ -1,6 +1,7 @@
 import type { Catalog } from './catalog/index.js';
 import type {
   ChatMessages,
+  ConnectionsMessages,
   DataMessages,
   DeleteAccountMessages,
   LinkedAccountsMessages,
@@ -172,7 +173,6 @@ export const mcpText = ({ t, locale, prefixed }: Catalog): McpMessages => {
   const formatDate = (iso: string) =>
     new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(iso));
   return {
-    title: t('experts.mcp.title'),
     intro: t('experts.mcp.intro'),
     loading: t('experts.mcp.loading'),
     unavailable: t('experts.mcp.unavailable'),
@@ -232,7 +232,7 @@ export const consentText = ({ t }: Catalog): McpConsentMessages => ({
       ? t('experts.consent.intro', { client, email })
       : t('experts.consent.introNoEmail', { client }),
   actionsTitle: t('experts.consent.actionsTitle'),
-  note: (host) => t('experts.consent.note', { host, page: t('experts.mcp.title') }),
+  note: (host) => t('experts.consent.note', { host, page: t('experts.connections.title') }),
   allow: t('experts.consent.allow'),
   allowing: t('experts.consent.allowing'),
   cancel: t('experts.consent.cancel'),
@@ -254,7 +254,6 @@ export const deleteAccountText = ({ t }: Catalog): DeleteAccountMessages => ({
 });
 
 export const linkedAccountsText = ({ t, locale }: Catalog): LinkedAccountsMessages => ({
-  title: t('experts.accounts.title'),
   intro: t('experts.accounts.intro'),
   loading: t('experts.accounts.loading'),
   unavailable: t('experts.accounts.unavailable'),
@@ -282,4 +281,11 @@ export const linkedAccountsText = ({ t, locale }: Catalog): LinkedAccountsMessag
       ? iso
       : new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date);
   },
+});
+
+export const connectionsText = ({ t }: Catalog): ConnectionsMessages => ({
+  title: t('experts.connections.title'),
+  intro: t('experts.connections.intro'),
+  mcpTab: t('experts.connections.mcpTab'),
+  accountsTab: t('experts.connections.accountsTab'),
 });

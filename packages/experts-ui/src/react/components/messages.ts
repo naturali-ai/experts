@@ -157,9 +157,19 @@ export type McpClientGuide = {
   command?: (url: string) => string;
 };
 
-export type McpMessages = {
+/** The account menu item and the page holding the MCP and linked accounts tabs. */
+export type ConnectionsMessages = {
   /** The menu item and the page's title. */
   title: string;
+  intro: string;
+  /** The tab connecting an AI client to the Expert's MCP server. */
+  mcpTab: string;
+  /** The tab of the accounts linked at other providers. */
+  accountsTab: string;
+};
+
+/** The tab connecting an AI client to the Expert's MCP server. */
+export type McpMessages = {
   intro: string;
   loading: string;
   unavailable: string;
@@ -189,10 +199,8 @@ export type McpMessages = {
 
 
 
-/** The account menu item and the page of the accounts linked at other providers. */
+/** The tab of the accounts linked at other providers. */
 export type LinkedAccountsMessages = {
-  /** The menu item and the page's title. */
-  title: string;
   intro: string;
   loading: string;
   unavailable: string;

@@ -16,7 +16,8 @@ export { Chat, type ChatProps } from './Chat.js';
 export { Data, type DataProps } from './Data.js';
 export { DataLink, type DataLinkProps } from './DataLink.js';
 export { Mcp, type McpProps } from './Mcp.js';
-export { McpLink, type McpLinkProps } from './McpLink.js';
+export { Connections, type ConnectionsProps } from './Connections.js';
+export { ConnectionsLink, type ConnectionsLinkProps } from './ConnectionsLink.js';
 export { McpConsent, type McpConsentProps } from './McpConsent.js';
 export { McpConsentPage, type McpConsentPageProps } from './McpConsentPage.js';
 export {
@@ -30,12 +31,12 @@ export { Presentation, type PresentationProps } from './Presentation.js';
 export { SignIn, type SignInProps } from './SignIn.js';
 export { LocaleMenu, type LocaleMenuProps } from './LocaleMenu.js';
 export { LinkedAccounts, type LinkedAccountsProps } from './LinkedAccounts.js';
-export { LinkedAccountsLink, type LinkedAccountsLinkProps } from './LinkedAccountsLink.js';
 export { DeleteAccount, type DeleteAccountProps } from './DeleteAccount.js';
 export { DeleteAccountLink, type DeleteAccountLinkProps } from './DeleteAccountLink.js';
 export {
   DEFAULT_CHAT_ERROR_MESSAGES,
   DEFAULT_CHAT_MESSAGES,
+  DEFAULT_CONNECTIONS_MESSAGES,
   DEFAULT_DATA_MESSAGES,
   DEFAULT_DELETE_ACCOUNT_MESSAGES,
   DEFAULT_ERROR_MESSAGES,
@@ -49,6 +50,7 @@ export { EN as EN_MESSAGES, type MessageId } from './catalog/en.js';
 export { PT_BR as PT_BR_MESSAGES } from './catalog/pt-BR.js';
 export {
   type ChatMessages,
+  type ConnectionsMessages,
   type DataMessages,
   type DeleteAccountMessages,
   type ErrorMessages,

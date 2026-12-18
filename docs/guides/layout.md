@@ -40,8 +40,8 @@ side panel is open, and the side panel takes no space while it is closed.
 The layout has two columns: **the sidebar**, which is the same on every page,
 and **main**, where the current page renders. A page owns all of main: its
 header, its columns and what opens beside it. The pages are the chat (the
-default, `/`), the person's data (`/data`), connecting an AI (`/mcp`) and
-the linked accounts (`/accounts`);
+default, `/`), the person's data (`/data`) and the connections (`/mcp` and
+`/accounts`, one path per tab);
 `paths` moves them ([Paths](experts-app.md#paths)). Only the chat page has a
 header, details and a side panel.
 
@@ -113,21 +113,19 @@ one open is marked current; choosing one opens it in the chat.
 The person and their settings, at the bottom of the sidebar. The menu opens
 upwards.
 
-- **Default:** the person's email, then `McpLink`, `LinkedAccountsLink`,
-  `LocaleMenu`, `DeleteAccountLink` and "Sign out".
+- **Default:** the person's email, then `ConnectionsLink`, `LocaleMenu`,
+  `DeleteAccountLink` and "Sign out".
 - **Use it** to add a setting. A replacement receives `children` (the
-  `McpLink`, `LinkedAccountsLink`, `LocaleMenu` and `DeleteAccountLink`
-  parts) and should render
+  `ConnectionsLink`, `LocaleMenu` and `DeleteAccountLink` parts) and should render
   them; items in the
   default take the `experts-menu__item` class.
 - **`null`** leaves the menu out, and with it signing out.
 
-Four slots live inside it:
+Three slots live inside it:
 
 | Slot                | Default                                                       | `null`                       |
 | ------------------- | ------------------------------------------------------------- | ---------------------------- |
-| `McpLink`           | "Connect an AI" (`/mcp`), only when the Expert declares `mcp` | Leaves the MCP page out      |
-| `LinkedAccountsLink` | "Linked accounts" (`/accounts`), only when the handler names `accounts` | Leaves the page out |
+| `ConnectionsLink`   | "Connections", when the Expert declares `mcp` or the handler names `accounts` | Leaves the page out |
 | `LocaleMenu`        | The language switch                                           | Leaves it out                |
 | `DeleteAccountLink` | "Delete account" (`/delete-account`)                          | Leaves account deletion out  |
 
@@ -260,8 +258,8 @@ stays open when the person changes conversation.
 | Slot            | Page                                            | `null`                        |
 | --------------- | ----------------------------------------------- | ----------------------------- |
 | `Data`          | The person's data (`/data`)                     | Use `DataLink: null`          |
-| `Mcp`           | Connecting an AI (`/mcp`)                       | Use `McpLink: null`           |
-| `LinkedAccounts` | The linked accounts (`/accounts`)              | Use `LinkedAccountsLink: null` |
+| `Mcp`           | The "AI assistants" tab of Connections (`/mcp`) | Leaves the tab out            |
+| `LinkedAccounts` | The "Accounts" tab of Connections (`/accounts`) | Leaves the tab out           |
 | `DeleteAccount` | Confirming the account's deletion (`/delete-account`) | Use `DeleteAccountLink: null` |
 
 Each takes all of main and has its own header. Replace one to change the
@@ -285,24 +283,24 @@ import {
   useExperts,
 } from '@naturali/experts-ui/react';
 
-const Connect = () => {
-  const { openData } = useExperts();
+const Delete = () => {
+  const { selectSession } = useExperts();
   return (
     <PageLayout
       breadcrumbs={[
-        { label: 'Your data', onSelect: openData },
-        { label: 'Connect an AI' },
+        { label: 'Chat', onSelect: () => selectSession(null) },
+        { label: 'Delete account' },
       ]}
-      eyebrow="MCP"
-      title="Connect an AI"
-      description="Use the product from an AI assistant."
+      eyebrow="Account"
+      title="Delete your account"
+      description="Before you go, export what you need."
     >
-      <PageSection title="How to connect">…</PageSection>
+      <PageSection title="Your exports">…</PageSection>
     </PageLayout>
   );
 };
 
-<ExpertsApp components={{ Mcp: Connect }} />;
+<ExpertsApp components={{ DeleteAccount: Delete }} />;
 ```
 
 - **Breadcrumbs** name where the page is, from the top; the last step is the

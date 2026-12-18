@@ -32,7 +32,9 @@ beforeEach(() => {
         call: `${method} ${path}`,
         body: typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined,
       });
-      const route = routes[`${method} ${path}`]?.shift() ?? { status: 404 };
+      // The last response repeats: several parts read the same route.
+      const queue = routes[`${method} ${path}`];
+      const route = (queue && queue.length > 1 ? queue.shift() : queue?.[0]) ?? { status: 404 };
       return new Response(route.body === undefined ? null : JSON.stringify(route.body), {
         status: route.status,
         headers: route.body === undefined ? {} : { 'Content-Type': 'application/json' },
@@ -51,7 +53,7 @@ describe('linked accounts', () => {
     render(<ExpertsApp />);
     await screen.findByText('Ask anything to start.');
     await waitFor(() => expect(requests.map((r) => r.call)).toContain('GET accounts'));
-    expect(screen.queryByRole('menuitem', { name: 'Linked accounts' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Connections' })).toBeNull();
   });
 
   it('opens the page from the account menu and starts a link at the provider', async () => {
@@ -62,9 +64,9 @@ describe('linked accounts', () => {
     ];
     render(<ExpertsApp />);
 
-    await user.click(await screen.findByRole('menuitem', { name: 'Linked accounts' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Connections' }));
     expect(window.location.pathname).toBe('/accounts');
-    expect(await screen.findByRole('heading', { name: 'Linked accounts' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Connections' })).toBeTruthy();
     expect(screen.getByText('Not linked')).toBeTruthy();
 
     // jsdom cannot leave the page; the provider's URL is all there is to check.
@@ -82,11 +84,12 @@ describe('linked accounts', () => {
   it('shows a linked account, unlinks it and reads the list again', async () => {
     const user = userEvent.setup();
     window.history.replaceState(null, '', '/accounts');
-    routes['GET accounts'] = [accounts([discordAccount]), accounts([discordAccount]), accounts([])];
+    routes['GET accounts'] = [accounts([discordAccount])];
     routes['POST accounts/discord/unlink'] = [{ status: 204 }];
     render(<ExpertsApp />);
 
     expect(await screen.findByText('Linked on Dec 18, 2026')).toBeTruthy();
+    routes['GET accounts'] = [accounts([])];
     await user.click(screen.getByRole('button', { name: 'Unlink' }));
     expect(await screen.findByRole('button', { name: 'Link Discord' })).toBeTruthy();
   });
@@ -119,5 +122,30 @@ describe('linked accounts', () => {
     routes['GET accounts'] = [accounts([]), accounts([])];
     render(<ExpertsApp locale="pt-BR" />);
     expect(await screen.findByText('Essa conta já está conectada a outra pessoa.')).toBeTruthy();
+  });
+
+  it('puts the AI assistants and the accounts in tabs of one page, each at its path', async () => {
+    const user = userEvent.setup();
+    routes['GET accounts'] = [accounts([])];
+    routes['GET mcp'] = [
+      {
+        status: 200,
+        body: {
+          mcp: { url: 'https://mcp.naturali.ai/servers/mcps_coach', title: 'Coach', actions: [], clients: [] },
+        },
+      },
+    ];
+    render(<ExpertsApp />);
+
+    await user.click(await screen.findByRole('menuitem', { name: 'Connections' }));
+    expect(window.location.pathname).toBe('/mcp');
+    const ai = await screen.findByRole('tab', { name: 'AI assistants' });
+    expect(ai.getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tabpanel', { name: 'AI assistants' })).toBeTruthy();
+
+    await user.click(screen.getByRole('tab', { name: 'Accounts' }));
+    expect(window.location.pathname).toBe('/accounts');
+    expect(screen.getByRole('tab', { name: 'Accounts' }).getAttribute('aria-selected')).toBe('true');
+    expect(await screen.findByRole('button', { name: 'Link Discord' })).toBeTruthy();
   });
 });

@@ -30,7 +30,7 @@ const experts = createExpertsHandler({
 - A person who signs in with a [provider](sign-in.md#oauth-providers) of the
   same `id` gets the account's addresses bound too.
 - Without `accounts`, the `accounts` routes are `404` and
-  `<ExpertsApp/>` shows no "Linked accounts".
+  `<ExpertsApp/>` shows no "Accounts" tab in "Connections".
 
 ## Discord
 

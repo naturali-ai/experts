@@ -5,11 +5,13 @@ import { useMcp, type McpClientView } from '../hooks.js';
 import { readable } from './Data.js';
 import { CopyIcon } from './icons.js';
 import type { McpMessages } from './messages.js';
-import { PageLayout, PageSection } from './PageLayout.js';
+import { PageSection } from './PageLayout.js';
 import { useMcpText } from './strings.js';
 
 export type McpProps = {
   messages?: Partial<McpMessages>;
+  /** The tab's name, for the panel's label. */
+  label?: string;
   className?: string;
 };
 
@@ -123,14 +125,15 @@ const Client = (props: {
   );
 };
 
-/** The main column's page on connecting an AI client to the Expert's MCP server. */
+/** The "Connections" tab on connecting an AI client to the Expert's MCP server. */
 export const Mcp = (props: McpProps) => {
   const read = useMcp();
   const text = useMcpText(props.messages);
   const className = ['experts-mcp', props.className].filter(Boolean).join(' ');
   const { mcp } = read;
   return (
-    <PageLayout eyebrow="MCP" title={text.title} description={text.intro} className={className}>
+    <div className={className} role={props.label ? 'tabpanel' : undefined} aria-label={props.label}>
+      <p className="experts-data__intro">{text.intro}</p>
       {read.status === 'loading' ? <p className="experts-data__notice">{text.loading}</p> : null}
       {read.status === 'unavailable' ? (
         <p className="experts-data__notice" role="alert">
@@ -175,6 +178,6 @@ export const Mcp = (props: McpProps) => {
           </PageSection>
         </>
       ) : null}
-    </PageLayout>
+    </div>
   );
 };
