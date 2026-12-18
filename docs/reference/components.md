@@ -10,7 +10,7 @@ From `@naturali/experts-ui/react`, with `@naturali/experts-ui/styles.css`.
 | `onSignedIn`, `onSignedOut`                                        |                                                                  |
 | `locale`, `initialLocale`, `locales`, `onLocaleChange`, `messages` | [Languages](../guides/languages.md)                              |
 | `components`                                                       | Replaces or removes parts ([slots](../guides/layout.md))         |
-| `panels`                                                           | What the side panel shows ([panels](../guides/layout.md#panels)) |
+| `views`                                                            | The app's views ([views](../guides/layout.md#views))             |
 | `paths`                                                            | Where each page lives ([paths](../guides/experts-app.md#paths))  |
 | `className`                                                        |                                                                  |
 
@@ -40,7 +40,7 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<ChatHeader/>`             | The chat page's header                                                                                                                                    |
 | `<MessageContent/>`         | One message's content; takes `message`                                                                                                                    |
 | `<SessionDetails/>`         | The open session's details                                                                                                                                |
-| `<SidePanel/>`              | The side panel: the open panel, or the list of panels                                                                                                     |
+| `<SidePanel/>`              | The side panel: the open view's panel, or the list of views with one                                                                                      |
 | `<AccountMenu/>`            | The person, "Connections", the language, "Delete account" and "Sign out"                                                                                  |
 | `<LocaleMenu/>`             | The language switch                                                                                                                                       |
 | `<DataLink/>`, `<Data/>`    | "Your data", and the page it opens                                                                                                                        |

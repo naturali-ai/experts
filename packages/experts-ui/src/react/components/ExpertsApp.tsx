@@ -69,7 +69,7 @@ export type ExpertsAppComponents = ChatPageComponents & {
 
 export type ExpertsAppProps = Pick<
   ExpertsProviderProps,
-  'basePath' | 'onSignedIn' | 'onSignedOut' | 'panels' | 'paths'
+  'basePath' | 'onSignedIn' | 'onSignedOut' | 'paths' | 'views'
 > &
   Pick<LocaleProviderProps, 'locale' | 'initialLocale' | 'onLocaleChange'> & {
   /**
@@ -207,8 +207,8 @@ export const ExpertsApp = (props: ExpertsAppProps) => {
         basePath={props.basePath}
         onSignedIn={props.onSignedIn}
         onSignedOut={props.onSignedOut}
-        panels={props.panels}
         paths={props.paths}
+        views={props.views}
       >
           <Page className={className}>
             <Loading />

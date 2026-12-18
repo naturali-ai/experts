@@ -13,7 +13,7 @@ export type ChatPageComponents = {
   MessageContent: ComponentType<{ message: ChatMessage }>;
   /** The open session's details, beside the chat; `null` leaves them out. */
   SessionDetails: ComponentType | null;
-  /** The resizable column of panels, beside the page; `null` leaves it out. */
+  /** The resizable column of the views' panels, beside the page; `null` leaves it out. */
   SidePanel: ComponentType | null;
 };
 

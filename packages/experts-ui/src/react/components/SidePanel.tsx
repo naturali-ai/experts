@@ -41,8 +41,8 @@ const keepWidth = (width: number) => {
 };
 
 /**
- * The column beside the chat page that shows one of the app's panels, or the
- * list of them. The person resizes it by dragging its edge, and the width is
+ * The column beside the chat page that shows one of the app's views in its
+ * panel, with its parameters, or the list of views that have one. The person resizes it by dragging its edge, and the width is
  * kept in the browser. Renders nothing while closed.
  */
 export const SidePanel = (props: SidePanelProps) => {
@@ -55,9 +55,10 @@ export const SidePanel = (props: SidePanelProps) => {
   );
   const [resizing, setResizing] = useState(false);
 
-  const { sidePanel, panels } = experts;
-  if (!sidePanel || panels.length === 0) return null;
-  const panel = panels.find((item) => item.id === sidePanel.panelId) ?? null;
+  const { sidePanel } = experts;
+  const views = experts.views.filter((view) => view.panel);
+  if (!sidePanel || views.length === 0) return null;
+  const view = views.find((item) => item.id === sidePanel.viewId) ?? null;
 
   const current = () => width ?? aside.current?.getBoundingClientRect().width ?? MIN_WIDTH;
   const resize = (next: number) => {
@@ -95,8 +96,8 @@ export const SidePanel = (props: SidePanelProps) => {
   };
 
   const className = ['experts-side-panel', props.className].filter(Boolean).join(' ');
-  const title = panel ? panel.title : text.panels;
-  const Content = panel?.component;
+  const title = view ? view.title : text.panels;
+  const Content = view?.panel;
 
   return (
     <aside
@@ -119,7 +120,7 @@ export const SidePanel = (props: SidePanelProps) => {
       />
       <header className="experts-side-panel__bar">
         <h2 className="experts-side-panel__title">{title}</h2>
-        {panel ? (
+        {view ? (
           <button
             type="button"
             className="experts-icon-button"
@@ -140,10 +141,10 @@ export const SidePanel = (props: SidePanelProps) => {
       </header>
       <div className="experts-side-panel__body">
         {Content ? (
-          <Content data={sidePanel.data} />
+          <Content params={sidePanel.params} />
         ) : (
           <ul className="experts-side-panel__list">
-            {panels.map((item) => (
+            {views.map((item) => (
               <li key={item.id}>
                 <button
                   type="button"

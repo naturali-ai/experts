@@ -36,7 +36,8 @@ export const ChatPage = (props: ChatPageProps) => {
     () => ({ ...DEFAULT_PARTS, ...around, ...own }),
     [around, own],
   );
-  const side = parts.SidePanel && experts.panels.length > 0 && experts.sidePanel !== null;
+  const side =
+    parts.SidePanel && experts.views.some((view) => view.panel) && experts.sidePanel !== null;
   const details = parts.SessionDetails && experts.detailsOpen && !side;
   const className = ['experts-chat-page', props.className].filter(Boolean).join(' ');
 

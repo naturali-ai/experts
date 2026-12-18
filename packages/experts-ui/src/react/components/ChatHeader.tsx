@@ -25,7 +25,8 @@ export const ChatHeader = (props: ChatHeaderProps) => {
   const title = sessionId ? (session?.name ?? text.title) : text.newTitle;
   const details = parts.SessionDetails !== null;
   const detailsShown = experts.detailsOpen && !sidePanel;
-  const panels = parts.SidePanel !== null && experts.panels.length > 0 && !sidePanel;
+  const panels =
+    parts.SidePanel !== null && experts.views.some((view) => view.panel) && !sidePanel;
   const className = ['experts-chat__header', props.className].filter(Boolean).join(' ');
 
   return (

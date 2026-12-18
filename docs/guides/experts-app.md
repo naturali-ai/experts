@@ -21,7 +21,7 @@ import '@naturali/experts-ui/styles.css';
 - **Signed out:** the brand above one centered sign-in card.
 - **Signed in:** the sidebar (actions, their sessions and the account menu)
   and the current page. The chat page has a header, the open session's
-  details and a side panel for the app's panels. On narrow screens the
+  details and a side panel for the app's views. On narrow screens the
   sidebar, the details and the side panel are drawers.
 - **Each page has its path**, so a page can be linked to and reloaded: the
   chat at `/`, the person's data at `/data`, the connections' tabs at `/mcp`
@@ -96,7 +96,7 @@ signed in from.
 ## Replace a part
 
 `components` replaces the part in a slot, or removes an optional one with
-`null`; `panels` gives the side panel its content. Each slot, what belongs in
+`null`; `views` gives the side panel its content ([Views](layout.md#views)). Each slot, what belongs in
 it and how to fill it: [The layout and its slots](layout.md).
 
 ```tsx

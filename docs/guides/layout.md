@@ -24,8 +24,8 @@ part of yours works wherever the default did.
 ┌───────────────┬─────────────────────────────────┬──────────────────┐
 │ Brand         │ ChatHeader                      │ SidePanel        │
 ├───────────────┼──────────────────────┬──────────┤                  │
-│ SessionActions│                      │          │  a panel, or the │
-│ DataLink      │ Chat                 │ Session- │  list of panels  │
+│ SessionActions│                      │          │  a view's panel, │
+│ DataLink      │ Chat                 │ Session- │  or the list     │
 │               │   MessageContent     │ Details  │                  │
 │ SessionList   │                      │          │                  │
 │               │                      │          │                  │
@@ -140,7 +140,7 @@ names the conversation and holds the actions on the page itself.
 
 - **Default:** the open conversation's name ("New conversation" before the
   first message); "New conversation" while one is open; the details button;
-  and, while the side panel is closed and the app has panels, the button that
+  and, while the side panel is closed and a view has a panel, the button that
   opens it.
 - **Use it** to add actions on the open conversation. Read `session` for its
   name, `detailsOpen` and `setDetailsOpen` for the details, `openPanel` for
@@ -162,29 +162,29 @@ renders no header; the page has `ChatHeader`.
 The content of one message in `Chat`, and of the answer while it streams in.
 It **takes the message as a prop**: `{ message: { id, role, content } }`. It is the place where a message
 becomes more than text: a chart, a link to a case, or a button that opens a
-panel.
+[view](#views).
 
 - **Default:** the text, with `**bold**` runs in bold.
-- **Use it** to recognize something in a message and render it, or open it in
-  the side panel with `openPanel(id, data)`.
+- **Use it** to recognize something in a message and render it, or open a
+  view in the side panel with `openPanel(id, params)`.
 
 ```tsx
 const Content = ({ message }: { message: ChatMessage }) => {
   const { openPanel } = useExperts();
-  const chart = readChart(message.content); // your format
-  if (!chart) return <>{message.content}</>;
+  const project = readProject(message.content); // your format
+  if (!project) return <>{message.content}</>;
   return (
     <button
       type="button"
       className="experts-link"
-      onClick={() => openPanel('chart', chart)}
+      onClick={() => openPanel('runs', { project })}
     >
-      See the chart
+      See the runs
     </button>
   );
 };
 
-<ExpertsApp components={{ MessageContent: Content }} panels={[chartPanel]} />;
+<ExpertsApp components={{ MessageContent: Content }} views={[runsView]} />;
 ```
 
 ### `SessionDetails`
@@ -201,7 +201,7 @@ side panel is open.
   in your system. Read `session` and `sessionId` from `useExperts()`. The
   default takes `children`, rendered below its own details.
 - **Do not** put content the person works with here, such as a chart or a
-  document: that is a panel.
+  document: that is a [view](#views).
 - **`null`** leaves the details and their button out.
 - **Width:** `--experts-details-width` ([Theme](theme.md)).
 
@@ -212,46 +212,100 @@ describes, a document, a form. It is a column of its own, the full height of
 the page, outside the chat's header, and the person resizes it by dragging
 its edge. It hides `SessionDetails` while open.
 
-What it shows is a **panel**, one of those the app gives in `panels`. Open
-without a panel, it lists them so the person picks one. Closed, it takes no
-space. Without `panels`, there is no side panel.
+What it shows is the `panel` of one of the app's [views](#views). Open
+without a view, it lists the views that have a panel so the person picks
+one. Closed, it takes no space. When no view has a panel, there is no side
+panel.
 
-- **Default:** a bar with the panel's title, the button that lists the
-  panels and the one that closes it; below it, the panel.
-- **Use it** to change the side panel's frame. To add content, add a panel.
-- **`null`** leaves the side panel out, whatever `panels` holds.
+- **Default:** a bar with the view's title, the button that lists the views
+  and the one that closes it; below it, the view's panel.
+- **Use it** to change the side panel's frame. To add content, add a view.
+- **`null`** leaves the side panel out, whatever `views` holds.
 - **Width:** starts at `--experts-side-panel-width`. The person drags the
   edge, or focuses it and uses the arrow keys; the width is kept in the
   browser.
 
-#### Panels
+#### Views
+
+A **view** is something of the app's own that the person looks at beside the
+conversation, on a page of its own, or both: a project's runs, a chart, a
+document. `views` on `<ExpertsApp/>` (or `<ExpertsProvider>`) lists them.
 
 ```tsx
-import type { ExpertsPanel } from '@naturali/experts-ui/react';
+import type { ExpertsView, ViewParams } from '@naturali/experts-ui/react';
 
-const chartPanel: ExpertsPanel = {
-  id: 'chart',
-  title: 'Chart',
-  icon: <ChartIcon />,
-  component: ({ data }) =>
-    data ? <Chart spec={data as ChartSpec} /> : <p>No chart yet.</p>,
+const RunsPanel = ({ params }: { params: ViewParams }) => {
+  const runs = useRuns(params.project, params.status); // your fetch
+  if (!runs) return <p>Loading…</p>;
+  return <RunsChart runs={runs} />;
 };
 
-<ExpertsApp panels={[chartPanel]} />;
+const runsView: ExpertsView = {
+  id: 'runs',
+  title: 'Runs',
+  icon: <ChartIcon />,
+  path: '/projects/:project/runs',
+  panel: RunsPanel,
+  page: RunsPage,
+  parse: ({ project, status }) =>
+    project && /^p_[a-z0-9]+$/.test(project)
+      ? { project, ...(status === 'failed' ? { status } : {}) }
+      : null,
+};
+
+<ExpertsApp views={[runsView]} />;
 ```
 
-| Key         | Is                                                                                    |
-| ----------- | ------------------------------------------------------------------------------------- |
-| `id`        | Names the panel for `openPanel(id)`                                                   |
-| `title`     | In the side panel's bar and the list of panels; translate it yourself                 |
-| `icon`      | Optional, in the list of panels                                                       |
-| `component` | Renders the panel; gets `data`, what `openPanel` passed, or `undefined` from the list |
+| Key     | Is                                                                                                   |
+| ------- | ---------------------------------------------------------------------------------------------------- |
+| `id`    | Names the view for `openPanel`, `openView` and `viewHref`                                            |
+| `title` | In the side panel's bar and the list of views; translate it yourself                                 |
+| `icon`  | Optional, in the list of views                                                                       |
+| `path`  | The page's URL from the site's root; required with `page`. `:name` segments are required params      |
+| `panel` | Renders the view in the side panel; gets `{ params }`                                                |
+| `page`  | Renders the view as a page of its own; gets `{ params }`                                             |
+| `parse` | Optional: checks the params and returns them, normalized if you like, or `null` to reject them      |
 
-Anything inside the provider opens one: `openPanel(id, data?)` from
-`useExperts()` shows panel `id` with `data`; `openPanel()` shows the list;
-`closePanel()` closes the side panel. The open panel is `sidePanel`:
-`{ panelId, data }`, `panelId` `null` for the list, or `null` when closed. It
-stays open when the person changes conversation.
+A view has a `panel`, a `page` or both, as two components: the side panel
+renders `panel`, the page renders `page`. Only views with a `panel` are in the
+side panel's list.
+
+**Params, not data.** A view's components get only `params`, a
+`Record<string, string>`: what names the resource, such as a project's id,
+never the resource itself. Each component fetches what it shows from its
+source, with the person's token, so it shows what the person may see now.
+Params come from a URL or from the Expert's answer: treat them as untrusted
+input. Check them in `parse`, and let the source decide what the person may
+read.
+
+**The path** is the resource's own URL. In `/projects/:project/runs`,
+`project` is required and fills its segment; any other param goes in the
+query: `{ project: 'p_1', status: 'failed' }` is
+`/projects/p_1/runs?status=failed`. `session`, `playbook`, `case` and
+`consent_request` are the library's own and never a view's.
+
+**Checked at startup.** The provider throws an `Error` naming the view when:
+a view has neither `panel` nor `page`; it has a `page` without a `path`; two
+views share an `id`; a path doesn't start with `/`, has an empty segment
+(`//`, a trailing `/`, or `/` alone) or repeats a param; a path's param is
+reserved; a path takes one of the library's pages (`paths`), a `:param`
+matching any segment; or two paths have the same shape, every `:param` alike
+(`/projects/:a/runs` and `/projects/:b/runs`).
+
+**Opening one**, from anything inside the provider, with `useExperts()`:
+
+- `openPanel(id, params?)` shows view `id`'s panel with `params`, after its
+  `parse`. A view without a panel, or params `parse` rejects, open the list.
+  `openPanel()` shows the list; `closePanel()` closes the side panel.
+- `viewHref(id, params?)` is the URL of the view's page: path segments filled
+  and encoded, the other params in the query sorted by name, after `parse`.
+  It is `null` when the view has no page, a required param is missing or
+  empty, or `parse` rejects the params.
+- `openView(id, params?)` goes to that URL inside the app, without reloading.
+
+The open view is `sidePanel`: `{ viewId, params }`, `viewId` `null` for the
+list, or `null` when the side panel is closed. It stays open when the person
+changes conversation.
 
 ## Main: the other pages
 

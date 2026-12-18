@@ -1,0 +1,174 @@
+import type { ComponentType, ReactNode } from 'react';
+
+/** A view's parameters, by name. They come from a URL or the agent: untrusted. */
+export type ViewParams = Record<string, string>;
+
+/**
+ * Something of the app's own that the side panel, a page of its own or both
+ * show, named by `id` and opened with `params`.
+ */
+export type ExpertsView = {
+  /** Names the view for `openPanel(id)`, `openView(id)` and `viewHref(id)`. */
+  id: string;
+  /** In the side panel's bar and the list of views. */
+  title: string;
+  /** In the list of views. */
+  icon?: ReactNode;
+  /**
+   * The page's path from the site's root, such as `/projects/:project/runs`:
+   * each `:name` segment is a required parameter; any other parameter goes
+   * in the query. Required with `page`.
+   */
+  path?: string;
+  /** Renders the view in the side panel. */
+  panel?: ComponentType<{ params: ViewParams }>;
+  /** Renders the view as a page of its own, at `path`. */
+  page?: ComponentType<{ params: ViewParams }>;
+  /** Checks and normalizes the parameters; `null` rejects them. */
+  parse?: (params: ViewParams) => ViewParams | null;
+};
+
+/** One segment of a view's path: literal text, or a required parameter. */
+export type PathSegment = { kind: 'static'; value: string } | { kind: 'param'; name: string };
+
+/** A view with its path split into segments; `segments` is `null` without a path. */
+export type CompiledView = ExpertsView & { segments: PathSegment[] | null };
+
+// The parameters the library's own pages read from the URL.
+export const SESSION_PARAM = 'session';
+export const PLAYBOOK_PARAM = 'playbook';
+export const CASE_PARAM = 'case';
+export const CONSENT_REQUEST_PARAM = 'consent_request';
+
+const RESERVED_PARAMS: readonly string[] = [
+  SESSION_PARAM,
+  PLAYBOOK_PARAM,
+  CASE_PARAM,
+  CONSENT_REQUEST_PARAM,
+];
+
+const PARAM_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/** Splits `path` into segments; throws, naming `id`, on a malformed path. */
+export const compilePath = (id: string, path: string): PathSegment[] => {
+  if (!path.startsWith('/')) {
+    throw new Error(`View "${id}": path "${path}" must start with "/".`);
+  }
+  const parts = path.slice(1).split('/');
+  const segments: PathSegment[] = [];
+  const names = new Set<string>();
+  for (const part of parts) {
+    if (part === '') {
+      throw new Error(`View "${id}": path "${path}" has an empty segment.`);
+    }
+    if (!part.startsWith(':')) {
+      segments.push({ kind: 'static', value: part });
+      continue;
+    }
+    const name = part.slice(1);
+    if (!PARAM_NAME.test(name)) {
+      throw new Error(`View "${id}": path "${path}" has an invalid parameter name "${name}".`);
+    }
+    if (names.has(name)) {
+      throw new Error(`View "${id}": path "${path}" repeats the parameter "${name}".`);
+    }
+    if (RESERVED_PARAMS.includes(name)) {
+      throw new Error(
+        `View "${id}": the parameter "${name}" is reserved (${RESERVED_PARAMS.join(', ')}).`,
+      );
+    }
+    names.add(name);
+    segments.push({ kind: 'param', name });
+  }
+  return segments;
+};
+
+// The path's shape: every parameter is a wildcard.
+const shape = (segments: PathSegment[]) =>
+  segments.map((segment) => (segment.kind === 'param' ? ':' : `/${segment.value}`)).join('/');
+
+// Whether `segments` matches the literal path `path`.
+const matchesLiteral = (segments: PathSegment[], path: string) => {
+  const parts = path === '/' ? [] : path.slice(1).split('/');
+  return (
+    parts.length === segments.length &&
+    segments.every((segment, index) => segment.kind === 'param' || segment.value === parts[index])
+  );
+};
+
+/**
+ * Checks the app's views and compiles their paths; throws an Error naming the
+ * view on the first problem. `pages` are the library's own pages' paths,
+ * which no view may take.
+ */
+export const compileViews = (
+  views: readonly ExpertsView[],
+  pages: Record<string, string>,
+): CompiledView[] => {
+  const ids = new Set<string>();
+  const shapes = new Map<string, string>();
+  return views.map((view) => {
+    const { id } = view;
+    if (ids.has(id)) throw new Error(`View "${id}": another view has the same id.`);
+    ids.add(id);
+    if (!view.panel && !view.page) {
+      throw new Error(`View "${id}": give it a panel, a page or both.`);
+    }
+    if (view.path === undefined) {
+      if (view.page) throw new Error(`View "${id}": a view with a page needs a path.`);
+      return { ...view, segments: null };
+    }
+    const segments = compilePath(id, view.path);
+    for (const [name, path] of Object.entries(pages)) {
+      if (matchesLiteral(segments, path)) {
+        throw new Error(
+          `View "${id}": path "${view.path}" takes the library's ${name} page (${path}).`,
+        );
+      }
+    }
+    const key = shape(segments);
+    const other = shapes.get(key);
+    if (other !== undefined) {
+      throw new Error(`View "${id}": path "${view.path}" has the same shape as view "${other}".`);
+    }
+    shapes.set(key, id);
+    return { ...view, segments };
+  });
+};
+
+/** The view's parameters after its `parse`, or `null` when it rejects them. */
+export const parseViewParams = (view: ExpertsView, params: ViewParams): ViewParams | null => {
+  const own = { ...params };
+  return view.parse ? view.parse(own) : own;
+};
+
+/**
+ * The URL of the view's page with `params`: the path's parameters filled
+ * and encoded, the rest in the query sorted by name (but the library's own,
+ * such as `session`, which are dropped). `null` without a page,
+ * when a required parameter is missing or empty, or when `parse` rejects them.
+ */
+export const compiledViewHref = (view: CompiledView, params: ViewParams): string | null => {
+  if (!view.page || !view.segments) return null;
+  const parsed = parseViewParams(view, params);
+  if (!parsed) return null;
+  const used = new Set<string>();
+  const parts: string[] = [];
+  for (const segment of view.segments) {
+    if (segment.kind === 'static') {
+      parts.push(segment.value);
+      continue;
+    }
+    const value = parsed[segment.name];
+    if (!value) return null;
+    used.add(segment.name);
+    parts.push(encodeURIComponent(value));
+  }
+  // The library's own parameters never go in a view's query.
+  const search = Object.keys(parsed)
+    .filter((name) => !used.has(name) && !RESERVED_PARAMS.includes(name) && parsed[name])
+    .sort()
+    .map((name) => `${encodeURIComponent(name)}=${encodeURIComponent(parsed[name]!)}`)
+    .join('&');
+  return `/${parts.join('/')}${search ? `?${search}` : ''}`;
+};
