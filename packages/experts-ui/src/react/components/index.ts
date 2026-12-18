@@ -36,6 +36,8 @@ export { LocaleMenu, type LocaleMenuProps } from './LocaleMenu.js';
 export { LinkedAccounts, type LinkedAccountsProps } from './LinkedAccounts.js';
 export { DeleteAccount, type DeleteAccountProps } from './DeleteAccount.js';
 export { DeleteAccountLink, type DeleteAccountLinkProps } from './DeleteAccountLink.js';
+export { ViewPage, type ViewPageProps } from './ViewPage.js';
+export { NotFound, type NotFoundProps } from './NotFound.js';
 export {
   DEFAULT_CHAT_ERROR_MESSAGES,
   DEFAULT_CHAT_MESSAGES,

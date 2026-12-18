@@ -172,3 +172,76 @@ export const compiledViewHref = (view: CompiledView, params: ViewParams): string
     .join('&');
   return `/${parts.join('/')}${search ? `?${search}` : ''}`;
 };
+
+/** A view whose page a URL shows, with the params read from it. */
+export type ViewMatch = { view: CompiledView; params: ViewParams };
+
+/** A path without its trailing slashes; the root stays `/`. */
+export const trimPath = (path: string): string => path.replace(/\/+$/, '') || '/';
+
+// The path's segments, decoded; `null` when one is empty or not valid
+// percent-encoding, which no view matches.
+const decodePath = (pathname: string): string[] | null => {
+  const path = trimPath(pathname);
+  if (path === '/') return [];
+  const parts: string[] = [];
+  for (const part of path.slice(1).split('/')) {
+    if (part === '') return null;
+    try {
+      parts.push(decodeURIComponent(part));
+    } catch {
+      return null;
+    }
+  }
+  return parts;
+};
+
+// Whether `a` is more specific than `b`: at the first segment where they
+// differ, `a` is static and `b` a param.
+const moreSpecific = (a: PathSegment[], b: PathSegment[]) => {
+  for (let index = 0; index < a.length; index += 1) {
+    const one = a[index]!.kind;
+    const other = b[index]!.kind;
+    if (one !== other) return one === 'static';
+  }
+  return false;
+};
+
+/**
+ * The view whose page shows `pathname` with the query `search`, and its params
+ * after `parse`; `null` when none does. Only views with a page match. Each
+ * segment is decoded; an empty or malformed one matches nothing. A static
+ * segment beats a `:param`, whatever the views' order. The query's params,
+ * but the library's own and empty ones, are the view's optional params; a
+ * path param beats a query param of the same name. The most specific view
+ * owns the URL: when its `parse` rejects the params, nothing matches.
+ */
+export const matchView = (
+  views: readonly CompiledView[],
+  pathname: string,
+  search: URLSearchParams | string = '',
+): ViewMatch | null => {
+  const parts = decodePath(pathname);
+  if (!parts) return null;
+  let best: CompiledView | null = null;
+  for (const view of views) {
+    const { segments } = view;
+    if (!view.page || !segments || segments.length !== parts.length) continue;
+    const fits = segments.every(
+      (segment, index) => segment.kind === 'param' || segment.value === parts[index],
+    );
+    if (fits && (!best || moreSpecific(segments, best.segments!))) best = view;
+  }
+  if (!best) return null;
+  // A Map, so a name such as `__proto__` or `toString` is a param like any other.
+  const params = new Map<string, string>();
+  const query = typeof search === 'string' ? new URLSearchParams(search) : search;
+  for (const [name, value] of query) {
+    if (value && !RESERVED_PARAMS.includes(name) && !params.has(name)) params.set(name, value);
+  }
+  best.segments!.forEach((segment, index) => {
+    if (segment.kind === 'param') params.set(segment.name, parts[index]!);
+  });
+  const parsed = parseViewParams(best, Object.fromEntries(params));
+  return parsed ? { view: best, params: parsed } : null;
+};

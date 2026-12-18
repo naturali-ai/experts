@@ -1899,6 +1899,20 @@ describe('sign-in through a provider', () => {
     });
   });
 
+  it('returns to a view\'s page with its path and whole query', async () => {
+    const handler = withX();
+    const next = '/projects/p%201/runs?status=failed&after=2026-12-01';
+    const { flowCookie, returnUrl } = await start(handler, next);
+    replies.push(reply(200, expert()), reply(200, xSignIn));
+    const response = await handler.handler(
+      back(returnUrl, { status: 'connected', sign_in_code: 'sic_1' }, flowCookie),
+    );
+    expect(response.headers.get('location')).toBe(next);
+    const { flowCookie: again, returnUrl: returnAgain } = await start(handler, next);
+    const denied = await handler.handler(back(returnAgain, { status: 'denied' }, again));
+    expect(denied.headers.get('location')).toBe(`${next}&sign_in_error=OAUTH_DENIED`);
+  });
+
   it('refuses a return without the browser\'s nonce before calling naturali', async () => {
     const handler = withX();
     const { flowCookie, returnUrl } = await start(handler);

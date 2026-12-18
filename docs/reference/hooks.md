@@ -15,7 +15,7 @@ Everything `<ExpertsProvider>` holds; throws outside it
 | `sessions`                              | Their open sessions (`UseSessions`)                                                           |
 | `sessionId`, `session`                  | The open session; `null` is a new conversation                                                |
 | `selectSession(id)`                     | Opens a session, or a new conversation with `null`                                            |
-| `page`                                  | `chat`, `data` (`playbookId`, `caseId`), `mcp`, `accounts`, `delete-account` or `consent` (`requestId`), by the URL's path |
+| `page`                                  | `chat`, `data` (`playbookId`, `caseId`), `mcp`, `accounts`, `delete-account`, `view` (`viewId`, `params`), `not-found` or `consent` (`requestId`), by the URL ([paths](../guides/experts-app.md#paths)) |
 | `paths`                                 | Where each page lives: `{ chat, data, mcp, accounts, deleteAccount }`                         |
 | `openData(target?)`                     | Shows the person's data: one case, or every playbook                                          |
 | `openMcp()`                             | Shows how to connect an AI client                                                             |
@@ -32,7 +32,9 @@ Everything `<ExpertsProvider>` holds; throws outside it
 
 `<ExpertsProvider>` takes `basePath`, `sessionId` with `onSelectSession`,
 `onSignedIn`, `onSignedOut`, `views` ([views](../guides/layout.md#views))
-and `paths` ([paths](../guides/experts-app.md#paths)).
+and `paths` ([paths](../guides/experts-app.md#paths)). With `sessionId`, a
+path no page has is `chat`, not `not-found`: your routes render the chat
+([Compose your own page](../guides/compose.md)).
 
 ## `useSignIn(options?)`
 

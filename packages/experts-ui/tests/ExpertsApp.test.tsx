@@ -9,6 +9,8 @@ import {
   ExpertsProvider,
   SessionList,
   useExperts,
+  type ExpertsView,
+  type ViewParams,
 } from '../src/react/index.js';
 
 type Route = { status: number; body?: unknown } | (() => Response);
@@ -895,5 +897,142 @@ describe('deleting the account', () => {
     render(<ExpertsApp components={{ DeleteAccountLink: null }} />);
     expect(await screen.findByText('Ask anything to start.')).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Delete account', hidden: true })).toBeNull();
+  });
+});
+
+describe('view pages', () => {
+  const noRuns = { status: 200, body: { sessions: [], next_cursor: null } };
+
+  const RunsPage = ({ params }: { params: ViewParams }) => {
+    const { openView, openData, selectSession } = useExperts();
+    return (
+      <div>
+        <p>Runs of {params.project}</p>
+        <p>Status {params.status ?? 'any'}</p>
+        <button type="button" onClick={() => openView('report', { year: '2026' })}>
+          Report
+        </button>
+        <button type="button" onClick={() => openData()}>
+          Data
+        </button>
+        <button type="button" onClick={() => selectSession(null)}>
+          Chat
+        </button>
+      </div>
+    );
+  };
+  const ReportPage = ({ params }: { params: ViewParams }) => <p>Report of {params.year}</p>;
+
+  const views: ExpertsView[] = [
+    {
+      id: 'runs',
+      title: 'Runs',
+      path: '/projects/:project/runs',
+      page: RunsPage,
+      parse: (params) => (/^p_\w+$/.test(params.project ?? '') ? params : null),
+    },
+    { id: 'report', title: 'Report', path: '/reports/:year', page: ReportPage },
+  ];
+
+  const where = () => `${window.location.pathname}${window.location.search}`;
+
+  it('shows a view\'s page with its params, titled with the view', async () => {
+    window.history.replaceState(null, '', '/projects/p_1/runs/?status=failed&session=s_9');
+    routes['GET session'] = [signedIn];
+    routes['GET chat/sessions'] = [noRuns];
+    render(<ExpertsApp views={views} />);
+
+    expect(await screen.findByRole('heading', { name: 'Runs', level: 1 })).toBeTruthy();
+    expect(screen.getByText('Runs of p_1')).toBeTruthy();
+    expect(screen.getByText('Status failed')).toBeTruthy();
+    expect(screen.queryByText('Ask anything to start.')).toBeNull();
+  });
+
+  it('shows not found on a path no page has, and on params parse rejects, with a way back', async () => {
+    const user = userEvent.setup();
+    for (const path of ['/nowhere?utm=mail', '/projects/x/runs']) {
+      window.history.replaceState(null, '', path);
+      routes['GET session'] = [signedIn];
+      routes['GET chat/sessions'] = [noRuns];
+      const { unmount } = render(<ExpertsApp views={views} />);
+      expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeTruthy();
+      expect(screen.queryByText('Ask anything to start.')).toBeNull();
+      unmount();
+    }
+
+    routes['GET session'] = [signedIn];
+    routes['GET chat/sessions'] = [noRuns];
+    render(<ExpertsApp views={views} />);
+    await user.click(await screen.findByRole('link', { name: 'Back to the chat' }));
+    expect(where()).toBe('/');
+    expect(await screen.findByText('Ask anything to start.')).toBeTruthy();
+  });
+
+  it('shows the chat only at its own path', async () => {
+    window.history.replaceState(null, '', '/app/elsewhere');
+    routes['GET session'] = [signedIn];
+    routes['GET chat/sessions'] = [noRuns];
+    render(<ExpertsApp paths={{ chat: '/app' }} />);
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeTruthy();
+  });
+
+  it('leaves no view\'s params in the next view or the chat', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', '/projects/p_1/runs?status=failed&utm=mail');
+    routes['GET session'] = [signedIn];
+    routes['GET chat/sessions'] = [noRuns];
+    render(<ExpertsApp views={views} />);
+
+    await user.click(await screen.findByRole('button', { name: 'Report' }));
+    expect(where()).toBe('/reports/2026');
+    expect(await screen.findByText('Report of 2026')).toBeTruthy();
+
+    window.history.pushState(null, '', '/projects/p_1/runs?status=failed&utm=mail');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    await user.click(await screen.findByRole('button', { name: 'Chat' }));
+    expect(where()).toBe('/');
+
+    window.history.pushState(null, '', '/projects/p_1/runs?status=failed');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    routes['GET data/playbooks'] = [playbooks];
+    await user.click(await screen.findByRole('button', { name: 'Data' }));
+    expect(where()).toBe('/data');
+  });
+
+  it('comes back to the view\'s page after signing in by email', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', '/projects/p_1/runs?status=failed');
+    routes['GET session'] = [{ status: 200, body: { actor: null } }];
+    routes['POST sign-in/code'] = [{ status: 204 }];
+    routes['POST sign-in/verify'] = [signedIn];
+    routes['GET chat/sessions'] = [noRuns];
+    render(<ExpertsApp views={views} />);
+
+    await user.type(await screen.findByLabelText('Email'), 'ana@example.com{Enter}');
+    await user.type(await screen.findByLabelText('Code'), '482913{Enter}');
+    expect(await screen.findByText('Runs of p_1')).toBeTruthy();
+    expect(where()).toBe('/projects/p_1/runs?status=failed');
+  });
+
+  it('sends a view\'s path and query as next to a provider\'s sign-in', async () => {
+    const user = userEvent.setup();
+    const assign = vi.fn();
+    vi.stubGlobal('location', {
+      href: 'http://localhost/projects/p%201/runs?status=failed&after=2026-12-01',
+      pathname: '/projects/p%201/runs',
+      search: '?status=failed&after=2026-12-01',
+      assign,
+    });
+    routes['GET session'] = [
+      {
+        status: 200,
+        body: { actor: null, sign_in: { email: false, providers: [{ id: 'x', name: 'X' }] } },
+      },
+    ];
+    render(<ExpertsApp views={views} />);
+    await user.click(await screen.findByRole('button', { name: 'Continue with X' }));
+    expect(assign).toHaveBeenCalledWith(
+      `/api/experts/sign-in/oauth/x?next=${encodeURIComponent('/projects/p%201/runs?status=failed&after=2026-12-01')}`,
+    );
   });
 });

@@ -98,6 +98,9 @@ export const shellText = ({ t, locale }: Catalog): ShellMessages => {
       closed: t('experts.shell.statuses.closed'),
       expired: t('experts.shell.statuses.expired'),
     },
+    notFound: t('experts.shell.notFound'),
+    notFoundIntro: t('experts.shell.notFoundIntro'),
+    backToChat: t('experts.shell.backToChat'),
   };
 };
 

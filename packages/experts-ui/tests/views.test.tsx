@@ -8,7 +8,13 @@ import {
   type ExpertsView,
   type ViewParams,
 } from '../src/react/index.js';
-import { compileViews, compiledViewHref, parseViewParams } from '../src/react/views.js';
+import { readPage } from '../src/react/ExpertsProvider.js';
+import {
+  compileViews,
+  compiledViewHref,
+  matchView,
+  parseViewParams,
+} from '../src/react/views.js';
 
 const PAGES = {
   chat: '/',
@@ -155,6 +161,167 @@ describe('parseViewParams', () => {
   });
 });
 
+describe('matchView', () => {
+  const project = view('project', { path: '/projects/:project', page: Nothing });
+  const create = view('create', { path: '/projects/new', page: Nothing });
+  const match = (views: ExpertsView[], pathname: string, search: URLSearchParams | string = '') => {
+    const found = matchView(compileViews(views, PAGES), pathname, search);
+    return found ? { id: found.view.id, params: found.params } : null;
+  };
+
+  it('matches a view\'s path and reads its params', () => {
+    expect(match([runs], '/projects/p_1/runs')).toEqual({ id: 'runs', params: { project: 'p_1' } });
+    expect(match([runs], '/projects/p_1')).toBeNull();
+    expect(match([runs], '/projects/p_1/runs/more')).toBeNull();
+    expect(match([runs], '/teams/p_1/runs')).toBeNull();
+  });
+
+  it('matches only views with a page', () => {
+    expect(match([view('notes', { path: '/notes' })], '/notes')).toBeNull();
+  });
+
+  it('decodes each segment, and matches nothing on a malformed one', () => {
+    expect(match([runs], '/projects/a%20b%2Fc/runs')?.params).toEqual({ project: 'a b/c' });
+    expect(match([runs], '/projects/S%C3%A3o/runs')?.params).toEqual({ project: 'São' });
+    expect(match([runs], '/projects/%E0%A4%A/runs')).toBeNull();
+    expect(match([runs], '/projects/%/runs')).toBeNull();
+    const accents = view('reports', { path: '/relatórios', page: Nothing });
+    expect(match([accents], new URL('http://x/relatórios').pathname)?.id).toBe('reports');
+  });
+
+  it('matches nothing on an empty segment', () => {
+    expect(match([runs], '/projects//runs')).toBeNull();
+    expect(match([runs], '//projects/p/runs')).toBeNull();
+  });
+
+  it('trims trailing slashes', () => {
+    expect(match([runs], '/projects/p_1/runs/')?.params).toEqual({ project: 'p_1' });
+    expect(match([runs], '/projects/p_1/runs///')?.params).toEqual({ project: 'p_1' });
+  });
+
+  it('prefers a static segment to a param, in any order', () => {
+    expect(match([project, create], '/projects/new')?.id).toBe('create');
+    expect(match([create, project], '/projects/new')?.id).toBe('create');
+    expect(match([project, create], '/projects/p_1')).toEqual({
+      id: 'project',
+      params: { project: 'p_1' },
+    });
+    const a = view('a', { path: '/:team/runs/:id', page: Nothing });
+    const b = view('b', { path: '/:team/:kind/latest', page: Nothing });
+    expect(match([b, a], '/t/runs/latest')?.id).toBe('a');
+  });
+
+  it('takes the query as optional params, the path\'s first', () => {
+    expect(match([runs], '/projects/p_1/runs', '?status=failed&after=2026-12-01')?.params).toEqual({
+      project: 'p_1',
+      status: 'failed',
+      after: '2026-12-01',
+    });
+    expect(match([runs], '/projects/p_1/runs', 'project=p_2&q=S%C3%A3o+Paulo')?.params).toEqual({
+      project: 'p_1',
+      q: 'São Paulo',
+    });
+    expect(
+      match([runs], '/projects/p_1/runs', new URLSearchParams('status=a&status=b'))?.params,
+    ).toEqual({ project: 'p_1', status: 'a' });
+  });
+
+  it('leaves the library\'s own params and empty values out', () => {
+    expect(
+      match(
+        [runs],
+        '/projects/p_1/runs',
+        '?session=s&playbook=pb&case=c&consent_request=cr&status=',
+      )?.params,
+    ).toEqual({ project: 'p_1' });
+  });
+
+  it('keeps params named like an object\'s own keys', () => {
+    expect(
+      match([runs], '/projects/p_1/runs', '?toString=a&__proto__=b&constructor=c')?.params,
+    ).toEqual(Object.fromEntries([['project', 'p_1'], ['toString', 'a'], ['__proto__', 'b'], ['constructor', 'c']]));
+  });
+
+  it('applies parse, and matches nothing when it rejects', () => {
+    const parse = vi.fn((params: ViewParams) =>
+      /^p_\d+$/.test(params.project ?? '') ? { project: params.project! } : null,
+    );
+    const checked = { ...runs, parse };
+    expect(match([checked], '/projects/p_1/runs', '?junk=x')).toEqual({
+      id: 'runs',
+      params: { project: 'p_1' },
+    });
+    expect(parse).toHaveBeenCalledWith({ junk: 'x', project: 'p_1' });
+    expect(match([checked], '/projects/..%2Fetc/runs')).toBeNull();
+  });
+
+  it('gives the URL to the most specific view even when its parse rejects', () => {
+    const strict = { ...create, parse: () => null };
+    expect(match([project, strict], '/projects/new')).toBeNull();
+  });
+
+  it('reads back what viewHref writes', () => {
+    const params = { project: 'a b/c', q: 'São Paulo & co', status: 'failed' };
+    const url = new URL(href(runs, params)!, 'http://x');
+    expect(match([runs], url.pathname, url.searchParams)?.params).toEqual(params);
+  });
+});
+
+describe('readPage', () => {
+  const views = compileViews(
+    [runs, view('report', { path: '/reports/:year', page: Nothing, parse: (p) => (/^\d{4}$/.test(p.year ?? '') ? p : null) })],
+    PAGES,
+  );
+  const read = (location: string, paths = PAGES) => readPage(location, paths, views);
+
+  it('lets an AI client\'s request to connect win on any path', () => {
+    for (const path of ['/', '/data', '/projects/p/runs', '/nowhere']) {
+      expect(read(`${path}?consent_request=cr_1`)).toEqual({ kind: 'consent', requestId: 'cr_1' });
+    }
+  });
+
+  it('reads the library\'s pages', () => {
+    expect(read('/?session=s_1')).toEqual({ kind: 'chat' });
+    expect(read('/data?playbook=pb&case=c')).toEqual({ kind: 'data', playbookId: 'pb', caseId: 'c' });
+    expect(read('/data/')).toEqual({ kind: 'data', playbookId: null, caseId: null });
+    expect(read('/mcp')).toEqual({ kind: 'mcp' });
+    expect(read('/accounts')).toEqual({ kind: 'accounts' });
+    expect(read('/delete-account')).toEqual({ kind: 'delete-account' });
+  });
+
+  it('reads a view\'s page with its params', () => {
+    expect(read('/projects/p%201/runs?status=failed&session=s_1')).toEqual({
+      kind: 'view',
+      viewId: 'runs',
+      params: { project: 'p 1', status: 'failed' },
+    });
+  });
+
+  it('is not found on any other path, and on params parse rejects', () => {
+    expect(read('/nowhere')).toEqual({ kind: 'not-found' });
+    expect(read('/projects/p/runs/extra')).toEqual({ kind: 'not-found' });
+    expect(read('/reports/next')).toEqual({ kind: 'not-found' });
+    expect(read('//evil.example/x')).toEqual({ kind: 'not-found' });
+  });
+
+  it('shows the chat only at paths.chat', () => {
+    const paths = { ...PAGES, chat: '/app' };
+    expect(read('/app/', paths)).toEqual({ kind: 'chat' });
+    expect(read('/', paths)).toEqual({ kind: 'not-found' });
+    expect(read('/app/x', paths)).toEqual({ kind: 'not-found' });
+  });
+
+  it('is the chat on any other path where the app routes the chat itself', () => {
+    expect(readPage('/sessions/s_1', PAGES, views, 'chat')).toEqual({ kind: 'chat' });
+    expect(readPage('/reports/next', PAGES, views, 'chat')).toEqual({ kind: 'chat' });
+    expect(readPage('/reports/2026', PAGES, views, 'chat')).toEqual({
+      kind: 'view',
+      viewId: 'report',
+      params: { year: '2026' },
+    });
+  });
+});
+
 describe('the provider', () => {
   beforeEach(() => {
     window.history.replaceState(null, '', '/?session=sess_1');
@@ -174,6 +341,25 @@ describe('the provider', () => {
     ({ children }: { children: ReactNode }) => (
       <ExpertsProvider views={views}>{children}</ExpertsProvider>
     );
+
+  it('reads a path no page has as not found, or as the chat with sessionId', () => {
+    window.history.replaceState(null, '', '/sessions/s_1');
+    const own = renderHook(() => useExperts(), { wrapper: wrapper([runs]) });
+    expect(own.result.current.page).toEqual({ kind: 'not-found' });
+    own.unmount();
+    const routed = renderHook(() => useExperts(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <ExpertsProvider sessionId="s_1" onSelectSession={() => {}} views={[runs]}>
+          {children}
+        </ExpertsProvider>
+      ),
+    });
+    expect(routed.result.current.page).toEqual({ kind: 'chat' });
+    const pushState = vi.spyOn(window.history, 'pushState');
+    routed.result.current.selectSession('s_2');
+    expect(pushState).not.toHaveBeenCalled();
+    pushState.mockRestore();
+  });
 
   it('throws at startup on an invalid view', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});

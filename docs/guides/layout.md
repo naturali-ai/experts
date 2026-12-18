@@ -40,10 +40,10 @@ side panel is open, and the side panel takes no space while it is closed.
 The layout has two columns: **the sidebar**, which is the same on every page,
 and **main**, where the current page renders. A page owns all of main: its
 header, its columns and what opens beside it. The pages are the chat (the
-default, `/`), the person's data (`/data`) and the connections (`/mcp` and
-`/accounts`, one path per tab);
-`paths` moves them ([Paths](experts-app.md#paths)). Only the chat page has a
-header, details and a side panel.
+default, `/`), the person's data (`/data`), the connections (`/mcp` and
+`/accounts`, one path per tab), the pages of the app's views and "Page not
+found"; `paths` moves the library's pages ([Paths](experts-app.md#paths)).
+Only the chat page has a header, details and a side panel.
 
 On narrow screens the sidebar is a drawer, opened from a bar with `Brand`.
 Below 1100px wide, the details and the side panel open over the chat as
@@ -335,6 +335,10 @@ changes conversation.
 | `Mcp`           | The "AI assistants" tab of Connections (`/mcp`) | Leaves the tab out            |
 | `LinkedAccounts` | The "Accounts" tab of Connections (`/accounts`) | Leaves the tab out           |
 | `DeleteAccount` | Confirming the account's deletion (`/delete-account`) | Use `DeleteAccountLink: null` |
+| `NotFound`      | A path no page has, with a link back to the chat | Required                      |
+
+A view's page has no slot: it is the view's `page`
+([View pages](experts-app.md#view-pages)).
 
 Each takes all of main and has its own header. Replace one to change the
 whole page; a part of yours reads `page` from `useExperts()` for where the
