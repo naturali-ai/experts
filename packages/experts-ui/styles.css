@@ -1032,6 +1032,17 @@
   margin-left: auto;
 }
 
+/* A notice or an error straight in the page keeps the column, over its own `margin: 0`. */
+.experts-data__scroll > .experts-data__notice,
+.experts-data__scroll > .experts-data__error {
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.experts-data__scroll > .experts-data__error {
+  margin-bottom: 12px;
+}
+
 .experts-data__header {
   display: grid;
   gap: 6px;
