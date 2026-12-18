@@ -148,4 +148,22 @@ describe('linked accounts', () => {
     expect(screen.getByRole('tab', { name: 'Accounts' }).getAttribute('aria-selected')).toBe('true');
     expect(await screen.findByRole('button', { name: 'Link Discord' })).toBeTruthy();
   });
+
+  it("shows an Mcp of the app's own as a tab when the Expert serves no MCP server", async () => {
+    const user = userEvent.setup();
+    routes['GET accounts'] = [accounts([])];
+    routes['GET mcp'] = [{ status: 200, body: { mcp: null } }];
+    window.history.replaceState(null, '', '/mcp');
+    const OwnMcp = (props: { label?: string }) => (
+      <div role="tabpanel" aria-label={props.label}>
+        Our own server
+      </div>
+    );
+    render(<ExpertsApp components={{ Mcp: OwnMcp }} />);
+
+    expect(await screen.findByRole('tabpanel', { name: 'AI assistants' })).toBeTruthy();
+    await user.click(screen.getByRole('tab', { name: 'Accounts' }));
+    expect(window.location.pathname).toBe('/accounts');
+    expect(await screen.findByRole('button', { name: 'Link Discord' })).toBeTruthy();
+  });
 });

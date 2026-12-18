@@ -21,8 +21,9 @@ export type ConnectionsProps = {
 /**
  * The page of what the person connects to the Expert, one tab each: an AI
  * client (`paths.mcp`) and their accounts at other providers
- * (`paths.accounts`). A tab shows when the Expert offers it; the tab bar,
- * when it offers both.
+ * (`paths.accounts`). The AI tab shows when the Expert serves an MCP server or
+ * `components.Mcp` is the app's own; the accounts tab, when the handler offers
+ * a provider; the tab bar, when both show.
  */
 export const Connections = (props: ConnectionsProps) => {
   const experts = useExperts();
@@ -33,7 +34,11 @@ export const Connections = (props: ConnectionsProps) => {
   const AccountsPart =
     props.components?.LinkedAccounts === undefined ? LinkedAccounts : props.components.LinkedAccounts;
   const tabs = [
-    McpPart && mcp ? { kind: 'mcp' as const, label: text.mcpTab, open: experts.openMcp } : null,
+    // An `Mcp` of the app's own connects to its own server: a tab even when
+    // the Expert serves none.
+    McpPart && (mcp || McpPart !== Mcp)
+      ? { kind: 'mcp' as const, label: text.mcpTab, open: experts.openMcp }
+      : null,
     AccountsPart && providers.length
       ? { kind: 'accounts' as const, label: text.accountsTab, open: experts.openAccounts }
       : null,
