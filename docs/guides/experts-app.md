@@ -135,8 +135,12 @@ How to serve it:
   such as `app/app/[[...path]]/page.tsx` for `chat: '/app'`, does not reach a
   view at `/projects/:project`: give views paths under it too, or keep the
   route at the root. Routes of your own win over the catch-all.
-- **At the origin's root.** Paths are from the site's root and the app reads
-  `window.location` as is, so a Next.js `basePath` is not supported.
+- **Full paths.** The app reads `window.location` as is, so every path in
+  `paths`, every view's `path` and the handler's `basePath` are from the
+  origin's root. Under a Next.js `basePath`, include it in each one: with
+  `basePath: '/app'`, `chat: '/app'`, a view at `/app/organizations` and the
+  handler at `/app/api/experts`; the catch-all `app/[[...path]]/page.tsx`
+  then serves every path under `/app`.
 - **Rendered in the browser.** On a hard load the server renders only the
   loading state: it knows neither the person nor the URL's page. In the
   browser the app reads the URL and asks the handler who is signed in, then
