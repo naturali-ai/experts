@@ -13,6 +13,7 @@ Every route `createExpertsHandler` serves, under its `basePath` (default
 | `GET /sign-in/oauth/{id}?next=`    | Sends the browser to the provider through naturali                                           |
 | `GET /sign-in/oauth/{id}/callback` | naturali's return: opens the session and goes back to `next`                                 |
 | `POST /sign-out`                   | Clears the session cookie                                                                    |
+| `POST /account/delete`             | Deletes the person's account and clears the session cookie ([Deleting an account](../guides/handler.md#deleting-an-account)) |
 | `GET /session`                     | `{ actor: { id, email, name? } }` or `{ actor: null }`, with `sign_in: { email, providers }` |
 
 `next` is a same-site path, default `/`. With `signIn.email: false` the email
@@ -95,3 +96,4 @@ A client is `{ id, name, connected_at, last_used_at }`; another person's is
 | ------------------------- | ----------------------------------------------------------- |
 | `502 SIGN_IN_UNAVAILABLE` | Sign-in, while the Expert cannot be read or is not deployed |
 | `502 EXPERT_UNAVAILABLE`  | The chat, in the same case                                  |
+| `502 ACCOUNT_DELETION_UNAVAILABLE` | `onDeleteAccount` threw or naturali refused the deletion; nothing is signed out |

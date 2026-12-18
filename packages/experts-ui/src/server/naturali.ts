@@ -251,6 +251,12 @@ export const createNaturali = (args: { apiKey: string; projectId: string }) => {
           }),
         read: readOauthSignIn,
       }),
+    /** Deletes the actor and everything that belongs to it in the project. */
+    deleteActor: (actorId: string) =>
+      call({
+        run: () => client.actors.deleteActor({ path: { ...path, actor_id: actorId } }),
+        read: () => true as const,
+      }),
     refresh: (body: { refreshToken: string; actorId: string }) =>
       call({
         run: () =>

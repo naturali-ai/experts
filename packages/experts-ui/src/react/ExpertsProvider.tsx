@@ -26,7 +26,7 @@ export type ExpertsProviderProps = {
   onSelectSession?: (sessionId: string | null) => void;
   onSignedIn?: (actor: SignedInActor) => void;
   onSignedOut?: () => void;
-  /** Where each page lives; by default `/`, `/data` and `/mcp`. */
+  /** Where each page lives; by default `/`, `/data`, `/mcp` and `/delete-account`. */
   paths?: Partial<ExpertsPaths>;
   /** What the chat page's side panel can show. */
   panels?: ExpertsPanel[];
@@ -41,6 +41,8 @@ export type ExpertsPaths = {
   data: string;
   /** How to connect an AI client. */
   mcp: string;
+  /** Confirms deleting the person's account. */
+  deleteAccount: string;
 };
 
 /** Content the side panel shows beside the conversation. */
@@ -68,6 +70,7 @@ export type ExpertsPage =
   | { kind: 'chat' }
   | { kind: 'data'; playbookId: string | null; caseId: string | null }
   | { kind: 'mcp' }
+  | { kind: 'delete-account' }
   | { kind: 'consent'; requestId: string };
 
 export type ExpertsContextValue = {
@@ -91,6 +94,8 @@ export type ExpertsContextValue = {
   openData: (target?: { playbookId: string; caseId: string } | null) => void;
   /** Shows how to connect an AI client to the Expert's MCP server (`paths.mcp`). */
   openMcp: () => void;
+  /** Shows the page confirming the account's deletion (`paths.deleteAccount`). */
+  openDeleteAccount: () => void;
   /** Opens a new conversation whose first message is `message`, sent by the chat. */
   ask: (message: string) => void;
   /** The message `ask` left for the chat, handed over once. */
@@ -128,7 +133,12 @@ const PLAYBOOK = 'playbook';
 const CASE = 'case';
 const CONSENT_REQUEST = 'consent_request';
 
-const DEFAULT_PATHS: ExpertsPaths = { chat: '/', data: '/data', mcp: '/mcp' };
+const DEFAULT_PATHS: ExpertsPaths = {
+  chat: '/',
+  data: '/data',
+  mcp: '/mcp',
+  deleteAccount: '/delete-account',
+};
 
 /** A path without its trailing slashes; the root stays `/`. */
 const trimPath = (path: string) => path.replace(/\/+$/, '') || '/';
@@ -157,6 +167,7 @@ const readPage = (location: string, paths: ExpertsPaths): ExpertsPage => {
   if (requestId) return { kind: 'consent', requestId };
   const path = trimPath(url.pathname);
   if (path === paths.mcp) return { kind: 'mcp' };
+  if (path === paths.deleteAccount) return { kind: 'delete-account' };
   if (path !== paths.data) return { kind: 'chat' };
   const playbookId = url.searchParams.get(PLAYBOOK);
   const caseId = url.searchParams.get(CASE);
@@ -192,8 +203,9 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       chat: trimPath(own?.chat ?? DEFAULT_PATHS.chat),
       data: trimPath(own?.data ?? DEFAULT_PATHS.data),
       mcp: trimPath(own?.mcp ?? DEFAULT_PATHS.mcp),
+      deleteAccount: trimPath(own?.deleteAccount ?? DEFAULT_PATHS.deleteAccount),
     }),
-    [own?.chat, own?.data, own?.mcp],
+    [own?.chat, own?.data, own?.mcp, own?.deleteAccount],
   );
   const location = useSyncExternalStore(subscribe, readLocation, () => paths.chat);
   const fromUrl = useMemo(
@@ -241,6 +253,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
   );
 
   const openMcp = useCallback(() => navigate(paths.mcp, {}), [paths]);
+  const openDeleteAccount = useCallback(() => navigate(paths.deleteAccount, {}), [paths]);
 
   const asked = useRef<string | null>(null);
   const ask = useCallback(
@@ -287,6 +300,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       paths,
       openData,
       openMcp,
+      openDeleteAccount,
       ask,
       takeAsked,
       query,
@@ -306,6 +320,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       detailsOpen,
       openData,
       openMcp,
+      openDeleteAccount,
       openPanel,
       page,
       panels,

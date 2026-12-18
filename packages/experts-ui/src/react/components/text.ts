@@ -2,6 +2,7 @@ import type { Catalog } from './catalog/index.js';
 import type {
   ChatMessages,
   DataMessages,
+  DeleteAccountMessages,
   ErrorMessages,
   McpConsentMessages,
   McpMessages,
@@ -239,4 +240,14 @@ export const consentText = ({ t }: Catalog): McpConsentMessages => ({
   gone: t('experts.consent.gone'),
   unavailable: t('experts.consent.unavailable'),
   failed: t('experts.consent.failed'),
+});
+
+export const deleteAccountText = ({ t }: Catalog): DeleteAccountMessages => ({
+  link: t('experts.deleteAccount.link'),
+  title: t('experts.deleteAccount.title'),
+  intro: t('experts.deleteAccount.intro'),
+  confirm: t('experts.deleteAccount.confirm'),
+  deleting: t('experts.deleteAccount.deleting'),
+  cancel: t('experts.deleteAccount.cancel'),
+  failed: t('experts.deleteAccount.failed'),
 });

@@ -112,19 +112,21 @@ one open is marked current; choosing one opens it in the chat.
 The person and their settings, at the bottom of the sidebar. The menu opens
 upwards.
 
-- **Default:** the person's email, then `McpLink`, `LocaleMenu` and "Sign
-  out".
+- **Default:** the person's email, then `McpLink`, `LocaleMenu`,
+  `DeleteAccountLink` and "Sign out".
 - **Use it** to add a setting. A replacement receives `children` (the
-  `McpLink` and `LocaleMenu` parts) and should render them; items in the
+  `McpLink`, `LocaleMenu` and `DeleteAccountLink` parts) and should render
+  them; items in the
   default take the `experts-menu__item` class.
 - **`null`** leaves the menu out, and with it signing out.
 
-Two slots live inside it:
+Three slots live inside it:
 
-| Slot         | Default                                                       | `null`                  |
-| ------------ | ------------------------------------------------------------- | ----------------------- |
-| `McpLink`    | "Connect an AI" (`/mcp`), only when the Expert declares `mcp` | Leaves the MCP page out |
-| `LocaleMenu` | The language switch                                           | Leaves it out           |
+| Slot                | Default                                                       | `null`                       |
+| ------------------- | ------------------------------------------------------------- | ---------------------------- |
+| `McpLink`           | "Connect an AI" (`/mcp`), only when the Expert declares `mcp` | Leaves the MCP page out      |
+| `LocaleMenu`        | The language switch                                           | Leaves it out                |
+| `DeleteAccountLink` | "Delete account" (`/delete-account`)                          | Leaves account deletion out  |
 
 ## Main: the chat page
 
@@ -252,10 +254,11 @@ stays open when the person changes conversation.
 
 ## Main: the other pages
 
-| Slot   | Page                        | `null`               |
-| ------ | --------------------------- | -------------------- |
-| `Data` | The person's data (`/data`) | Use `DataLink: null` |
-| `Mcp`  | Connecting an AI (`/mcp`)   | Use `McpLink: null`  |
+| Slot            | Page                                            | `null`                        |
+| --------------- | ----------------------------------------------- | ----------------------------- |
+| `Data`          | The person's data (`/data`)                     | Use `DataLink: null`          |
+| `Mcp`           | Connecting an AI (`/mcp`)                       | Use `McpLink: null`           |
+| `DeleteAccount` | Confirming the account's deletion (`/delete-account`) | Use `DeleteAccountLink: null` |
 
 Each takes all of main and has its own header. Replace one to change the
 whole page; a part of yours reads `page` from `useExperts()` for where the

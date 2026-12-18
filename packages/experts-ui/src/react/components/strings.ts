@@ -6,6 +6,7 @@ import { catalogFor, type Catalog } from './catalog/index.js';
 import type {
   ChatMessages,
   DataMessages,
+  DeleteAccountMessages,
   ErrorMessages,
   LocaleMessages,
   McpConsentMessages,
@@ -13,7 +14,17 @@ import type {
   ShellMessages,
   SignInMessages,
 } from './messages.js';
-import { chatErrors, chatText, consentText, dataText, mcpText, shellText, signInErrors, signInText } from './text.js';
+import {
+  chatErrors,
+  chatText,
+  consentText,
+  dataText,
+  deleteAccountText,
+  mcpText,
+  shellText,
+  signInErrors,
+  signInText,
+} from './text.js';
 
 /** The app's messages by locale, over the shipped catalogs. */
 export const MessagesContext = createContext<LocaleMessages | undefined>(undefined);
@@ -35,6 +46,8 @@ export const useShellText = (own?: Partial<ShellMessages>) => usePart(shellText,
 export const useDataText = (own?: Partial<DataMessages>) => usePart(dataText, own);
 export const useMcpText = (own?: Partial<McpMessages>) => usePart(mcpText, own);
 export const useConsentText = (own?: Partial<McpConsentMessages>) => usePart(consentText, own);
+export const useDeleteAccountText = (own?: Partial<DeleteAccountMessages>) =>
+  usePart(deleteAccountText, own);
 
 export const useChatText = (own?: Partial<ChatMessages>, ownErrors?: Partial<ErrorMessages>) => ({
   text: usePart(chatText, own),

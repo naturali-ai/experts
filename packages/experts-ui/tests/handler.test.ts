@@ -1970,3 +1970,103 @@ describe('sign-in through a provider', () => {
     });
   });
 });
+
+describe('account deletion', () => {
+  const deleted = {
+    actor_id: 'actor_ana',
+    deleted: { playbook_cases: 1, sessions: 2, memories: 3 },
+  };
+  const actorDelete = {
+    url: `${NATURALI}/actors/actor_ana`,
+    method: 'DELETE',
+    authorization: `Bearer ${API_KEY}`,
+    body: undefined,
+  };
+  const expectCleared = (response: Response) => {
+    const cleared = response.headers.get('set-cookie') ?? '';
+    expect(cleared).toMatch(/^experts_session=; /);
+    expect(cleared).toContain('Max-Age=0');
+  };
+
+  it('deletes the person’s actor with the project key and signs them out', async () => {
+    const { cookie, handler } = await verify();
+    calls = [];
+    replies.push(reply(200, deleted));
+    const response = await handler.handler(post('account/delete', {}, cookie));
+    expect(response.status).toBe(204);
+    expect(calls).toEqual([actorDelete]);
+    expectCleared(response);
+  });
+
+  it('runs onDeleteAccount first, while the actor still exists', async () => {
+    const seen: { actorId: string; callsBefore: number }[] = [];
+    const handler = createExpertsHandler({
+      ...config,
+      onDeleteAccount: async (event) => {
+        seen.push({ actorId: event.actorId, callsBefore: calls.length });
+      },
+    });
+    const { cookie } = await verify(handler);
+    calls = [];
+    replies.push(reply(200, deleted));
+    const response = await handler.handler(post('account/delete', {}, cookie));
+    expect(response.status).toBe(204);
+    expect(seen).toEqual([{ actorId: 'actor_ana', callsBefore: 0 }]);
+    expect(calls).toEqual([actorDelete]);
+  });
+
+  it('deletes nothing and keeps the session when onDeleteAccount throws', async () => {
+    const handler = createExpertsHandler({
+      ...config,
+      onDeleteAccount: async () => {
+        throw new Error('store down');
+      },
+    });
+    const { cookie } = await verify(handler);
+    calls = [];
+    const response = await handler.handler(post('account/delete', {}, cookie));
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({ error: { code: 'ACCOUNT_DELETION_UNAVAILABLE' } });
+    expect(calls).toEqual([]);
+    expect(response.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('keeps the session and logs when naturali refuses the deletion', async () => {
+    const { cookie, handler } = await verify();
+    replies.push(refusal(403, 'FORBIDDEN'));
+    const response = await handler.handler(post('account/delete', {}, cookie));
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({ error: { code: 'ACCOUNT_DELETION_UNAVAILABLE' } });
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(console.error).toHaveBeenCalled();
+  });
+
+  it('signs the person out when their actor is already gone', async () => {
+    const { cookie, handler } = await verify();
+    replies.push(refusal(404, 'RESOURCE_NOT_FOUND'));
+    const response = await handler.handler(post('account/delete', {}, cookie));
+    expect(response.status).toBe(204);
+    expectCleared(response);
+  });
+
+  it('answers 401 signed out, calling nothing', async () => {
+    const onDeleteAccount = vi.fn(async () => undefined);
+    const handler = createExpertsHandler({ ...config, onDeleteAccount });
+    const response = await handler.handler(post('account/delete', {}));
+    expect(response.status).toBe(401);
+    expect(calls).toEqual([]);
+    expect(onDeleteAccount).not.toHaveBeenCalled();
+  });
+
+  it('signs out with a cleared cookie, not a refreshed one', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { cookie, handler } = await verify();
+    vi.setSystemTime(Date.now() + 601 * 1000);
+    calls = [];
+    replies.push(reply(200, signIn(2)), reply(200, deleted));
+    const response = await handler.handler(post('account/delete', {}, cookie));
+    expect(response.status).toBe(204);
+    expect(calls[1]).toEqual(actorDelete);
+    expect(response.headers.get('set-cookie') ?? '').toMatch(/^experts_session=; /);
+  });
+});
