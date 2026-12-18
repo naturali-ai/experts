@@ -189,6 +189,18 @@ export type McpMessages = {
 
 
 
+/** The account menu item and the page confirming the account's deletion. */
+export type DeleteAccountMessages = {
+  /** The menu item. */
+  link: string;
+  title: string;
+  intro: string;
+  confirm: string;
+  deleting: string;
+  cancel: string;
+  failed: string;
+};
+
 /** The card where the person allows an AI client to connect as them. */
 export type McpConsentMessages = {
   title: (client: string) => string;

@@ -98,6 +98,7 @@ describe('locales', () => {
     await user.click(screen.getByRole('menuitemradio', { name: 'Português (Brasil)', hidden: true }));
 
     expect(await screen.findByText('Nenhuma conversa ainda.')).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Excluir conta', hidden: true })).toBeTruthy();
     expect(document.cookie).toContain('experts_locale=pt-BR');
   });
 

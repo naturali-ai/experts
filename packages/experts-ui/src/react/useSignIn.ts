@@ -39,6 +39,8 @@ export type UseSignIn = {
   verifyCode: (code: string) => Promise<boolean>;
   changeEmail: () => void;
   signOut: () => Promise<void>;
+  /** Deletes the person's account and everything that belongs to it, then signs them out. */
+  deleteAccount: () => Promise<boolean>;
 };
 
 type ActorBody = { actor: SignedInActor | null };
@@ -178,6 +180,21 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
     callbacks.current.onSignedOut?.();
   }, [basePath]);
 
+  const deleteAccount = useCallback(async () => {
+    setPending(true);
+    setError(null);
+    const result = await callExperts<void>({ basePath, path: 'account/delete', method: 'POST' });
+    setPending(false);
+    if (!result.ok) {
+      setError(result.error);
+      return false;
+    }
+    setActor(null);
+    setStatus('signed-out');
+    callbacks.current.onSignedOut?.();
+    return true;
+  }, [basePath]);
+
   return {
     status,
     email,
@@ -191,5 +208,6 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
     verifyCode,
     changeEmail,
     signOut,
+    deleteAccount,
   };
 };

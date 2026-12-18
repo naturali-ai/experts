@@ -25,6 +25,7 @@ export const { GET, POST } = experts;
 | `expertId`      | The Expert people talk to (`exp_…`)                         |
 | `signIn`        | The sign-in methods ([Sign-in](sign-in.md))               |
 | `onSignIn`      | Runs after every sign-in, before the cookie is set          |
+| `onDeleteAccount` | Runs when a person deletes their account, before naturali deletes it ([below](#deleting-an-account)) |
 | `basePath`      | Where it is mounted; default `/api/experts`                 |
 | `publicUrl`     | The origin people reach the app at; default `request.url`'s |
 | `audience`      | The access token's `aud`; default `https://api.naturali.ai` |
@@ -59,6 +60,7 @@ minute.
 | Call                                                     | Credential                |
 | -------------------------------------------------------- | ------------------------- |
 | Sign-in, reading the Expert and its playbook definitions | The project key           |
+| Deleting the person's actor                              | The project key           |
 | The chat, the person's cases and decisions, MCP consent  | The person's access token |
 
 So naturali answers `404` for a session or a case that is not the person's.
@@ -71,10 +73,33 @@ the next request reads it again.
 A key bounded by policies needs `experts:GetExpert`,
 `actor-auth:SendActorSignInCode`, `actor-auth:VerifyActorSignInCode`,
 `actors:ListActors`, `actors:GetActor`, `actors:CreateActor`,
-`actors:CreateActorToken` and `actors:RefreshActorToken`, and every grant the
+`actors:CreateActorToken`, `actors:RefreshActorToken` and `actors:DeleteActor`,
+and every grant the
 Expert's actor policy carries. A project that caps actor tokens
 ([`actor_policy_ids`](https://naturali.ai/docs/modules/projects#capping-actor-tokens))
 must allow the actor policy.
+
+## Deleting an account
+
+`POST /account/delete` deletes the signed-in person's account, in order:
+
+1. `onDeleteAccount({ actorId })`, for what the app keeps for the person
+   outside naturali. It runs while the actor still exists; a throw deletes
+   nothing and answers `502 ACCOUNT_DELETION_UNAVAILABLE`.
+2. naturali deletes the actor and everything that belongs to it
+   ([Deleting](https://naturali.ai/docs/modules/actors#deleting)). An actor
+   already gone counts as deleted; any other refusal is logged and answers
+   `502 ACCOUNT_DELETION_UNAVAILABLE`, and the person stays signed in.
+3. The session cookie is cleared.
+
+```ts
+const experts = createExpertsHandler({
+  // …
+  onDeleteAccount: async ({ actorId }) => {
+    await db.subscriptions.deleteMany({ actorId });
+  },
+});
+```
 
 ## Guard your own routes
 

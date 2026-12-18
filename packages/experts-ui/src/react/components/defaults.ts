@@ -1,5 +1,15 @@
 import { catalogFor } from './catalog/index.js';
-import { chatErrors, chatText, consentText, dataText, mcpText, shellText, signInErrors, signInText } from './text.js';
+import {
+  chatErrors,
+  chatText,
+  consentText,
+  dataText,
+  deleteAccountText,
+  mcpText,
+  shellText,
+  signInErrors,
+  signInText,
+} from './text.js';
 
 const en = catalogFor('en');
 
@@ -12,3 +22,4 @@ export const DEFAULT_SHELL_MESSAGES = shellText(en);
 export const DEFAULT_DATA_MESSAGES = dataText(en);
 export const DEFAULT_MCP_MESSAGES = mcpText(en);
 export const DEFAULT_MCP_CONSENT_MESSAGES = consentText(en);
+export const DEFAULT_DELETE_ACCOUNT_MESSAGES = deleteAccountText(en);

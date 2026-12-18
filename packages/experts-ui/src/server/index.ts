@@ -1,6 +1,7 @@
 export {
   createExpertsHandler,
   type Actor,
+  type DeleteAccountEvent,
   type ExpertsConfig,
   type ExpertsHandler,
 } from './handler.js';

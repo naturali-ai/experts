@@ -61,7 +61,15 @@ export type ExpertsConfig = {
    * keeps for the person. A throw refuses the sign-in.
    */
   onSignIn?: (event: SignInEvent) => Promise<void>;
+  /**
+   * Runs when a person deletes their account, before naturali deletes their
+   * actor and everything that belongs to it: erase what the app keeps for
+   * them outside naturali. A throw refuses the deletion.
+   */
+  onDeleteAccount?: (event: DeleteAccountEvent) => Promise<void>;
 };
+
+export type DeleteAccountEvent = { actorId: string };
 
 export type Actor = { actorId: string; accessToken: string };
 
@@ -187,6 +195,13 @@ const readOrigin = (publicUrl: string): string => {
   return url.origin;
 };
 
+const deletionUnavailable = () =>
+  errorResponse({
+    status: 502,
+    code: 'ACCOUNT_DELETION_UNAVAILABLE',
+    message: 'Your account could not be deleted right now.',
+  });
+
 const invalid = (message: string) =>
   errorResponse({ status: 400, code: 'VALIDATION_FAILED', message });
 
@@ -211,6 +226,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   const cookieName = config.cookieName ?? 'experts_session';
   const secureCookie = config.secureCookie ?? true;
   const onSignIn = config.onSignIn ?? (async () => {});
+  const onDeleteAccount = config.onDeleteAccount ?? (async () => {});
   const naturali = createNaturali({ apiKey: config.apiKey, projectId: config.projectId });
   const sessions = createSessionStore({
     secret: config.sessionSecret,
@@ -315,6 +331,34 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   const signOut = async (request: Request) => {
     const body = await readJson(request);
     if (body instanceof Response) return body;
+    return json({ status: 204, headers: { 'Set-Cookie': sessions.clearCookie() } });
+  };
+
+  // The cookie is cleared, never refreshed: the actor it names is gone.
+  const deleteAccount = async (request: Request) => {
+    const body = await readJson(request);
+    if (body instanceof Response) return body;
+    const session = await sessions.getSession(request);
+    if (!session.signedIn) {
+      return withCookie(
+        errorResponse({ status: 401, code: 'UNAUTHENTICATED', message: 'Sign in first.' }),
+        session.setCookie,
+      );
+    }
+    const kept = (response: Response) => withCookie(response, session.setCookie);
+    try {
+      await onDeleteAccount({ actorId: session.actorId });
+    } catch (error) {
+      console.error('experts-ui: onDeleteAccount failed', error);
+      return kept(deletionUnavailable());
+    }
+    const deleted = await naturali.deleteActor(session.actorId);
+    if (!deleted.ok && deleted.refusal.status !== 404) {
+      console.error(
+        `experts-ui: naturali refused an actor deletion (${deleted.refusal.status} ${deleted.refusal.code})`,
+      );
+      return kept(deletionUnavailable());
+    }
     return json({ status: 204, headers: { 'Set-Cookie': sessions.clearCookie() } });
   };
 
@@ -440,6 +484,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     ...(emailSignIn ? { 'sign-in/code': { POST: sendCode }, 'sign-in/verify': { POST: verifyCode } } : {}),
     ...oauthSignIn.routes,
     'sign-out': { POST: signOut },
+    'account/delete': { POST: deleteAccount },
     session: { GET: readSession },
     ...chatRoutes,
     ...createDataRoutes({

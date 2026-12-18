@@ -24,8 +24,8 @@ import '@naturali/experts-ui/styles.css';
   details and a side panel for the app's panels. On narrow screens the
   sidebar, the details and the side panel are drawers.
 - **Each page has its path**, so a page can be linked to and reloaded: the
-  chat at `/`, the person's data at `/data`, connecting an AI at `/mcp`
-  ([Paths](#paths)).
+  chat at `/`, the person's data at `/data`, connecting an AI at `/mcp`,
+  deleting the account at `/delete-account` ([Paths](#paths)).
 - **The open session** is the chat's `?session=`, so a session can be linked
   to. The first message of a new conversation names it.
 
@@ -50,6 +50,13 @@ An answer changed in a conversation since the page read it is
 Expert from an MCP client, and the clients the person connected. It is there
 only when the Expert declares `mcp` ([Connect an AI](https://naturali.ai/experts/docs/connect-an-ai)).
 
+### Delete account
+
+"Delete account" in the account menu (`/delete-account`) asks the person to
+confirm. Confirming runs the app's `onDeleteAccount`, then deletes their actor
+and everything that belongs to it in naturali, and signs them out
+([The handler](handler.md#deleting-an-account)).
+
 ## Paths
 
 `paths` moves any page; a path is from the site's root, and a page left out
@@ -57,7 +64,12 @@ keeps its default.
 
 ```tsx
 <ExpertsApp
-  paths={{ chat: '/app', data: '/app/my-data', mcp: '/app/connect' }}
+  paths={{
+    chat: '/app',
+    data: '/app/my-data',
+    mcp: '/app/connect',
+    deleteAccount: '/app/delete',
+  }}
 />
 ```
 

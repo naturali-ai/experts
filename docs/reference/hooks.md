@@ -15,10 +15,11 @@ Everything `<ExpertsProvider>` holds; throws outside it
 | `sessions`                              | Their open sessions (`UseSessions`)                                                           |
 | `sessionId`, `session`                  | The open session; `null` is a new conversation                                                |
 | `selectSession(id)`                     | Opens a session, or a new conversation with `null`                                            |
-| `page`                                  | `chat`, `data` (`playbookId`, `caseId`), `mcp` or `consent` (`requestId`), by the URL's path  |
-| `paths`                                 | Where each page lives: `{ chat, data, mcp }`                                                  |
+| `page`                                  | `chat`, `data` (`playbookId`, `caseId`), `mcp`, `delete-account` or `consent` (`requestId`), by the URL's path |
+| `paths`                                 | Where each page lives: `{ chat, data, mcp, deleteAccount }`                                   |
 | `openData(target?)`                     | Shows the person's data: one case, or every playbook                                          |
 | `openMcp()`                             | Shows how to connect an AI client                                                             |
+| `openDeleteAccount()`                   | Shows the page confirming the account's deletion                                              |
 | `ask(message)`                          | Opens a new conversation whose first message the chat sends                                   |
 | `query`, `setQuery`                     | The session search                                                                            |
 | `detailsOpen`, `setDetailsOpen(open)`   | Whether the chat page shows the session's details                                             |
@@ -39,6 +40,7 @@ and `paths` ([paths](../guides/experts-app.md#paths)).
 | `sendCode(email)`, `resendCode()`, `verifyCode(code)` | The email steps                           |
 | `continueWith(providerId)`                            | Sends the browser to a provider           |
 | `changeEmail()`, `signOut()`                          |                                           |
+| `deleteAccount()`                                     | Deletes the account and signs out; `true` once deleted |
 | `pending`, `error`                                    |                                           |
 
 ## `useChat(options?)`

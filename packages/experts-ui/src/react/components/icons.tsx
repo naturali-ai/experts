@@ -36,6 +36,12 @@ export const LogoutIcon = () => (
   </svg>
 );
 
+export const TrashIcon = () => (
+  <svg {...base}>
+    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+  </svg>
+);
+
 export const MenuIcon = () => (
   <svg {...base}>
     <path d="M4 7h16M4 12h16M4 17h16" />

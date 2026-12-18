@@ -824,3 +824,76 @@ describe('the data page', () => {
     expect(screen.queryByRole('button', { name: 'Your data' })).toBeNull();
   });
 });
+
+describe('deleting the account', () => {
+  const noSessions = { status: 200, body: { sessions: [], next_cursor: null } };
+
+  it('opens a confirm page from the account menu, and cancelling goes back to the chat', async () => {
+    const user = userEvent.setup();
+    routes['GET session'] = [signedIn];
+    routes['GET chat/sessions'] = [noSessions];
+    render(<ExpertsApp />);
+    await screen.findByText('No conversations yet.');
+
+    await user.click(screen.getByRole('menuitem', { name: 'Delete account', hidden: true }));
+    expect(window.location.pathname).toBe('/delete-account');
+    expect(await screen.findByRole('heading', { name: 'Delete your account' })).toBeTruthy();
+    expect(called()).not.toContain('POST account/delete');
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(window.location.pathname).toBe('/');
+    expect(await screen.findByText('Ask anything to start.')).toBeTruthy();
+  });
+
+  it('deletes the account on confirming and signs the person out', async () => {
+    const user = userEvent.setup();
+    const onSignedOut = vi.fn();
+    window.history.replaceState(null, '', '/delete-account');
+    routes['GET session'] = [signedIn];
+    routes['GET chat/sessions'] = [noSessions];
+    routes['POST account/delete'] = [{ status: 204 }];
+    render(<ExpertsApp onSignedOut={onSignedOut} />);
+
+    await user.click(await screen.findByRole('button', { name: 'Delete my account' }));
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy();
+    expect(called()).toContain('POST account/delete');
+    expect(onSignedOut).toHaveBeenCalledTimes(1);
+    expect(window.location.pathname).toBe('/');
+  });
+
+  it('says when the account could not be deleted and keeps the person signed in', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', '/delete-account');
+    routes['GET session'] = [signedIn];
+    routes['GET chat/sessions'] = [noSessions];
+    routes['POST account/delete'] = [
+      {
+        status: 502,
+        body: { error: { code: 'ACCOUNT_DELETION_UNAVAILABLE', message: 'unavailable' } },
+      },
+    ];
+    render(<ExpertsApp />);
+
+    await user.click(await screen.findByRole('button', { name: 'Delete my account' }));
+    expect(
+      await screen.findByText('Your account could not be deleted. Try again later.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull();
+  });
+
+  it('puts the confirm page on the path the app gives it, and leaves it out with its link', async () => {
+    window.history.replaceState(null, '', '/app/bye');
+    routes['GET session'] = [signedIn];
+    routes['GET chat/sessions'] = [noSessions];
+    const { unmount } = render(<ExpertsApp paths={{ chat: '/app', deleteAccount: '/app/bye' }} />);
+    expect(await screen.findByRole('heading', { name: 'Delete your account' })).toBeTruthy();
+    unmount();
+
+    window.history.replaceState(null, '', '/delete-account');
+    routes['GET session'] = [signedIn];
+    routes['GET chat/sessions'] = [noSessions];
+    render(<ExpertsApp components={{ DeleteAccountLink: null }} />);
+    expect(await screen.findByText('Ask anything to start.')).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Delete account', hidden: true })).toBeNull();
+  });
+});

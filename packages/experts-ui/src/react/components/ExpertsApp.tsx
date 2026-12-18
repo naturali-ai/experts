@@ -12,6 +12,8 @@ import { ChatHeader } from './ChatHeader.js';
 import { ChatPage } from './ChatPage.js';
 import { Data } from './Data.js';
 import { DataLink } from './DataLink.js';
+import { DeleteAccount } from './DeleteAccount.js';
+import { DeleteAccountLink } from './DeleteAccountLink.js';
 import { Mcp } from './Mcp.js';
 import { McpConsentPage } from './McpConsentPage.js';
 import { McpLink } from './McpLink.js';
@@ -43,10 +45,14 @@ export type ExpertsAppComponents = ChatPageComponents & {
   LocaleMenu: ComponentType | null;
   /** The account menu item opening `Mcp`; `null` leaves the MCP page out. */
   McpLink: ComponentType | null;
+  /** The account menu item opening `DeleteAccount`; `null` leaves account deletion out. */
+  DeleteAccountLink: ComponentType | null;
   /** The person's data in the Expert's playbooks, in place of the chat. */
   Data: ComponentType;
   /** How to connect an AI client to the Expert's MCP server, in place of the chat. */
   Mcp: ComponentType;
+  /** Confirms deleting the person's account, in place of the chat. */
+  DeleteAccount: ComponentType;
   /**
    * In place of the shell on `?consent_request=`: the person allows or refuses
    * an AI client; `null` leaves it out.
@@ -80,6 +86,7 @@ const DEFAULT_COMPONENTS: ExpertsAppComponents = {
   AccountMenu,
   LocaleMenu,
   McpLink,
+  DeleteAccountLink,
   ChatHeader,
   Chat,
   MessageContent,
@@ -87,6 +94,7 @@ const DEFAULT_COMPONENTS: ExpertsAppComponents = {
   SidePanel,
   Data,
   Mcp,
+  DeleteAccount,
   McpConsentPage,
 };
 
@@ -117,10 +125,13 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
   }
   const data = page.kind === 'data' && parts.DataLink !== null;
   const mcp = page.kind === 'mcp' && parts.McpLink !== null;
+  const deleteAccount = page.kind === 'delete-account' && parts.DeleteAccountLink !== null;
   const main = data ? (
     <parts.Data />
   ) : mcp ? (
     <parts.Mcp />
+  ) : deleteAccount ? (
+    <parts.DeleteAccount />
   ) : (
     <ChatPage
       components={{
@@ -145,6 +156,7 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
             <parts.AccountMenu>
               {parts.McpLink ? <parts.McpLink /> : null}
               {parts.LocaleMenu ? <parts.LocaleMenu /> : null}
+              {parts.DeleteAccountLink ? <parts.DeleteAccountLink /> : null}
             </parts.AccountMenu>
           ) : null}
         </>
@@ -157,9 +169,9 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
 
 /**
  * The whole page: sign-in for a signed-out person, then the sidebar and the
- * current page: the chat with its details and side panel, the person's data or
- * connecting an AI. Each page has its path (`paths`: `/`, `/data` and `/mcp`
- * by default); the open session is the chat's `?session=`, and an AI client's
+ * current page: the chat with its details and side panel, the person's data,
+ * connecting an AI or deleting the account. Each page has its path (`paths`:
+ * `/`, `/data`, `/mcp` and `/delete-account` by default); the open session is the chat's `?session=`, and an AI client's
  * request to connect `?consent_request=` on any path.
  */
 export const ExpertsApp = (props: ExpertsAppProps) => {
