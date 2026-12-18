@@ -189,6 +189,39 @@ export type McpMessages = {
 
 
 
+/** The account menu item and the page of the accounts linked at other providers. */
+export type LinkedAccountsMessages = {
+  /** The menu item and the page's title. */
+  title: string;
+  intro: string;
+  loading: string;
+  unavailable: string;
+  /** Shown when the app offers no provider. */
+  none: string;
+  notLinked: string;
+  /** One linked account. */
+  linkedOn: (date: string) => string;
+  linked: string;
+  link: (provider: string) => string;
+  linking: string;
+  unlink: string;
+  unlinking: string;
+  /** After the provider returned with the account linked. */
+  linkedNow: (provider: string) => string;
+  /** Why a link did not complete, by `account_error`. */
+  errors: {
+    ACCOUNT_LINK_EXPIRED: string;
+    ACCOUNT_LINK_DENIED: string;
+    ACCOUNT_IN_USE: string;
+    ACCOUNT_LINK_UNAVAILABLE: string;
+  };
+  linkFailed: string;
+  unlinkFailed: string;
+  /** The account is the only way the person signs in. */
+  signInOnly: string;
+  formatDate: (iso: string) => string;
+};
+
 /** The account menu item and the page confirming the account's deletion. */
 export type DeleteAccountMessages = {
   /** The menu item. */

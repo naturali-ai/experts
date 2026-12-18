@@ -1,0 +1,123 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ExpertsApp } from '../src/react/index.js';
+
+type Route = { status: number; body?: unknown };
+
+let routes: Record<string, Route[]>;
+let requests: { call: string; body: unknown }[];
+
+const signedIn = { status: 200, body: { actor: { id: 'actor_ana', email: 'ana@example.com' } } };
+const noSessions = { status: 200, body: { sessions: [], next_cursor: null } };
+
+const accounts = (linked: { account_id: string; linked_at: string | null }[]) => ({
+  status: 200,
+  body: { accounts: [{ id: 'discord', name: 'Discord', accounts: linked }] },
+});
+
+const discordAccount = { account_id: '1290', linked_at: '2026-12-18T10:00:00.000Z' };
+
+beforeEach(() => {
+  window.history.replaceState(null, '', '/');
+  requests = [];
+  routes = { 'GET session': [signedIn], 'GET chat/sessions': [noSessions] };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      const path = input.replace('/api/experts/', '');
+      requests.push({
+        call: `${method} ${path}`,
+        body: typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined,
+      });
+      const route = routes[`${method} ${path}`]?.shift() ?? { status: 404 };
+      return new Response(route.body === undefined ? null : JSON.stringify(route.body), {
+        status: route.status,
+        headers: route.body === undefined ? {} : { 'Content-Type': 'application/json' },
+      });
+    }),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('linked accounts', () => {
+  it('leaves the menu item out when the handler offers no provider', async () => {
+    render(<ExpertsApp />);
+    await screen.findByText('Ask anything to start.');
+    await waitFor(() => expect(requests.map((r) => r.call)).toContain('GET accounts'));
+    expect(screen.queryByRole('menuitem', { name: 'Linked accounts' })).toBeNull();
+  });
+
+  it('opens the page from the account menu and starts a link at the provider', async () => {
+    const user = userEvent.setup();
+    routes['GET accounts'] = [accounts([]), accounts([])];
+    routes['POST accounts/discord/link'] = [
+      { status: 200, body: { authorize_url: 'https://discord.com/oauth2/authorize?state=abc' } },
+    ];
+    render(<ExpertsApp />);
+
+    await user.click(await screen.findByRole('menuitem', { name: 'Linked accounts' }));
+    expect(window.location.pathname).toBe('/accounts');
+    expect(await screen.findByRole('heading', { name: 'Linked accounts' })).toBeTruthy();
+    expect(screen.getByText('Not linked')).toBeTruthy();
+
+    // jsdom cannot leave the page; the provider's URL is all there is to check.
+    const assign = vi.fn();
+    vi.stubGlobal('location', { href: window.location.href, assign });
+    await user.click(screen.getByRole('button', { name: 'Link Discord' }));
+    await waitFor(() =>
+      expect(assign).toHaveBeenCalledWith('https://discord.com/oauth2/authorize?state=abc'),
+    );
+    expect(requests.find((r) => r.call === 'POST accounts/discord/link')?.body).toEqual({
+      next: '/accounts',
+    });
+  });
+
+  it('shows a linked account, unlinks it and reads the list again', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', '/accounts');
+    routes['GET accounts'] = [accounts([discordAccount]), accounts([discordAccount]), accounts([])];
+    routes['POST accounts/discord/unlink'] = [{ status: 204 }];
+    render(<ExpertsApp />);
+
+    expect(await screen.findByText('Linked on Dec 18, 2026')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Unlink' }));
+    expect(await screen.findByRole('button', { name: 'Link Discord' })).toBeTruthy();
+  });
+
+  it('says why an unlink was refused for the account the person signs in with', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', '/accounts');
+    routes['GET accounts'] = [accounts([discordAccount]), accounts([discordAccount])];
+    routes['POST accounts/discord/unlink'] = [
+      { status: 409, body: { error: { code: 'ACCOUNT_SIGN_IN_ONLY', message: 'm' } } },
+    ];
+    render(<ExpertsApp />);
+
+    await user.click(await screen.findByRole('button', { name: 'Unlink' }));
+    expect(
+      await screen.findByText('You sign in with this account, so it cannot be unlinked.'),
+    ).toBeTruthy();
+  });
+
+  it('shows how the link ended once, and takes it off the URL', async () => {
+    window.history.replaceState(null, '', '/accounts?account_linked=discord');
+    routes['GET accounts'] = [accounts([discordAccount]), accounts([discordAccount])];
+    render(<ExpertsApp />);
+    expect(await screen.findByText('Your Discord account is linked.')).toBeTruthy();
+    await waitFor(() => expect(window.location.search).toBe(''));
+  });
+
+  it('shows a link another person holds as its error', async () => {
+    window.history.replaceState(null, '', '/accounts?account_error=ACCOUNT_IN_USE');
+    routes['GET accounts'] = [accounts([]), accounts([])];
+    render(<ExpertsApp locale="pt-BR" />);
+    expect(await screen.findByText('Essa conta já está conectada a outra pessoa.')).toBeTruthy();
+  });
+});

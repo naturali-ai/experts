@@ -29,6 +29,8 @@ export {
 export { Presentation, type PresentationProps } from './Presentation.js';
 export { SignIn, type SignInProps } from './SignIn.js';
 export { LocaleMenu, type LocaleMenuProps } from './LocaleMenu.js';
+export { LinkedAccounts, type LinkedAccountsProps } from './LinkedAccounts.js';
+export { LinkedAccountsLink, type LinkedAccountsLinkProps } from './LinkedAccountsLink.js';
 export { DeleteAccount, type DeleteAccountProps } from './DeleteAccount.js';
 export { DeleteAccountLink, type DeleteAccountLinkProps } from './DeleteAccountLink.js';
 export {
@@ -37,6 +39,7 @@ export {
   DEFAULT_DATA_MESSAGES,
   DEFAULT_DELETE_ACCOUNT_MESSAGES,
   DEFAULT_ERROR_MESSAGES,
+  DEFAULT_LINKED_ACCOUNTS_MESSAGES,
   DEFAULT_MCP_CONSENT_MESSAGES,
   DEFAULT_MCP_MESSAGES,
   DEFAULT_SHELL_MESSAGES,
@@ -49,6 +52,7 @@ export {
   type DataMessages,
   type DeleteAccountMessages,
   type ErrorMessages,
+  type LinkedAccountsMessages,
   type LocaleMessages,
   type McpClientGuide,
   type McpConsentMessages,

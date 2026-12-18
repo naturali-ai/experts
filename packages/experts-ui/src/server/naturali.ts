@@ -155,6 +155,22 @@ const readGrants = (data: unknown): { grants: GrantRead[]; nextCursor: string | 
   return { grants, nextCursor };
 };
 
+/** One of an actor's sign-in identities, `<provider>:<id>`. */
+export type IdentityRead = { identity: string; provider: string | null; createdAt: string | null };
+
+const readIdentities = (
+  data: unknown,
+): { identities: IdentityRead[]; nextCursor: string | null } | null => {
+  if (!isRecord(data) || !Array.isArray(data.data)) return null;
+  const identities = data.data.flatMap((item): IdentityRead[] => {
+    if (!isRecord(item)) return [];
+    const identity = text(item.identity);
+    if (!identity) return [];
+    return [{ identity, provider: text(item.provider), createdAt: isoOf(item.created_at) }];
+  });
+  return { identities, nextCursor: text(data.next_cursor) };
+};
+
 // Every call here carries the project API key; nothing else in the package
 // holds it.
 export const createNaturali = (args: { apiKey: string; projectId: string }) => {
@@ -250,6 +266,77 @@ export const createNaturali = (args: { apiKey: string; projectId: string }) => {
             },
           }),
         read: readOauthSignIn,
+      }),
+    /**
+     * Starts linking the person's account at a provider to their actor: the
+     * callback links `<provider>:<account id>` as one of its identities.
+     */
+    startAccountLink: (body: { oauthClientId: string; actorId: string; returnUrl: string }) =>
+      call({
+        run: () =>
+          client.oauthConnections.createOauthConnection({
+            path,
+            body: {
+              oauth_client_id: body.oauthClientId,
+              actor_id: body.actorId,
+              link: true,
+              return_url: body.returnUrl,
+            },
+          }),
+        read: (data) => (isRecord(data) ? text(data.authorize_url) : null),
+      }),
+    listIdentities: (args: { actorId: string; cursor: string | null }) =>
+      call({
+        run: () =>
+          client.actors.listActorIdentities({
+            path: { ...path, actor_id: args.actorId },
+            query: { limit: 100, ...(args.cursor ? { cursor: args.cursor } : {}) },
+          }),
+        read: readIdentities,
+      }),
+    unlinkIdentity: (args: { actorId: string; identity: string }) =>
+      call({
+        run: () =>
+          client.actors.unlinkActorIdentity({
+            path: { ...path, actor_id: args.actorId, identity: args.identity },
+          }),
+        read: () => true as const,
+      }),
+    /** The actor a channel address speaks as; `null` when naturali has not bound one. */
+    getAddressActor: (identifier: string) =>
+      call({
+        run: () => client.channels.getAddress({ path: { ...path, identifier } }),
+        read: (data) => (isRecord(data) ? { actorId: text(data.actor_id) } : null),
+      }),
+    /** Binds a channel address to an actor, or releases it with `null`. */
+    setAddressActor: (args: { identifier: string; actorId: string | null }) =>
+      call({
+        run: () =>
+          client.channels.setAddress({
+            path: { ...path, identifier: args.identifier },
+            body: { actor_id: args.actorId },
+          }),
+        read: () => true as const,
+      }),
+    listConnections: (args: { actorId: string; oauthClientId: string }) =>
+      call({
+        run: () =>
+          client.oauthConnections.listOauthConnections({
+            path,
+            query: { actor_id: args.actorId, oauth_client_id: args.oauthClientId, limit: 100 },
+          }),
+        read: (data) =>
+          isRecord(data) && Array.isArray(data.data)
+            ? data.data.flatMap((item) => (isRecord(item) && text(item.id) ? [text(item.id) as string] : []))
+            : null,
+      }),
+    deleteConnection: (oauthConnectionId: string) =>
+      call({
+        run: () =>
+          client.oauthConnections.deleteOauthConnection({
+            path: { ...path, oauth_connection_id: oauthConnectionId },
+          }),
+        read: () => true as const,
       }),
     /** Deletes the actor and everything that belongs to it in the project. */
     deleteActor: (actorId: string) =>

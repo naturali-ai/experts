@@ -3,6 +3,7 @@ import type {
   ChatMessages,
   DataMessages,
   DeleteAccountMessages,
+  LinkedAccountsMessages,
   ErrorMessages,
   McpConsentMessages,
   McpMessages,
@@ -250,4 +251,35 @@ export const deleteAccountText = ({ t }: Catalog): DeleteAccountMessages => ({
   deleting: t('experts.deleteAccount.deleting'),
   cancel: t('experts.deleteAccount.cancel'),
   failed: t('experts.deleteAccount.failed'),
+});
+
+export const linkedAccountsText = ({ t, locale }: Catalog): LinkedAccountsMessages => ({
+  title: t('experts.accounts.title'),
+  intro: t('experts.accounts.intro'),
+  loading: t('experts.accounts.loading'),
+  unavailable: t('experts.accounts.unavailable'),
+  none: t('experts.accounts.none'),
+  notLinked: t('experts.accounts.notLinked'),
+  linkedOn: (date) => t('experts.accounts.linkedOn', { date }),
+  linked: t('experts.accounts.linked'),
+  link: (provider) => t('experts.accounts.link', { provider }),
+  linking: t('experts.accounts.linking'),
+  unlink: t('experts.accounts.unlink'),
+  unlinking: t('experts.accounts.unlinking'),
+  linkedNow: (provider) => t('experts.accounts.linkedNow', { provider }),
+  errors: {
+    ACCOUNT_LINK_EXPIRED: t('experts.accounts.errors.ACCOUNT_LINK_EXPIRED'),
+    ACCOUNT_LINK_DENIED: t('experts.accounts.errors.ACCOUNT_LINK_DENIED'),
+    ACCOUNT_IN_USE: t('experts.accounts.errors.ACCOUNT_IN_USE'),
+    ACCOUNT_LINK_UNAVAILABLE: t('experts.accounts.errors.ACCOUNT_LINK_UNAVAILABLE'),
+  },
+  linkFailed: t('experts.accounts.linkFailed'),
+  unlinkFailed: t('experts.accounts.unlinkFailed'),
+  signInOnly: t('experts.accounts.signInOnly'),
+  formatDate: (iso) => {
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime())
+      ? iso
+      : new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date);
+  },
 });

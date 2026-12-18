@@ -15,10 +15,11 @@ Everything `<ExpertsProvider>` holds; throws outside it
 | `sessions`                              | Their open sessions (`UseSessions`)                                                           |
 | `sessionId`, `session`                  | The open session; `null` is a new conversation                                                |
 | `selectSession(id)`                     | Opens a session, or a new conversation with `null`                                            |
-| `page`                                  | `chat`, `data` (`playbookId`, `caseId`), `mcp`, `delete-account` or `consent` (`requestId`), by the URL's path |
-| `paths`                                 | Where each page lives: `{ chat, data, mcp, deleteAccount }`                                   |
+| `page`                                  | `chat`, `data` (`playbookId`, `caseId`), `mcp`, `accounts`, `delete-account` or `consent` (`requestId`), by the URL's path |
+| `paths`                                 | Where each page lives: `{ chat, data, mcp, accounts, deleteAccount }`                         |
 | `openData(target?)`                     | Shows the person's data: one case, or every playbook                                          |
 | `openMcp()`                             | Shows how to connect an AI client                                                             |
+| `openAccounts()`                        | Shows the accounts the person linked                                                          |
 | `openDeleteAccount()`                   | Shows the page confirming the account's deletion                                              |
 | `ask(message)`                          | Opens a new conversation whose first message the chat sends                                   |
 | `query`, `setQuery`                     | The session search                                                                            |
@@ -75,6 +76,16 @@ decision node. Both answer `null` once done, or the error.
 | ----------------- | ---------------------------------------------------------------------------------- |
 | `useMcp()`        | `{ status, mcp, disconnect(clientId), disconnecting, error }`                      |
 | `useMcpConsent()` | `{ status, consent, approve(), deny(), answering, error }` for `?consent_request=` |
+
+## Linked accounts
+
+| Hook                     | Answers                                                                                       |
+| ------------------------ | --------------------------------------------------------------------------------------------- |
+| `useLinkedAccounts()`    | `{ status, providers, link(id), linking, unlink(id), unlinking, actionError, error }`         |
+| `useAccountLinkResult()` | `{ linked }`, `{ error }` or `null`: the last link's outcome, read once and taken off the URL |
+
+`providers` is empty when the handler offers none. `link` sends the browser to
+the provider, which returns it to the page it started on.
 
 ## `useLocale()`
 

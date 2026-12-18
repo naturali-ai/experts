@@ -28,6 +28,8 @@ the handler and renders `<ExpertsApp/>`.
 - [The handler](guides/handler.md): the server routes every level calls.
 - [Sign-in](guides/sign-in.md): email codes, OAuth providers, and calling
   naturali as the person.
+- [Linked accounts](guides/linked-accounts.md): a person's Discord account,
+  or another provider's, speaking as their actor on the Expert's bot.
 - [`<ExpertsApp/>`](guides/experts-app.md): the whole app.
 - [The layout and its slots](guides/layout.md): what each slot is for, and
   filling it with your own part or panel.

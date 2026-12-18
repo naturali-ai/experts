@@ -61,6 +61,7 @@ minute.
 | -------------------------------------------------------- | ------------------------- |
 | Sign-in, reading the Expert and its playbook definitions | The project key           |
 | Deleting the person's actor                              | The project key           |
+| Linking accounts and binding their addresses             | The project key           |
 | The chat, the person's cases and decisions, MCP consent  | The person's access token |
 
 So naturali answers `404` for a session or a case that is not the person's.
@@ -77,7 +78,8 @@ A key bounded by policies needs `experts:GetExpert`,
 and every grant the
 Expert's actor policy carries. A project that caps actor tokens
 ([`actor_policy_ids`](https://naturali.ai/docs/modules/projects#capping-actor-tokens))
-must allow the actor policy.
+must allow the actor policy. With `accounts`, it needs those of
+[Linked accounts](linked-accounts.md#the-keys-permissions) as well.
 
 ## Deleting an account
 

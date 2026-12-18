@@ -45,6 +45,7 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<LocaleMenu/>`             | The language switch                                                                                                                                       |
 | `<DataLink/>`, `<Data/>`    | "Your data", and the page it opens                                                                                                                        |
 | `<McpLink/>`, `<Mcp/>`      | "Connect an AI", and the page it opens                                                                                                                    |
+| `<LinkedAccountsLink/>`, `<LinkedAccounts/>` | "Linked accounts", and the page linking and unlinking them                                                                               |
 | `<DeleteAccountLink/>`, `<DeleteAccount/>` | "Delete account", and the page confirming it                                                                                               |
 | `<McpConsent/>`             | The card where a person allows an AI client; `navigate` takes the URL to go to                                                                            |
 | `<McpConsentPage/>`         | The brand above `<McpConsent/>`                                                                                                                           |

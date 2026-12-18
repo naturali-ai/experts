@@ -1398,6 +1398,26 @@
   border-bottom: 1px solid var(--experts-color-rule);
 }
 
+.experts-accounts__providers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.experts-accounts__provider {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--experts-space);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--experts-color-rule);
+}
+
+.experts-accounts__name {
+  margin: 0;
+  font-weight: 500;
+}
+
 .experts-mcp__client-name {
   margin: 0;
   font-weight: 500;

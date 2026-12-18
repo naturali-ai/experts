@@ -7,6 +7,7 @@ import type {
   ChatMessages,
   DataMessages,
   DeleteAccountMessages,
+  LinkedAccountsMessages,
   ErrorMessages,
   LocaleMessages,
   McpConsentMessages,
@@ -20,6 +21,7 @@ import {
   consentText,
   dataText,
   deleteAccountText,
+  linkedAccountsText,
   mcpText,
   shellText,
   signInErrors,
@@ -46,6 +48,8 @@ export const useShellText = (own?: Partial<ShellMessages>) => usePart(shellText,
 export const useDataText = (own?: Partial<DataMessages>) => usePart(dataText, own);
 export const useMcpText = (own?: Partial<McpMessages>) => usePart(mcpText, own);
 export const useConsentText = (own?: Partial<McpConsentMessages>) => usePart(consentText, own);
+export const useLinkedAccountsText = (own?: Partial<LinkedAccountsMessages>) =>
+  usePart(linkedAccountsText, own);
 export const useDeleteAccountText = (own?: Partial<DeleteAccountMessages>) =>
   usePart(deleteAccountText, own);
 
