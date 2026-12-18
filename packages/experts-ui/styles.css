@@ -185,6 +185,10 @@
   cursor: pointer;
 }
 
+.experts-icon-button[hidden] {
+  display: none;
+}
+
 .experts-icon-button:hover,
 .experts-icon-button[aria-pressed='true'] {
   background: var(--experts-color-hover);

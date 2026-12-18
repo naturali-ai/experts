@@ -89,6 +89,7 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.shell.panels': 'Painéis',
   'experts.shell.openPanels': 'Abrir um painel',
   'experts.shell.closePanel': 'Fechar o painel',
+  'experts.shell.openFullPage': 'Abrir em página inteira',
   'experts.shell.resizePanel': 'Redimensionar o painel',
   'experts.shell.breadcrumbs': 'Caminho',
   'experts.shell.started': 'Começou',

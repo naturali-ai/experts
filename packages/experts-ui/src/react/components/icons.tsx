@@ -61,6 +61,12 @@ export const PanelIcon = () => (
   </svg>
 );
 
+export const ExpandIcon = () => (
+  <svg {...base}>
+    <path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5" />
+  </svg>
+);
+
 export const CloseIcon = () => (
   <svg {...base}>
     <path d="m6 6 12 12M18 6 6 18" />

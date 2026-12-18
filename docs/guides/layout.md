@@ -141,7 +141,8 @@ names the conversation and holds the actions on the page itself.
 - **Default:** the open conversation's name ("New conversation" before the
   first message); "New conversation" while one is open; the details button;
   and, while the side panel is closed and a view has a panel, the button that
-  opens it.
+  opens it (hidden, not removed, while it is open, so focus can come back to
+  it).
 - **Use it** to add actions on the open conversation. Read `session` for its
   name, `detailsOpen` and `setDetailsOpen` for the details, `openPanel` for
   the side panel.
@@ -217,13 +218,32 @@ without a view, it lists the views that have a panel so the person picks
 one. Closed, it takes no space. When no view has a panel, there is no side
 panel.
 
-- **Default:** a bar with the view's title, the button that lists the views
-  and the one that closes it; below it, the view's panel.
+- **Default:** a bar with the view's title; "Open full page" when the view
+  also has a page; the button that lists the views and the one that closes
+  it; below it, the view's panel.
 - **Use it** to change the side panel's frame. To add content, add a view.
 - **`null`** leaves the side panel out, whatever `views` holds.
 - **Width:** starts at `--experts-side-panel-width`. The person drags the
   edge, or focuses it and uses the arrow keys; the width is kept in the
   browser.
+
+**Open full page** is a link to the view's page, `viewHref(id, params)` with
+the open params, shown only when that is not `null`. A plain click closes the
+side panel and goes to the page inside the app (`openView`): the page
+replaces the panel, so the same view never shows twice, and coming back to
+the chat finds it closed. A click with a modifier, the middle button, "Open
+in new tab" and "Copy link" are the browser's.
+
+**Focus.** Opening the side panel, or showing another view in it, moves
+focus to its title, without scrolling. Closing it gives focus back to the
+element focused when it opened, if that is still on the page and the person
+has not moved focus elsewhere. Below 1100px wide it is a drawer over the
+chat, the same way.
+
+**Not in the URL.** Which view is open, and with what params, lives only in
+memory: a reload keeps the conversation and its messages, so a message's way
+to the view is still there, but the side panel opens closed. A view's page
+is the URL to share.
 
 #### Views
 

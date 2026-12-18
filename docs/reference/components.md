@@ -40,7 +40,7 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<ChatHeader/>`             | The chat page's header                                                                                                                                    |
 | `<MessageContent/>`         | One message's content; takes `message`                                                                                                                    |
 | `<SessionDetails/>`         | The open session's details                                                                                                                                |
-| `<SidePanel/>`              | The side panel: the open view's panel, or the list of views with one                                                                                      |
+| `<SidePanel/>`              | The side panel: the open view's panel, with a link to its page if it has one, or the list of views with one                                               |
 | `<AccountMenu/>`            | The person, "Connections", the language, "Delete account" and "Sign out"                                                                                  |
 | `<LocaleMenu/>`             | The language switch                                                                                                                                       |
 | `<DataLink/>`, `<Data/>`    | "Your data", and the page it opens                                                                                                                        |

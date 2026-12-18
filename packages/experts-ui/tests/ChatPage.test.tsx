@@ -214,4 +214,123 @@ describe('the chat page', () => {
     await user.click(screen.getByRole('button', { name: 'Bad' }));
     expect(screen.getByRole('complementary', { name: 'Panels' })).toBeTruthy();
   });
+
+  describe('the full-page link', () => {
+    // A view with a panel and a page.
+    const runsView: ExpertsView = {
+      id: 'runs',
+      title: 'Runs',
+      path: '/projects/:project/runs',
+      panel: ({ params }) => <p>Runs of {params.project}</p>,
+      page: () => <p>The runs page.</p>,
+    };
+    const Open = () => {
+      const { openPanel } = useExperts();
+      return (
+        <>
+          <button type="button" onClick={() => openPanel('runs', { project: 'p_1', status: 'failed' })}>
+            Runs
+          </button>
+          <button type="button" onClick={() => openPanel('chart', { metric: 'hours' })}>
+            Chart
+          </button>
+        </>
+      );
+    };
+
+    it('links a view with a page to it, and no other', async () => {
+      const user = userEvent.setup();
+      openSession([]);
+      render(<ExpertsApp views={[runsView, chartPanel]} components={{ SessionDetails: Open }} />);
+      await screen.findByText('Ask anything to start.');
+
+      await user.click(screen.getByRole('button', { name: 'Runs' }));
+      const runs = screen.getByRole('complementary', { name: 'Runs' });
+      expect(
+        within(runs).getByRole('link', { name: 'Open full page' }).getAttribute('href'),
+      ).toBe('/projects/p_1/runs?status=failed');
+
+      await user.click(screen.getByRole('button', { name: 'Close the panel' }));
+      await user.click(screen.getByRole('button', { name: 'Chart' }));
+      const chart = screen.getByRole('complementary', { name: 'Chart' });
+      expect(within(chart).queryByRole('link', { name: 'Open full page' })).toBeNull();
+
+      await user.click(within(chart).getByRole('button', { name: 'Open a panel' }));
+      expect(screen.queryByRole('link', { name: 'Open full page' })).toBeNull();
+    });
+
+    it('opens the page in the app on a plain click and closes the side panel', async () => {
+      const user = userEvent.setup();
+      openSession([]);
+      render(<ExpertsApp views={[runsView]} components={{ SessionDetails: Open }} />);
+      await screen.findByText('Ask anything to start.');
+
+      await user.click(screen.getByRole('button', { name: 'Runs' }));
+      const length = window.history.length;
+      await user.click(screen.getByRole('link', { name: 'Open full page' }));
+      expect(`${window.location.pathname}${window.location.search}`).toBe(
+        '/projects/p_1/runs?status=failed',
+      );
+      expect(window.history.length).toBe(length + 1);
+      expect(screen.queryByRole('complementary', { name: 'Runs' })).toBeNull();
+    });
+
+    it('leaves a modified click to the browser', async () => {
+      const user = userEvent.setup();
+      openSession([]);
+      render(<ExpertsApp views={[runsView]} components={{ SessionDetails: Open }} />);
+      await screen.findByText('Ask anything to start.');
+      await user.click(screen.getByRole('button', { name: 'Runs' }));
+      const link = screen.getByRole('link', { name: 'Open full page' });
+
+      for (const modifier of ['ctrlKey', 'metaKey'] as const) {
+        const click = new MouseEvent('click', { bubbles: true, cancelable: true, [modifier]: true });
+        // A listener after React's sees whether the app took the click.
+        let prevented: boolean | null = null;
+        const watch = (event: Event) => {
+          prevented = event.defaultPrevented;
+          event.preventDefault(); // jsdom would navigate otherwise
+        };
+        document.addEventListener('click', watch);
+        link.dispatchEvent(click);
+        document.removeEventListener('click', watch);
+        expect(prevented).toBe(false);
+      }
+      expect(window.location.pathname).toBe('/');
+      expect(screen.getByRole('complementary', { name: 'Runs' })).toBeTruthy();
+    });
+  });
+
+  it('moves focus into the side panel as it opens and back to the opener as it closes', async () => {
+    const user = userEvent.setup();
+    openSession([]);
+    render(<ExpertsApp views={[chartPanel, notesPanel]} />);
+    await screen.findByText('Ask anything to start.');
+
+    const opener = screen.getByRole('button', { name: 'Open a panel' });
+    await user.click(opener);
+    const list = screen.getByRole('complementary', { name: 'Panels' });
+    expect(document.activeElement).toBe(within(list).getByRole('heading', { name: 'Panels' }));
+
+    await user.click(within(list).getByRole('button', { name: 'Notes' }));
+    const notes = screen.getByRole('complementary', { name: 'Notes' });
+    expect(document.activeElement).toBe(within(notes).getByRole('heading', { name: 'Notes' }));
+
+    await user.click(within(notes).getByRole('button', { name: 'Close the panel' }));
+    expect(screen.queryByRole('complementary', { name: 'Notes' })).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('leaves focus where the person moved it when the side panel closes', async () => {
+    const user = userEvent.setup();
+    openSession([]);
+    render(<ExpertsApp views={[chartPanel]} />);
+    await screen.findByText('Ask anything to start.');
+
+    await user.click(screen.getByRole('button', { name: 'Open a panel' }));
+    const details = screen.getByRole('button', { name: 'Details' });
+    await user.click(details);
+    expect(screen.queryByRole('complementary', { name: 'Panels' })).toBeNull();
+    expect(document.activeElement).toBe(details);
+  });
 });

@@ -25,8 +25,7 @@ export const ChatHeader = (props: ChatHeaderProps) => {
   const title = sessionId ? (session?.name ?? text.title) : text.newTitle;
   const details = parts.SessionDetails !== null;
   const detailsShown = experts.detailsOpen && !sidePanel;
-  const panels =
-    parts.SidePanel !== null && experts.views.some((view) => view.panel) && !sidePanel;
+  const panels = parts.SidePanel !== null && experts.views.some((view) => view.panel);
   const className = ['experts-chat__header', props.className].filter(Boolean).join(' ');
 
   return (
@@ -53,9 +52,12 @@ export const ChatHeader = (props: ChatHeaderProps) => {
           </button>
         ) : null}
         {panels ? (
+          // Hidden, not removed, while the side panel is open: closing it
+          // gives focus back to this button.
           <button
             type="button"
             className="experts-icon-button"
+            hidden={sidePanel !== null}
             aria-label={shell.openPanels}
             onClick={() => experts.openPanel()}
           >

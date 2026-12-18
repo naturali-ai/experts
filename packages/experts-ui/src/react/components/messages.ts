@@ -71,6 +71,8 @@ export type ShellMessages = {
   panels: string;
   openPanels: string;
   closePanel: string;
+  /** The side panel's link to the open view's own page. */
+  openFullPage: string;
   resizePanel: string;
   /** The name of a page's breadcrumbs, for screen readers. */
   breadcrumbs: string;

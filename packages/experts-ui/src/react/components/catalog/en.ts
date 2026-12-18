@@ -88,6 +88,7 @@ export const EN = {
   'experts.shell.panels': 'Panels',
   'experts.shell.openPanels': 'Open a panel',
   'experts.shell.closePanel': 'Close the panel',
+  'experts.shell.openFullPage': 'Open full page',
   'experts.shell.resizePanel': 'Resize the panel',
   'experts.shell.breadcrumbs': 'Breadcrumbs',
   'experts.shell.started': 'Started',
