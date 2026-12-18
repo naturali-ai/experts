@@ -35,6 +35,7 @@ export { Presentation, type PresentationProps } from './Presentation.js';
 export { SignIn, type SignInProps } from './SignIn.js';
 export { LocaleMenu, type LocaleMenuProps } from './LocaleMenu.js';
 export { LinkedAccounts, type LinkedAccountsProps } from './LinkedAccounts.js';
+export { ConnectedServices, type ConnectedServicesProps } from './ConnectedServices.js';
 export { DeleteAccount, type DeleteAccountProps } from './DeleteAccount.js';
 export { DeleteAccountLink, type DeleteAccountLinkProps } from './DeleteAccountLink.js';
 export { ViewPage, type ViewPageProps } from './ViewPage.js';
@@ -42,6 +43,7 @@ export { NotFound, type NotFoundProps } from './NotFound.js';
 export {
   DEFAULT_CHAT_ERROR_MESSAGES,
   DEFAULT_CHAT_MESSAGES,
+  DEFAULT_CONNECTED_SERVICES_MESSAGES,
   DEFAULT_CONNECTIONS_MESSAGES,
   DEFAULT_DATA_MESSAGES,
   DEFAULT_DELETE_ACCOUNT_MESSAGES,
@@ -56,6 +58,7 @@ export { EN as EN_MESSAGES, type MessageId } from './catalog/en.js';
 export { PT_BR as PT_BR_MESSAGES } from './catalog/pt-BR.js';
 export {
   type ChatMessages,
+  type ConnectedServicesMessages,
   type ConnectionsMessages,
   type DataMessages,
   type DeleteAccountMessages,

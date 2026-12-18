@@ -5,6 +5,7 @@ import type {
   DataMessages,
   DeleteAccountMessages,
   LinkedAccountsMessages,
+  ConnectedServicesMessages,
   ErrorMessages,
   McpConsentMessages,
   McpMessages,
@@ -287,9 +288,38 @@ export const linkedAccountsText = ({ t, locale }: Catalog): LinkedAccountsMessag
   },
 });
 
+export const connectedServicesText = ({ t, locale }: Catalog): ConnectedServicesMessages => ({
+  intro: t('experts.services.intro'),
+  loading: t('experts.services.loading'),
+  unavailable: t('experts.services.unavailable'),
+  none: t('experts.services.none'),
+  notConnected: t('experts.services.notConnected'),
+  connectedOn: (date) => t('experts.services.connectedOn', { date }),
+  connected: t('experts.services.connected'),
+  connect: (service) => t('experts.services.connect', { service }),
+  connecting: t('experts.services.connecting'),
+  disconnect: t('experts.services.disconnect'),
+  disconnecting: t('experts.services.disconnecting'),
+  connectedNow: (service) => t('experts.services.connectedNow', { service }),
+  errors: {
+    SERVICE_CONNECT_EXPIRED: t('experts.services.errors.SERVICE_CONNECT_EXPIRED'),
+    SERVICE_CONNECT_DENIED: t('experts.services.errors.SERVICE_CONNECT_DENIED'),
+    SERVICE_CONNECT_UNAVAILABLE: t('experts.services.errors.SERVICE_CONNECT_UNAVAILABLE'),
+  },
+  connectFailed: t('experts.services.connectFailed'),
+  disconnectFailed: t('experts.services.disconnectFailed'),
+  formatDate: (iso) => {
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime())
+      ? iso
+      : new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date);
+  },
+});
+
 export const connectionsText = ({ t }: Catalog): ConnectionsMessages => ({
   title: t('experts.connections.title'),
   intro: t('experts.connections.intro'),
   mcpTab: t('experts.connections.mcpTab'),
   accountsTab: t('experts.connections.accountsTab'),
+  servicesTab: t('experts.connections.servicesTab'),
 });

@@ -21,6 +21,7 @@ const PAGES = {
   data: '/data',
   mcp: '/mcp',
   accounts: '/accounts',
+  services: '/services',
   deleteAccount: '/delete-account',
 };
 

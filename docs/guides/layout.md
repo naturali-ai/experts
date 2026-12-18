@@ -40,10 +40,11 @@ side panel is open, and the side panel takes no space while it is closed.
 The layout has two columns: **the sidebar**, which is the same on every page,
 and **main**, where the current page renders. A page owns all of main: its
 header, its columns and what opens beside it. The pages are the chat (the
-default, `/`), the person's data (`/data`), the connections (`/mcp` and
-`/accounts`, one path per tab), the pages of the app's views and "Page not
-found"; `paths` moves the library's pages ([Paths](experts-app.md#paths)).
-Only the chat page has a header, details and a side panel.
+default, `/`), the person's data (`/data`), the connections (`/mcp`,
+`/accounts` and `/services`, one path per tab), the pages of the app's views
+and "Page not found"; `paths` moves the library's pages
+([Paths](experts-app.md#paths)). Only the chat page has a header, details and
+a side panel.
 
 On narrow screens the sidebar is a drawer, opened from a bar with `Brand`.
 Below 1100px wide, the details and the side panel open over the chat as
@@ -125,7 +126,7 @@ Three slots live inside it:
 
 | Slot                | Default                                                       | `null`                       |
 | ------------------- | ------------------------------------------------------------- | ---------------------------- |
-| `ConnectionsLink`   | "Connections", when the Expert declares `mcp` or the handler names `accounts` | Leaves the page out |
+| `ConnectionsLink`   | "Connections", when the Expert declares `mcp` or the handler names `accounts` or `services` | Leaves the page out |
 | `LocaleMenu`        | The language switch                                           | Leaves it out                |
 | `DeleteAccountLink` | "Delete account" (`/delete-account`)                          | Leaves account deletion out  |
 
@@ -370,6 +371,7 @@ changes conversation.
 | `Data`          | The person's data (`/data`)                     | Use `DataLink: null`          |
 | `Mcp`           | The "AI assistants" tab of Connections (`/mcp`) | Leaves the tab out            |
 | `LinkedAccounts` | The "Accounts" tab of Connections (`/accounts`) | Leaves the tab out           |
+| `ConnectedServices` | The "Services" tab of Connections (`/services`) | Leaves the tab out        |
 | `DeleteAccount` | Confirming the account's deletion (`/delete-account`) | Use `DeleteAccountLink: null` |
 | `NotFound`      | A path no page has, with a link back to the chat | Required                      |
 
@@ -438,7 +440,7 @@ side by side:
 
 - **On the page**, under the header, for sibling views that each are a page:
   each has its own path, `onSelect` goes there, and the page reads `page` to
-  pick the view. "Connections" is one: `/mcp` and `/accounts`.
+  pick the view. "Connections" is one: `/mcp`, `/accounts` and `/services`.
 - **In a section**, for variations of the same content with no path of their
   own, kept in state: the steps per AI client in the "AI assistants" tab.
   There they are smaller and flush with the section.

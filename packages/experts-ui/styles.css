@@ -1474,17 +1474,20 @@
 }
 
 .experts-mcp > .experts-data__intro,
-.experts-accounts > .experts-data__intro {
+.experts-accounts > .experts-data__intro,
+.experts-services > .experts-data__intro {
   margin: 12px 0 8px;
 }
 
-.experts-accounts__providers {
+.experts-accounts__providers,
+.experts-services__list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.experts-accounts__provider {
+.experts-accounts__provider,
+.experts-services__service {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1493,7 +1496,8 @@
   border-bottom: 1px solid var(--experts-color-rule);
 }
 
-.experts-accounts__name {
+.experts-accounts__name,
+.experts-services__name {
   margin: 0;
   font-weight: 500;
 }

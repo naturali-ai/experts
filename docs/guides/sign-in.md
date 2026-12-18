@@ -17,7 +17,7 @@ const experts = createExpertsHandler({
   // …
   signIn: {
     email: false,
-    providers: [{ id: 'x', name: 'X', oauthClientId: 'oac_…' }],
+    providers: [{ id: 'x', name: 'X', oauthClientId: 'oauc_…' }],
   },
   onSignIn: async ({ actorId, created, method, email, profile }) => {
     // What the app keeps for the person, before the session cookie is set.
