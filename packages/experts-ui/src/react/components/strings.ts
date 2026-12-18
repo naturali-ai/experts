@@ -5,8 +5,10 @@ import { useLocale } from '../locale.js';
 import { catalogFor, type Catalog } from './catalog/index.js';
 import type {
   ChatMessages,
+  ConnectionsMessages,
   DataMessages,
   DeleteAccountMessages,
+  LinkedAccountsMessages,
   ErrorMessages,
   LocaleMessages,
   McpConsentMessages,
@@ -17,9 +19,11 @@ import type {
 import {
   chatErrors,
   chatText,
+  connectionsText,
   consentText,
   dataText,
   deleteAccountText,
+  linkedAccountsText,
   mcpText,
   shellText,
   signInErrors,
@@ -44,8 +48,12 @@ const usePart = <T extends object>(build: (catalog: Catalog) => T, own?: Partial
 
 export const useShellText = (own?: Partial<ShellMessages>) => usePart(shellText, own);
 export const useDataText = (own?: Partial<DataMessages>) => usePart(dataText, own);
+export const useConnectionsText = (own?: Partial<ConnectionsMessages>) =>
+  usePart(connectionsText, own);
 export const useMcpText = (own?: Partial<McpMessages>) => usePart(mcpText, own);
 export const useConsentText = (own?: Partial<McpConsentMessages>) => usePart(consentText, own);
+export const useLinkedAccountsText = (own?: Partial<LinkedAccountsMessages>) =>
+  usePart(linkedAccountsText, own);
 export const useDeleteAccountText = (own?: Partial<DeleteAccountMessages>) =>
   usePart(deleteAccountText, own);
 

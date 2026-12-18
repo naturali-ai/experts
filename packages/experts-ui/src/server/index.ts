@@ -5,6 +5,7 @@ export {
   type ExpertsConfig,
   type ExpertsHandler,
 } from './handler.js';
+export type { AccountProvider } from './accounts.js';
 export type { SessionResult } from './session.js';
 export type { SignInEvent, SignInProvider } from './oauthSignIn.js';
 export type { SignInProfile } from './naturali.js';

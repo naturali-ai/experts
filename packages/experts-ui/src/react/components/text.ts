@@ -1,8 +1,10 @@
 import type { Catalog } from './catalog/index.js';
 import type {
   ChatMessages,
+  ConnectionsMessages,
   DataMessages,
   DeleteAccountMessages,
+  LinkedAccountsMessages,
   ErrorMessages,
   McpConsentMessages,
   McpMessages,
@@ -171,7 +173,6 @@ export const mcpText = ({ t, locale, prefixed }: Catalog): McpMessages => {
   const formatDate = (iso: string) =>
     new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(iso));
   return {
-    title: t('experts.mcp.title'),
     intro: t('experts.mcp.intro'),
     loading: t('experts.mcp.loading'),
     unavailable: t('experts.mcp.unavailable'),
@@ -231,7 +232,7 @@ export const consentText = ({ t }: Catalog): McpConsentMessages => ({
       ? t('experts.consent.intro', { client, email })
       : t('experts.consent.introNoEmail', { client }),
   actionsTitle: t('experts.consent.actionsTitle'),
-  note: (host) => t('experts.consent.note', { host, page: t('experts.mcp.title') }),
+  note: (host) => t('experts.consent.note', { host, page: t('experts.connections.title') }),
   allow: t('experts.consent.allow'),
   allowing: t('experts.consent.allowing'),
   cancel: t('experts.consent.cancel'),
@@ -250,4 +251,41 @@ export const deleteAccountText = ({ t }: Catalog): DeleteAccountMessages => ({
   deleting: t('experts.deleteAccount.deleting'),
   cancel: t('experts.deleteAccount.cancel'),
   failed: t('experts.deleteAccount.failed'),
+});
+
+export const linkedAccountsText = ({ t, locale }: Catalog): LinkedAccountsMessages => ({
+  intro: t('experts.accounts.intro'),
+  loading: t('experts.accounts.loading'),
+  unavailable: t('experts.accounts.unavailable'),
+  none: t('experts.accounts.none'),
+  notLinked: t('experts.accounts.notLinked'),
+  linkedOn: (date) => t('experts.accounts.linkedOn', { date }),
+  linked: t('experts.accounts.linked'),
+  link: (provider) => t('experts.accounts.link', { provider }),
+  linking: t('experts.accounts.linking'),
+  unlink: t('experts.accounts.unlink'),
+  unlinking: t('experts.accounts.unlinking'),
+  linkedNow: (provider) => t('experts.accounts.linkedNow', { provider }),
+  errors: {
+    ACCOUNT_LINK_EXPIRED: t('experts.accounts.errors.ACCOUNT_LINK_EXPIRED'),
+    ACCOUNT_LINK_DENIED: t('experts.accounts.errors.ACCOUNT_LINK_DENIED'),
+    ACCOUNT_IN_USE: t('experts.accounts.errors.ACCOUNT_IN_USE'),
+    ACCOUNT_LINK_UNAVAILABLE: t('experts.accounts.errors.ACCOUNT_LINK_UNAVAILABLE'),
+  },
+  linkFailed: t('experts.accounts.linkFailed'),
+  unlinkFailed: t('experts.accounts.unlinkFailed'),
+  signInOnly: t('experts.accounts.signInOnly'),
+  formatDate: (iso) => {
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime())
+      ? iso
+      : new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date);
+  },
+});
+
+export const connectionsText = ({ t }: Catalog): ConnectionsMessages => ({
+  title: t('experts.connections.title'),
+  intro: t('experts.connections.intro'),
+  mcpTab: t('experts.connections.mcpTab'),
+  accountsTab: t('experts.connections.accountsTab'),
 });

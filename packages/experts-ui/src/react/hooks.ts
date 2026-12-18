@@ -44,6 +44,18 @@ export {
   type UsePlaybooks,
 } from './data.js';
 export { useMcp, type UseMcp } from './mcp.js';
+export {
+  useAccountLinkResult,
+  useLinkedAccounts,
+  type AccountActionError,
+  type AccountLinkResult,
+  type UseLinkedAccounts,
+} from './accounts.js';
+export type {
+  AccountLinkError,
+  AccountProviderView,
+  LinkedAccountView,
+} from '../shared/accounts.js';
 export { useMcpConsent, type ConsentStatus, type UseMcpConsent } from './consent.js';
 export type { McpClientView, McpConsentView, McpView } from '../shared/mcp.js';
 export type {

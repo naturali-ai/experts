@@ -2070,3 +2070,272 @@ describe('account deletion', () => {
     expect(response.headers.get('set-cookie') ?? '').toMatch(/^experts_session=; /);
   });
 });
+
+describe('linked accounts', () => {
+  const OAUTH_CLIENT_ID = 'oac_discord';
+  const AUTHORIZE_URL = 'https://discord.com/oauth2/authorize?state=abc';
+  const ADDRESS = `${NATURALI}/addresses/discord%3Adm%3A1290`;
+  const discord = {
+    id: 'discord',
+    name: 'Discord',
+    oauthClientId: OAUTH_CLIENT_ID,
+    addresses: (id: string) => [`discord:dm:${id}`],
+  };
+  const withDiscord = (overrides: Partial<ExpertsConfig> = {}) =>
+    createExpertsHandler({ ...config, accounts: [discord], ...overrides });
+
+  const signedIn = async (handler = withDiscord()) => {
+    replies.push(reply(200, expert()), reply(200, signIn(1)));
+    const response = await handler.handler(
+      post('sign-in/verify', { email: 'ana@example.com', code: '482913' }),
+    );
+    calls = [];
+    return { cookie: cookieOf(response), handler };
+  };
+
+  const identities = (...items: string[]) =>
+    reply(200, {
+      data: items.map((identity) => ({
+        identity,
+        provider: identity.split(':')[0],
+        source: { type: 'oauth_client', id: OAUTH_CLIENT_ID },
+        created_at: '2026-12-18T10:00:00.000Z',
+      })),
+      next_cursor: null,
+    });
+
+  const start = async (handler: ReturnType<typeof withDiscord>, cookie: string, next = '/accounts') => {
+    replies.push(reply(201, { id: 'oauthc_1', status: 'pending', authorize_url: AUTHORIZE_URL }));
+    const response = await handler.handler(post('accounts/discord/link', { next }, cookie));
+    const flowCookie = (response.headers.getSetCookie()[0] ?? '').split(';')[0] ?? '';
+    const returnUrl = new URL(
+      (calls.at(-1)?.body as { return_url: string } | undefined)?.return_url ?? '',
+    );
+    return { response, flowCookie, returnUrl };
+  };
+
+  const back = (returnUrl: URL, params: Record<string, string>, cookie: string) => {
+    const url = new URL(returnUrl);
+    for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+    return new Request(url, { headers: { Cookie: cookie } });
+  };
+
+  it('serves no accounts route without account providers', async () => {
+    const { cookie, handler } = await signedIn(experts());
+    const response = await handler.handler(get('accounts', cookie));
+    expect(response.status).toBe(404);
+    expect(calls).toEqual([]);
+  });
+
+  it('refuses invalid account providers', () => {
+    expect(() => withDiscord({ accounts: [{ ...discord, id: 'Discord!' }] })).toThrow(/account provider ids/);
+    expect(() => withDiscord({ accounts: [discord, discord] })).toThrow(/account provider ids/);
+    expect(() => withDiscord({ accounts: [{ ...discord, oauthClientId: '' }] })).toThrow(/oauthClientId/);
+  });
+
+  it('lists the providers and the accounts the person linked, read with the project key', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(identities('email:ana@example.com', 'discord:1290'));
+    const response = await handler.handler(get('accounts', cookie));
+    expect(await response.json()).toEqual({
+      accounts: [
+        {
+          id: 'discord',
+          name: 'Discord',
+          accounts: [{ account_id: '1290', linked_at: '2026-12-18T10:00:00.000Z' }],
+        },
+      ],
+    });
+    expect(calls).toEqual([
+      {
+        url: `${NATURALI}/actors/actor_ana/identities?limit=100`,
+        method: 'GET',
+        authorization: `Bearer ${API_KEY}`,
+        body: undefined,
+      },
+    ]);
+  });
+
+  it('answers 401 signed out, calling nothing', async () => {
+    const handler = withDiscord();
+    expect((await handler.handler(get('accounts'))).status).toBe(401);
+    expect((await handler.handler(post('accounts/discord/link', {}))).status).toBe(401);
+    expect((await handler.handler(post('accounts/discord/unlink', {}))).status).toBe(401);
+    expect(calls).toEqual([]);
+  });
+
+  it('starts a link for the person’s own actor, bound to a flow cookie', async () => {
+    const { cookie, handler } = await signedIn();
+    const { response, returnUrl } = await start(handler, cookie);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ authorize_url: AUTHORIZE_URL });
+    expect(calls).toEqual([
+      {
+        url: `${NATURALI}/oauth-connections`,
+        method: 'POST',
+        authorization: `Bearer ${API_KEY}`,
+        body: {
+          oauth_client_id: OAUTH_CLIENT_ID,
+          actor_id: 'actor_ana',
+          link: true,
+          return_url: returnUrl.toString(),
+        },
+      },
+    ]);
+    expect(returnUrl.origin + returnUrl.pathname).toBe(
+      `${ORIGIN}/api/experts/accounts/discord/link/callback`,
+    );
+    const flow = response.headers.getSetCookie()[0] ?? '';
+    expect(flow).toContain('Path=/api/experts/accounts');
+    expect(flow).toContain('HttpOnly');
+  });
+
+  it('answers 404 for a provider it does not serve', async () => {
+    const { cookie, handler } = await signedIn();
+    const response = await handler.handler(post('accounts/x/link', {}, cookie));
+    expect(response.status).toBe(404);
+    expect(calls).toEqual([]);
+  });
+
+  it('binds the linked account’s addresses to the person and returns to next', async () => {
+    const { cookie, handler } = await signedIn();
+    const { flowCookie, returnUrl } = await start(handler, cookie);
+    calls = [];
+    replies.push(
+      identities('email:ana@example.com', 'discord:1290'),
+      refusal(404, 'RESOURCE_NOT_FOUND'),
+      reply(200, { identifier: 'discord:dm:1290', actor_id: 'actor_ana' }),
+    );
+    const response = await handler.handler(
+      back(returnUrl, { status: 'connected', oauth_connection_id: 'oauthc_1' }, `${cookie}; ${flowCookie}`),
+    );
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe('/accounts?account_linked=discord');
+    expect(calls.slice(1)).toEqual([
+      { url: ADDRESS, method: 'GET', authorization: `Bearer ${API_KEY}`, body: undefined },
+      {
+        url: ADDRESS,
+        method: 'PUT',
+        authorization: `Bearer ${API_KEY}`,
+        body: { actor_id: 'actor_ana' },
+      },
+    ]);
+    expect(response.headers.getSetCookie()[0]).toContain('Max-Age=0');
+  });
+
+  it('leaves alone an address already bound to the person', async () => {
+    const { cookie, handler } = await signedIn();
+    const { flowCookie, returnUrl } = await start(handler, cookie);
+    calls = [];
+    replies.push(
+      identities('email:ana@example.com', 'discord:1290'),
+      reply(200, { identifier: 'discord:dm:1290', actor_id: 'actor_ana' }),
+    );
+    const response = await handler.handler(
+      back(returnUrl, { status: 'connected' }, `${cookie}; ${flowCookie}`),
+    );
+    expect(response.headers.get('location')).toBe('/accounts?account_linked=discord');
+    expect(calls.map((call) => call.method)).toEqual(['GET', 'GET']);
+  });
+
+  it('returns an account another person linked, or a denial, as the error code', async () => {
+    const { cookie, handler } = await signedIn();
+    const { flowCookie, returnUrl } = await start(handler, cookie);
+    const both = `${cookie}; ${flowCookie}`;
+    const inUse = await handler.handler(
+      back(returnUrl, { status: 'failed', error: 'IDENTITY_ALREADY_LINKED' }, both),
+    );
+    expect(inUse.headers.get('location')).toBe('/accounts?account_error=ACCOUNT_IN_USE');
+    const denied = await handler.handler(back(returnUrl, { status: 'failed' }, both));
+    expect(denied.headers.get('location')).toBe('/accounts?account_error=ACCOUNT_LINK_DENIED');
+  });
+
+  it('refuses a return without the nonce, or for someone else, before calling naturali', async () => {
+    const { cookie, handler } = await signedIn();
+    const { flowCookie, returnUrl } = await start(handler, cookie);
+    calls = [];
+    const wrongNonce = await handler.handler(
+      back(returnUrl, { nonce: 'other', status: 'connected' }, `${cookie}; ${flowCookie}`),
+    );
+    expect(wrongNonce.headers.get('location')).toBe('/accounts?account_error=ACCOUNT_LINK_EXPIRED');
+    const signedOut = await handler.handler(back(returnUrl, { status: 'connected' }, flowCookie));
+    expect(signedOut.headers.get('location')).toBe('/accounts?account_error=ACCOUNT_LINK_EXPIRED');
+    expect(calls).toEqual([]);
+  });
+
+  it('releases the addresses, unlinks the account and deletes its connection', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(
+      identities('email:ana@example.com', 'discord:1290'),
+      reply(200, { identifier: 'discord:dm:1290', actor_id: 'actor_ana' }),
+      reply(200, { identifier: 'discord:dm:1290', actor_id: null }),
+      reply(204),
+      reply(200, { data: [{ id: 'oauthc_1' }], next_cursor: null }),
+      reply(204),
+    );
+    const response = await handler.handler(post('accounts/discord/unlink', {}, cookie));
+    expect(response.status).toBe(204);
+    expect(calls.slice(1).map((call) => [call.method, call.url, call.body])).toEqual([
+      ['GET', ADDRESS, undefined],
+      ['PUT', ADDRESS, { actor_id: null }],
+      ['DELETE', `${NATURALI}/actors/actor_ana/identities/discord%3A1290`, undefined],
+      [
+        'GET',
+        `${NATURALI}/oauth-connections?actor_id=actor_ana&oauth_client_id=${OAUTH_CLIENT_ID}&limit=100`,
+        undefined,
+      ],
+      ['DELETE', `${NATURALI}/oauth-connections/oauthc_1`, undefined],
+    ]);
+  });
+
+  it('keeps an address another actor speaks as', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(
+      identities('email:ana@example.com', 'discord:1290'),
+      reply(200, { identifier: 'discord:dm:1290', actor_id: 'actor_other' }),
+      reply(204),
+      reply(200, { data: [], next_cursor: null }),
+    );
+    const response = await handler.handler(post('accounts/discord/unlink', {}, cookie));
+    expect(response.status).toBe(204);
+    expect(calls.some((call) => call.method === 'PUT')).toBe(false);
+  });
+
+  it('refuses to unlink the account the person signs in with', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(identities('discord:1290'));
+    const response = await handler.handler(post('accounts/discord/unlink', {}, cookie));
+    expect(response.status).toBe(409);
+    expect(((await response.json()) as { error: { code: string } }).error.code).toBe(
+      'ACCOUNT_SIGN_IN_ONLY',
+    );
+    expect(calls).toHaveLength(1);
+  });
+
+  it('binds the addresses when the person signs in with that provider', async () => {
+    const handler = withDiscord({
+      signIn: { providers: [{ id: 'discord', name: 'Discord', oauthClientId: OAUTH_CLIENT_ID }] },
+    });
+    replies.push(reply(201, { id: 'oauthc_2', status: 'pending', authorize_url: AUTHORIZE_URL }));
+    const started = await handler.handler(get('sign-in/oauth/discord?next=%2F'));
+    const flowCookie = (started.headers.getSetCookie()[0] ?? '').split(';')[0] ?? '';
+    const returnUrl = new URL((calls.at(-1)?.body as { return_url: string }).return_url);
+    calls = [];
+    replies.push(
+      reply(200, expert()),
+      reply(200, { ...signIn(1), profile: { id: '1290', name: 'Ana', username: 'ana' } }),
+      refusal(404, 'RESOURCE_NOT_FOUND'),
+      reply(200, { identifier: 'discord:dm:1290', actor_id: 'actor_ana' }),
+    );
+    const response = await handler.handler(
+      back(returnUrl, { status: 'connected', sign_in_code: 'sic_1' }, flowCookie),
+    );
+    expect(response.headers.get('location')).toBe('/');
+    expect(calls.at(-1)).toEqual({
+      url: ADDRESS,
+      method: 'PUT',
+      authorization: `Bearer ${API_KEY}`,
+      body: { actor_id: 'actor_ana' },
+    });
+  });
+});

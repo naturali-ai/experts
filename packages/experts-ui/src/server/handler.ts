@@ -1,4 +1,5 @@
 import { PERSON_FACING_SIGN_IN_CODES } from '../shared/signInCodes.js';
+import { createAccountRoutes, validateAccountProviders, type AccountProvider } from './accounts.js';
 import { createCases } from './cases.js';
 import { createChat, type ChatSession } from './chat.js';
 import { MIN_SECRET_LENGTH } from './crypto.js';
@@ -61,6 +62,12 @@ export type ExpertsConfig = {
    * keeps for the person. A throw refuses the sign-in.
    */
   onSignIn?: (event: SignInEvent) => Promise<void>;
+  /**
+   * Accounts at other providers a signed-in person links to their actor, such
+   * as Discord, so the channel addresses of the account (a DM with the
+   * Expert's bot) speak as them. Default: none.
+   */
+  accounts?: AccountProvider[];
   /**
    * Runs when a person deletes their account, before naturali deletes their
    * actor and everything that belongs to it: erase what the app keeps for
@@ -219,6 +226,8 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   const emailSignIn = config.signIn?.email ?? true;
   const providers = config.signIn?.providers ?? [];
   validateProviders(providers);
+  const accountProviders = config.accounts ?? [];
+  validateAccountProviders(accountProviders);
   if (!emailSignIn && providers.length === 0) {
     throw new Error('createExpertsHandler: `signIn` must allow email or name a provider.');
   }
@@ -296,6 +305,10 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     });
   };
 
+  // Bound once the account routes exist, below; a sign-in only runs after.
+  let accountSignedIn: (providerId: string, actorId: string, accountId: string) => Promise<void> =
+    async () => {};
+
   const oauthSignIn = createOauthSignIn({
     providers,
     secret: config.sessionSecret,
@@ -308,6 +321,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     expert,
     sessionCookie: sessions.sessionCookie,
     onSignIn,
+    signedIn: (providerId, actorId, accountId) => accountSignedIn(providerId, actorId, accountId),
   });
 
   const signInMethods = { email: emailSignIn, providers: oauthSignIn.providers };
@@ -480,6 +494,20 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     },
   };
 
+  const accounts = createAccountRoutes({
+    providers: accountProviders,
+    naturali,
+    secret: config.sessionSecret,
+    cookieName,
+    secureCookie,
+    basePath,
+    publicOrigin,
+    getSession,
+    withActor,
+    readJson,
+  });
+  accountSignedIn = accounts.signedIn;
+
   const routes: Record<string, Partial<Record<string, Serve>>> = {
     ...(emailSignIn ? { 'sign-in/code': { POST: sendCode }, 'sign-in/verify': { POST: verifyCode } } : {}),
     ...oauthSignIn.routes,
@@ -493,6 +521,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       expert,
       withActor,
     }),
+    ...(accountProviders.length ? accounts.routes : {}),
     ...createMcpRoutes({
       naturali,
       consent: createConsent({ projectId: config.projectId }),

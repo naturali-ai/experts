@@ -41,15 +41,18 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<MessageContent/>`         | One message's content; takes `message`                                                                                                                    |
 | `<SessionDetails/>`         | The open session's details                                                                                                                                |
 | `<SidePanel/>`              | The side panel: the open panel, or the list of panels                                                                                                     |
-| `<AccountMenu/>`            | The person, "Connect an AI", the language, "Delete account" and "Sign out"                                                                                |
+| `<AccountMenu/>`            | The person, "Connections", the language, "Delete account" and "Sign out"                                                                                  |
 | `<LocaleMenu/>`             | The language switch                                                                                                                                       |
 | `<DataLink/>`, `<Data/>`    | "Your data", and the page it opens                                                                                                                        |
-| `<McpLink/>`, `<Mcp/>`      | "Connect an AI", and the page it opens                                                                                                                    |
+| `<ConnectionsLink/>`, `<Connections/>` | "Connections", and the page whose tabs are `<Mcp/>` and `<LinkedAccounts/>`; `components` replaces or leaves out a tab      |
+| `<Mcp/>`                    | The "AI assistants" tab: how to connect an AI client, and the clients connected                                                                           |
+| `<LinkedAccounts/>`         | The "Accounts" tab: linking and unlinking accounts at other providers                                                                                     |
 | `<DeleteAccountLink/>`, `<DeleteAccount/>` | "Delete account", and the page confirming it                                                                                               |
 | `<McpConsent/>`             | The card where a person allows an AI client; `navigate` takes the URL to go to                                                                            |
 | `<McpConsentPage/>`         | The brand above `<McpConsent/>`                                                                                                                           |
 | `<PageLayout/>`             | A page of main: `breadcrumbs`, `eyebrow`, `title`, `description`, `actions` and `children` ([a page of your own](../guides/layout.md#a-page-of-your-own)) |
 | `<PageSection/>`            | A part of a `<PageLayout/>`: `title`, `description` and `children`                                                                                        |
+| `<PageTabs/>`               | Tabs between views of one subject: `tabs`, `selected`, `onSelect`; nothing for fewer than two ([tabs](../guides/layout.md#tabs))                          |
 | `<Presentation/>`           | A result drawn from its [`presentation`](https://naturali.ai/experts/docs/concepts/presentation)                                                          |
 | `<SignedIn>`, `<SignedOut>` | Render their children by the person's state                                                                                                               |
 

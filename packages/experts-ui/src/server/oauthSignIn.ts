@@ -99,6 +99,8 @@ export const createOauthSignIn = (args: {
   expert: () => Promise<ExpertIds | null>;
   sessionCookie: (tokens: OauthSignIn, identity: Identity) => Promise<string>;
   onSignIn: (event: SignInEvent) => Promise<void>;
+  /** After the person signed in, before the session cookie is set. */
+  signedIn?: (providerId: string, actorId: string, accountId: string) => Promise<void>;
 }) => {
   const key = deriveKey({ secret: args.secret });
   const flowCookie = `${args.cookieName}_oauth`;
@@ -199,6 +201,7 @@ export const createOauthSignIn = (args: {
       console.error(`experts-ui: onSignIn failed for a ${provider.id} sign-in`, error);
       return fail('SIGN_IN_UNAVAILABLE');
     }
+    await args.signedIn?.(provider.id, verified.value.actorId, profile.id);
     const session = await args.sessionCookie(verified.value, {
       email: profile.email,
       name: nameOf(profile),

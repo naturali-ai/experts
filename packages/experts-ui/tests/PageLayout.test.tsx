@@ -2,7 +2,8 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PageLayout, PageSection } from '../src/react/index.js';
+import { useState } from 'react';
+import { PageLayout, PageSection, PageTabs } from '../src/react/index.js';
 
 afterEach(cleanup);
 
@@ -56,5 +57,64 @@ describe('<PageLayout/>', () => {
     await user.click(screen.getByRole('link', { name: 'Home' }));
     expect(open).toHaveBeenCalledOnce();
     expect(screen.queryByRole('heading')).toBeNull();
+  });
+});
+
+describe('<PageTabs/>', () => {
+  const Views = (props: { onSelect: (id: string) => void }) => {
+    const [selected, setSelected] = useState('first');
+    return (
+      <PageTabs
+        label="Views"
+        tabs={[
+          { id: 'first', label: 'First' },
+          { id: 'second', label: 'Second' },
+          { id: 'third', label: 'Third' },
+        ]}
+        selected={selected}
+        onSelect={(id) => {
+          setSelected(id);
+          props.onSelect(id);
+        }}
+        idPrefix="views"
+        panelId="views-panel"
+      />
+    );
+  };
+
+  it('selects a tab by click and moves with the arrow keys, Home and End', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(<Views onSelect={onSelect} />);
+
+    const tabs = within(screen.getByRole('tablist', { name: 'Views' })).getAllByRole('tab');
+    expect(tabs.map((tab) => tab.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false']);
+    expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1, -1]);
+    expect(tabs[1]?.id).toBe('views-second');
+    expect(tabs[1]?.getAttribute('aria-controls')).toBe('views-panel');
+
+    await user.click(screen.getByRole('tab', { name: 'Second' }));
+    expect(onSelect).toHaveBeenLastCalledWith('second');
+    expect(screen.getByRole('tab', { name: 'Second' }).getAttribute('aria-selected')).toBe('true');
+
+    await user.keyboard('{ArrowRight}');
+    expect(onSelect).toHaveBeenLastCalledWith('third');
+    expect(document.activeElement?.textContent).toBe('Third');
+    await user.keyboard('{ArrowRight}');
+    expect(onSelect).toHaveBeenLastCalledWith('first');
+    await user.keyboard('{ArrowLeft}');
+    expect(onSelect).toHaveBeenLastCalledWith('third');
+    await user.keyboard('{Home}');
+    expect(onSelect).toHaveBeenLastCalledWith('first');
+    await user.keyboard('{End}');
+    expect(onSelect).toHaveBeenLastCalledWith('third');
+    expect(screen.getByRole('tab', { name: 'Third' }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('draws nothing for a single tab', () => {
+    const { container } = render(
+      <PageTabs tabs={[{ id: 'only', label: 'Only' }]} selected="only" onSelect={() => {}} />,
+    );
+    expect(container.innerHTML).toBe('');
   });
 });

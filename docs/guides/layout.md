@@ -40,7 +40,8 @@ side panel is open, and the side panel takes no space while it is closed.
 The layout has two columns: **the sidebar**, which is the same on every page,
 and **main**, where the current page renders. A page owns all of main: its
 header, its columns and what opens beside it. The pages are the chat (the
-default, `/`), the person's data (`/data`) and connecting an AI (`/mcp`);
+default, `/`), the person's data (`/data`) and the connections (`/mcp` and
+`/accounts`, one path per tab);
 `paths` moves them ([Paths](experts-app.md#paths)). Only the chat page has a
 header, details and a side panel.
 
@@ -112,10 +113,10 @@ one open is marked current; choosing one opens it in the chat.
 The person and their settings, at the bottom of the sidebar. The menu opens
 upwards.
 
-- **Default:** the person's email, then `McpLink`, `LocaleMenu`,
+- **Default:** the person's email, then `ConnectionsLink`, `LocaleMenu`,
   `DeleteAccountLink` and "Sign out".
 - **Use it** to add a setting. A replacement receives `children` (the
-  `McpLink`, `LocaleMenu` and `DeleteAccountLink` parts) and should render
+  `ConnectionsLink`, `LocaleMenu` and `DeleteAccountLink` parts) and should render
   them; items in the
   default take the `experts-menu__item` class.
 - **`null`** leaves the menu out, and with it signing out.
@@ -124,7 +125,7 @@ Three slots live inside it:
 
 | Slot                | Default                                                       | `null`                       |
 | ------------------- | ------------------------------------------------------------- | ---------------------------- |
-| `McpLink`           | "Connect an AI" (`/mcp`), only when the Expert declares `mcp` | Leaves the MCP page out      |
+| `ConnectionsLink`   | "Connections", when the Expert declares `mcp` or the handler names `accounts` | Leaves the page out |
 | `LocaleMenu`        | The language switch                                           | Leaves it out                |
 | `DeleteAccountLink` | "Delete account" (`/delete-account`)                          | Leaves account deletion out  |
 
@@ -257,7 +258,8 @@ stays open when the person changes conversation.
 | Slot            | Page                                            | `null`                        |
 | --------------- | ----------------------------------------------- | ----------------------------- |
 | `Data`          | The person's data (`/data`)                     | Use `DataLink: null`          |
-| `Mcp`           | Connecting an AI (`/mcp`)                       | Use `McpLink: null`           |
+| `Mcp`           | The "AI assistants" tab of Connections (`/mcp`) | Leaves the tab out            |
+| `LinkedAccounts` | The "Accounts" tab of Connections (`/accounts`) | Leaves the tab out           |
 | `DeleteAccount` | Confirming the account's deletion (`/delete-account`) | Use `DeleteAccountLink: null` |
 
 Each takes all of main and has its own header. Replace one to change the
@@ -281,24 +283,24 @@ import {
   useExperts,
 } from '@naturali/experts-ui/react';
 
-const Connect = () => {
-  const { openData } = useExperts();
+const Delete = () => {
+  const { selectSession } = useExperts();
   return (
     <PageLayout
       breadcrumbs={[
-        { label: 'Your data', onSelect: openData },
-        { label: 'Connect an AI' },
+        { label: 'Chat', onSelect: () => selectSession(null) },
+        { label: 'Delete account' },
       ]}
-      eyebrow="MCP"
-      title="Connect an AI"
-      description="Use the product from an AI assistant."
+      eyebrow="Account"
+      title="Delete your account"
+      description="Before you go, export what you need."
     >
-      <PageSection title="How to connect">…</PageSection>
+      <PageSection title="Your exports">…</PageSection>
     </PageLayout>
   );
 };
 
-<ExpertsApp components={{ Mcp: Connect }} />;
+<ExpertsApp components={{ DeleteAccount: Delete }} />;
 ```
 
 - **Breadcrumbs** name where the page is, from the top; the last step is the
@@ -309,6 +311,41 @@ const Connect = () => {
   breadcrumbs and the content show.
 - Texts are yours to translate; the breadcrumbs' name for screen readers is
   `experts.shell.breadcrumbs`.
+
+### Tabs
+
+`<PageTabs/>` switches between views of one subject. Give it the `tabs`
+(`id` and `label`), the `selected` one and `onSelect`; it draws nothing for
+fewer than two tabs, so the bar goes away with a view the Expert doesn't
+offer.
+
+Use tabs for views the person switches between in any order and never needs
+side by side:
+
+- **On the page**, under the header, for sibling views that each are a page:
+  each has its own path, `onSelect` goes there, and the page reads `page` to
+  pick the view. "Connections" is one: `/mcp` and `/accounts`.
+- **In a section**, for variations of the same content with no path of their
+  own, kept in state: the steps per AI client in the "AI assistants" tab.
+  There they are smaller and flush with the section.
+
+Don't use tabs for steps in order (show them in sequence), for content the
+person compares (put it side by side) or for a single view (show it on its
+own). Name the panel a tab shows: `idPrefix` and `panelId` tie the panel's
+`aria-labelledby` to the tab, or give the panel an `aria-label`.
+
+```tsx
+const { page, openMcp, openAccounts } = useExperts();
+
+<PageTabs
+  tabs={[
+    { id: 'mcp', label: 'AI assistants' },
+    { id: 'accounts', label: 'Accounts' },
+  ]}
+  selected={page.kind === 'accounts' ? 'accounts' : 'mcp'}
+  onSelect={(id) => (id === 'accounts' ? openAccounts() : openMcp())}
+/>;
+```
 
 ## Outside the layout
 

@@ -26,7 +26,10 @@ export type ExpertsProviderProps = {
   onSelectSession?: (sessionId: string | null) => void;
   onSignedIn?: (actor: SignedInActor) => void;
   onSignedOut?: () => void;
-  /** Where each page lives; by default `/`, `/data`, `/mcp` and `/delete-account`. */
+  /**
+   * Where each page lives; by default `/`, `/data`, `/mcp`, `/accounts` and
+   * `/delete-account`.
+   */
   paths?: Partial<ExpertsPaths>;
   /** What the chat page's side panel can show. */
   panels?: ExpertsPanel[];
@@ -41,6 +44,8 @@ export type ExpertsPaths = {
   data: string;
   /** How to connect an AI client. */
   mcp: string;
+  /** The accounts at other providers the person linked. */
+  accounts: string;
   /** Confirms deleting the person's account. */
   deleteAccount: string;
 };
@@ -63,13 +68,15 @@ export type ExpertsSidePanel = { panelId: string | null; data: unknown };
 /**
  * What the page shows, by the URL's path (`paths`): the chat, the person's
  * data in the Expert's playbooks, how to connect an AI client to the Expert's
- * MCP server; or, on any path, an AI client's request to connect
- * (`?consent_request=`, set by the server's sign-in).
+ * MCP server, the accounts the person linked at other providers; or, on any
+ * path, an AI client's request to connect (`?consent_request=`, set by the
+ * server's sign-in).
  */
 export type ExpertsPage =
   | { kind: 'chat' }
   | { kind: 'data'; playbookId: string | null; caseId: string | null }
   | { kind: 'mcp' }
+  | { kind: 'accounts' }
   | { kind: 'delete-account' }
   | { kind: 'consent'; requestId: string };
 
@@ -94,6 +101,8 @@ export type ExpertsContextValue = {
   openData: (target?: { playbookId: string; caseId: string } | null) => void;
   /** Shows how to connect an AI client to the Expert's MCP server (`paths.mcp`). */
   openMcp: () => void;
+  /** Shows the accounts the person linked at other providers (`paths.accounts`). */
+  openAccounts: () => void;
   /** Shows the page confirming the account's deletion (`paths.deleteAccount`). */
   openDeleteAccount: () => void;
   /** Opens a new conversation whose first message is `message`, sent by the chat. */
@@ -137,6 +146,7 @@ const DEFAULT_PATHS: ExpertsPaths = {
   chat: '/',
   data: '/data',
   mcp: '/mcp',
+  accounts: '/accounts',
   deleteAccount: '/delete-account',
 };
 
@@ -167,6 +177,7 @@ const readPage = (location: string, paths: ExpertsPaths): ExpertsPage => {
   if (requestId) return { kind: 'consent', requestId };
   const path = trimPath(url.pathname);
   if (path === paths.mcp) return { kind: 'mcp' };
+  if (path === paths.accounts) return { kind: 'accounts' };
   if (path === paths.deleteAccount) return { kind: 'delete-account' };
   if (path !== paths.data) return { kind: 'chat' };
   const playbookId = url.searchParams.get(PLAYBOOK);
@@ -203,9 +214,10 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       chat: trimPath(own?.chat ?? DEFAULT_PATHS.chat),
       data: trimPath(own?.data ?? DEFAULT_PATHS.data),
       mcp: trimPath(own?.mcp ?? DEFAULT_PATHS.mcp),
+      accounts: trimPath(own?.accounts ?? DEFAULT_PATHS.accounts),
       deleteAccount: trimPath(own?.deleteAccount ?? DEFAULT_PATHS.deleteAccount),
     }),
-    [own?.chat, own?.data, own?.mcp, own?.deleteAccount],
+    [own?.chat, own?.data, own?.mcp, own?.accounts, own?.deleteAccount],
   );
   const location = useSyncExternalStore(subscribe, readLocation, () => paths.chat);
   const fromUrl = useMemo(
@@ -253,6 +265,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
   );
 
   const openMcp = useCallback(() => navigate(paths.mcp, {}), [paths]);
+  const openAccounts = useCallback(() => navigate(paths.accounts, {}), [paths]);
   const openDeleteAccount = useCallback(() => navigate(paths.deleteAccount, {}), [paths]);
 
   const asked = useRef<string | null>(null);
@@ -300,6 +313,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       paths,
       openData,
       openMcp,
+      openAccounts,
       openDeleteAccount,
       ask,
       takeAsked,
@@ -320,6 +334,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       detailsOpen,
       openData,
       openMcp,
+      openAccounts,
       openDeleteAccount,
       openPanel,
       page,

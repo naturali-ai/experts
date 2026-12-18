@@ -2,9 +2,11 @@ import { catalogFor } from './catalog/index.js';
 import {
   chatErrors,
   chatText,
+  connectionsText,
   consentText,
   dataText,
   deleteAccountText,
+  linkedAccountsText,
   mcpText,
   shellText,
   signInErrors,
@@ -23,3 +25,5 @@ export const DEFAULT_DATA_MESSAGES = dataText(en);
 export const DEFAULT_MCP_MESSAGES = mcpText(en);
 export const DEFAULT_MCP_CONSENT_MESSAGES = consentText(en);
 export const DEFAULT_DELETE_ACCOUNT_MESSAGES = deleteAccountText(en);
+export const DEFAULT_LINKED_ACCOUNTS_MESSAGES = linkedAccountsText(en);
+export const DEFAULT_CONNECTIONS_MESSAGES = connectionsText(en);

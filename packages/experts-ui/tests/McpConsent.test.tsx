@@ -133,9 +133,9 @@ describe('allowing an AI client', () => {
   });
 
   it.each([
-    ['en', EN['experts.mcp.title']],
-    ['pt-BR', PT_BR['experts.mcp.title']],
-  ])('names the MCP page by its title in %s', async (locale, title) => {
+    ['en', EN['experts.connections.title']],
+    ['pt-BR', PT_BR['experts.connections.title']],
+  ])('names the connections page by its title in %s', async (locale, title) => {
     routes['GET session'] = [signedIn];
     routes[`GET mcp/consent/${REQUEST_ID}`] = [consent];
     render(

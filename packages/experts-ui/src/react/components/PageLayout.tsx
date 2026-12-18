@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import type { ShellMessages } from './messages.js';
 import { useShellText } from './strings.js';
 
@@ -114,5 +114,82 @@ export const PageSection = (props: PageSectionProps) => {
       {props.description ? <p className="experts-data__intro">{props.description}</p> : null}
       {props.children}
     </section>
+  );
+};
+
+/** One tab of `<PageTabs/>`. */
+export type PageTab = {
+  /** Unique among the tabs; what `selected` and `onSelect` name. */
+  id: string;
+  label: ReactNode;
+};
+
+export type PageTabsProps = {
+  tabs: PageTab[];
+  /** The `id` of the tab shown. */
+  selected: string;
+  /** Shows a tab: go to its path for a tab of the page, set state for one in a section. */
+  onSelect: (id: string) => void;
+  /** Names the tabs for assistive technology, when nothing on screen does. */
+  label?: string;
+  /** The `id` of the panel the tabs show, for `aria-controls`. */
+  panelId?: string;
+  /** The tabs' ids start with it: tab `x` is `{idPrefix}-x`, for a panel's `aria-labelledby`. */
+  idPrefix?: string;
+  className?: string;
+};
+
+const target = (key: string, index: number, last: number): number | null => {
+  if (key === 'ArrowRight') return index === last ? 0 : index + 1;
+  if (key === 'ArrowLeft') return index === 0 ? last : index - 1;
+  if (key === 'Home') return 0;
+  if (key === 'End') return last;
+  return null;
+};
+
+/**
+ * Tabs: the views of one subject a person switches between. Draws nothing for
+ * fewer than two: one view is shown on its own. The arrow keys, Home and End
+ * move between them.
+ */
+export const PageTabs = (props: PageTabsProps) => {
+  const generated = useId();
+  const prefix = props.idPrefix ?? generated;
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  if (props.tabs.length < 2) return null;
+  const className = ['experts-tabs', props.className].filter(Boolean).join(' ');
+  const move = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const next = target(event.key, index, props.tabs.length - 1);
+    const tab = next === null ? undefined : props.tabs[next];
+    if (next === null || !tab) return;
+    event.preventDefault();
+    buttons.current[next]?.focus();
+    props.onSelect(tab.id);
+  };
+  return (
+    <div className={className} role="tablist" aria-label={props.label}>
+      {props.tabs.map((tab, index) => {
+        const selected = tab.id === props.selected;
+        return (
+          <button
+            key={tab.id}
+            ref={(element) => {
+              buttons.current[index] = element;
+            }}
+            type="button"
+            role="tab"
+            id={`${prefix}-${tab.id}`}
+            aria-selected={selected}
+            aria-controls={props.panelId}
+            tabIndex={selected ? 0 : -1}
+            className="experts-tabs__tab"
+            onClick={() => props.onSelect(tab.id)}
+            onKeyDown={(event) => move(event, index)}
+          >
+            {tab.label}
+          </button>
+        );
+      })}
+    </div>
   );
 };
