@@ -155,6 +155,29 @@ const readGrants = (data: unknown): { grants: GrantRead[]; nextCursor: string | 
   return { grants, nextCursor };
 };
 
+/** An OAuth connection of an actor through one client. */
+export type ConnectionRead = {
+  id: string;
+  status: string | null;
+  connectedAt: string | null;
+  createdAt: string | null;
+};
+
+const readConnection = (item: unknown): ConnectionRead[] => {
+  if (!isRecord(item)) return [];
+  const id = text(item.id);
+  return id
+    ? [
+        {
+          id,
+          status: text(item.status),
+          connectedAt: isoOf(item.connected_at),
+          createdAt: isoOf(item.created_at),
+        },
+      ]
+    : [];
+};
+
 /** One of an actor's sign-in identities, `<provider>:<id>`. */
 export type IdentityRead = { identity: string; provider: string | null; createdAt: string | null };
 
@@ -285,6 +308,20 @@ export const createNaturali = (args: { apiKey: string; projectId: string }) => {
           }),
         read: (data) => (isRecord(data) ? text(data.authorize_url) : null),
       }),
+    /** Starts an OAuth connection of the actor that tool calls use as them. */
+    startConnection: (body: { oauthClientId: string; actorId: string; returnUrl: string }) =>
+      call({
+        run: () =>
+          client.oauthConnections.createOauthConnection({
+            path,
+            body: {
+              oauth_client_id: body.oauthClientId,
+              actor_id: body.actorId,
+              return_url: body.returnUrl,
+            },
+          }),
+        read: (data) => (isRecord(data) ? text(data.authorize_url) : null),
+      }),
     listIdentities: (args: { actorId: string; cursor: string | null }) =>
       call({
         run: () =>
@@ -326,9 +363,7 @@ export const createNaturali = (args: { apiKey: string; projectId: string }) => {
             query: { actor_id: args.actorId, oauth_client_id: args.oauthClientId, limit: 100 },
           }),
         read: (data) =>
-          isRecord(data) && Array.isArray(data.data)
-            ? data.data.flatMap((item) => (isRecord(item) && text(item.id) ? [text(item.id) as string] : []))
-            : null,
+          isRecord(data) && Array.isArray(data.data) ? data.data.flatMap(readConnection) : null,
       }),
     deleteConnection: (oauthConnectionId: string) =>
       call({

@@ -44,9 +44,10 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<AccountMenu/>`            | The person, "Connections", the language, "Delete account" and "Sign out"                                                                                  |
 | `<LocaleMenu/>`             | The language switch                                                                                                                                       |
 | `<DataLink/>`, `<Data/>`    | "Your data", and the page it opens                                                                                                                        |
-| `<ConnectionsLink/>`, `<Connections/>` | "Connections", and the page whose tabs are `<Mcp/>` and `<LinkedAccounts/>`; `components` replaces or leaves out a tab      |
+| `<ConnectionsLink/>`, `<Connections/>` | "Connections", and the page whose tabs are `<Mcp/>`, `<LinkedAccounts/>` and `<ConnectedServices/>`; `components` replaces or leaves out a tab |
 | `<Mcp/>`                    | The "AI assistants" tab: how to connect an AI client, and the clients connected                                                                           |
 | `<LinkedAccounts/>`         | The "Accounts" tab: linking and unlinking accounts at other providers                                                                                     |
+| `<ConnectedServices/>`      | The "Services" tab: connecting and disconnecting the person's account at services                                                                         |
 | `<DeleteAccountLink/>`, `<DeleteAccount/>` | "Delete account", and the page confirming it                                                                                               |
 | `<McpConsent/>`             | The card where a person allows an AI client; `navigate` takes the URL to go to                                                                            |
 | `<McpConsentPage/>`         | The brand above `<McpConsent/>`                                                                                                                           |

@@ -9,7 +9,7 @@ export type SignInProvider = {
   id: string;
   /** What the button says it continues with, such as `X`. */
   name: string;
-  /** The OAuth client (`oac_…`); naturali finds or creates the actor from its `identity`. */
+  /** The OAuth client (`oauc_…`); naturali finds or creates the actor from its `identity`. */
   oauthClientId: string;
 };
 

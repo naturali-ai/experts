@@ -18,7 +18,7 @@ const experts = createExpertsHandler({
     {
       id: "discord",
       name: "Discord",
-      oauthClientId: "oac_…",
+      oauthClientId: "oauc_…",
       addresses: (id) => [`discord:dm:${id}`],
     },
   ],

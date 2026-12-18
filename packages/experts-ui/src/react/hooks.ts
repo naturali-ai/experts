@@ -56,6 +56,14 @@ export type {
   AccountProviderView,
   LinkedAccountView,
 } from '../shared/accounts.js';
+export {
+  useConnectedServices,
+  useServiceConnectResult,
+  type ServiceActionError,
+  type ServiceConnectResult,
+  type UseConnectedServices,
+} from './services.js';
+export type { ServiceConnectError, ServiceView } from '../shared/services.js';
 export { useMcpConsent, type ConsentStatus, type UseMcpConsent } from './consent.js';
 export type { McpClientView, McpConsentView, McpView } from '../shared/mcp.js';
 export type {

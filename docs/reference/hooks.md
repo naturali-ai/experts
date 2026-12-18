@@ -15,11 +15,12 @@ Everything `<ExpertsProvider>` holds; throws outside it
 | `sessions`                              | Their open sessions (`UseSessions`)                                                           |
 | `sessionId`, `session`                  | The open session; `null` is a new conversation                                                |
 | `selectSession(id)`                     | Opens a session, or a new conversation with `null`                                            |
-| `page`                                  | `chat`, `data` (`playbookId`, `caseId`), `mcp`, `accounts`, `delete-account` or `consent` (`requestId`), by the URL's path |
-| `paths`                                 | Where each page lives: `{ chat, data, mcp, accounts, deleteAccount }`                         |
+| `page`                                  | `chat`, `data` (`playbookId`, `caseId`), `mcp`, `accounts`, `services`, `delete-account` or `consent` (`requestId`), by the URL's path |
+| `paths`                                 | Where each page lives: `{ chat, data, mcp, accounts, services, deleteAccount }`               |
 | `openData(target?)`                     | Shows the person's data: one case, or every playbook                                          |
 | `openMcp()`                             | Shows how to connect an AI client                                                             |
 | `openAccounts()`                        | Shows the accounts the person linked                                                          |
+| `openServices()`                        | Shows the services the person connected                                                       |
 | `openDeleteAccount()`                   | Shows the page confirming the account's deletion                                              |
 | `ask(message)`                          | Opens a new conversation whose first message the chat sends                                   |
 | `query`, `setQuery`                     | The session search                                                                            |
@@ -86,6 +87,16 @@ decision node. Both answer `null` once done, or the error.
 
 `providers` is empty when the handler offers none. `link` sends the browser to
 the provider, which returns it to the page it started on.
+
+## Connected services
+
+| Hook                        | Answers                                                                                                  |
+| --------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `useConnectedServices()`    | `{ status, services, connect(id), connecting, disconnect(id), disconnecting, actionError, error }`       |
+| `useServiceConnectResult()` | `{ connected }`, `{ error }` or `null`: the last connection's outcome, read once and taken off the URL |
+
+`services` is empty when the handler offers none. `connect` sends the browser
+to the service, which returns it to the page it started on.
 
 ## `useLocale()`
 

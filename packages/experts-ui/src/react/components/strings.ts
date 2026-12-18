@@ -5,6 +5,7 @@ import { useLocale } from '../locale.js';
 import { catalogFor, type Catalog } from './catalog/index.js';
 import type {
   ChatMessages,
+  ConnectedServicesMessages,
   ConnectionsMessages,
   DataMessages,
   DeleteAccountMessages,
@@ -19,6 +20,7 @@ import type {
 import {
   chatErrors,
   chatText,
+  connectedServicesText,
   connectionsText,
   consentText,
   dataText,
@@ -54,6 +56,8 @@ export const useMcpText = (own?: Partial<McpMessages>) => usePart(mcpText, own);
 export const useConsentText = (own?: Partial<McpConsentMessages>) => usePart(consentText, own);
 export const useLinkedAccountsText = (own?: Partial<LinkedAccountsMessages>) =>
   usePart(linkedAccountsText, own);
+export const useConnectedServicesText = (own?: Partial<ConnectedServicesMessages>) =>
+  usePart(connectedServicesText, own);
 export const useDeleteAccountText = (own?: Partial<DeleteAccountMessages>) =>
   usePart(deleteAccountText, own);
 
