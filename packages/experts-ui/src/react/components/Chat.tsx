@@ -8,9 +8,9 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
-import { useChat, useOptionalExperts, type ChatMessage, type UseChatOptions } from '../hooks.js';
+import { useChat, useOptionalExperts, type UseChatOptions } from '../hooks.js';
 import { SendIcon } from './icons.js';
-import { MessageContent } from './MessageContent.js';
+import { MessageContent, type MessageContentProps } from './MessageContent.js';
 import type { ChatMessages, ErrorMessages } from './messages.js';
 import { useChatParts } from './parts.js';
 import { errorText, useChatText } from './strings.js';
@@ -20,8 +20,11 @@ export type ChatProps = Pick<UseChatOptions, 'basePath'> & {
   messages?: Partial<ChatMessages>;
   /** Overrides the text shown for an error code. */
   errorMessages?: Partial<ErrorMessages>;
-  /** Renders one message's content; by default the text, `**bold**` in bold. */
-  MessageContent?: ComponentType<{ message: ChatMessage }>;
+  /**
+   * Renders one message's content; by default the text, `**bold**` in bold,
+   * and a chip for each URL of a view's page in the assistant's messages.
+   */
+  MessageContent?: ComponentType<MessageContentProps>;
   className?: string;
 };
 
@@ -155,7 +158,10 @@ export const Chat = (props: ChatProps) => {
                 <span className="experts-chat__author">{text.expert}</span>
                 {chat.reply ? (
                   <div className="experts-chat__content">
-                    <Content message={{ id: 'reply', role: 'assistant', content: chat.reply }} />
+                    <Content
+                      message={{ id: 'reply', role: 'assistant', content: chat.reply }}
+                      streaming
+                    />
                   </div>
                 ) : (
                   <p className="experts-chat__thinking">{text.thinking}</p>

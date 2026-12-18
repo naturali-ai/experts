@@ -2,7 +2,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Chat } from '../src/react/index.js';
+import { Chat, type ChatMessage } from '../src/react/index.js';
 
 type Route = { status: number; body?: unknown } | (() => Response);
 
@@ -112,6 +112,33 @@ describe('<Chat/>', () => {
       'GET chat/sessions/sess_ana/messages',
     ]);
     expect(requests[2]?.body).toEqual({ message: 'What next?' });
+  });
+
+  it('tells MessageContent the answer is streaming until the turn ends', async () => {
+    const user = userEvent.setup();
+    const turn = controlledStream();
+    routes['GET chat/session'] = [{ status: 200, body: { session: null } }];
+    routes['POST chat/sessions'] = [{ status: 201, body: { session: { id: 'sess_ana' } } }];
+    routes['POST chat/sessions/sess_ana/messages'] = [turn.route];
+    routes['GET chat/sessions/sess_ana/messages'] = [
+      history([
+        { id: 'doc_1', role: 'user', content: 'What next?' },
+        { id: 'doc_2', role: 'assistant', content: 'Done.' },
+      ]),
+    ];
+    const Content = (props: { message: ChatMessage; streaming?: boolean }) => (
+      <span>{`${props.message.content}${props.streaming ? ' (streaming)' : ''}`}</span>
+    );
+    render(<Chat MessageContent={Content} />);
+    await screen.findByText('Ask anything to start.');
+    await user.type(screen.getByLabelText('Message'), 'What next?{Enter}');
+    expect(await screen.findByText('What next?')).toBeTruthy();
+    turn.send('text', { text: 'Done.' });
+    expect(await screen.findByText('Done. (streaming)')).toBeTruthy();
+    turn.send('done', { status: 'completed' });
+    turn.close();
+    expect(await screen.findByText('Done.')).toBeTruthy();
+    expect(screen.queryByText('Done. (streaming)')).toBeNull();
   });
 
   it('resumes the open session with its history', async () => {

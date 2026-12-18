@@ -953,6 +953,48 @@
   overflow-wrap: anywhere;
 }
 
+.experts-view-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 1px 8px;
+  font-size: 0.875em;
+  line-height: 1.5;
+  vertical-align: baseline;
+  color: var(--experts-color-text);
+  text-decoration: none;
+  white-space: nowrap;
+  background: var(--experts-color-hover);
+  border: 1px solid var(--experts-color-rule);
+  border-radius: var(--experts-radius);
+}
+
+.experts-view-link:hover {
+  border-color: var(--experts-color-border);
+}
+
+.experts-view-link:focus-visible {
+  outline: 2px solid var(--experts-color-accent);
+  outline-offset: 1px;
+}
+
+.experts-view-link__icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.experts-view-link__icon svg {
+  width: 1em;
+  height: 1em;
+}
+
+.experts-view-link__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .experts-chat__thinking {
   display: flex;
   align-items: center;
