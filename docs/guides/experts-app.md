@@ -51,13 +51,17 @@ An answer changed in a conversation since the page read it is
 person connects to the Expert, each tab at its own path:
 
 - **AI assistants** (`/mcp`): how to reach the Expert from an MCP client, and
-  the clients the person connected. There only when the Expert declares `mcp`
-  ([Connect an AI](https://naturali.ai/experts/docs/connect-an-ai)).
+  the clients the person connected. There when the Expert declares `mcp`
+  ([Connect an AI](https://naturali.ai/experts/docs/connect-an-ai)), or when
+  the `Mcp` slot is your own, for an MCP server of your app.
 - **Accounts** (`/accounts`): the person's accounts at other providers, such
   as Discord, so the Expert's bot talks to them as themselves. There only
   when the handler names `accounts` ([Linked accounts](linked-accounts.md)).
 
-The tab bar shows when both are there; the menu item, when one is.
+The tab bar shows when both are there; the menu item, when the Expert serves
+an MCP server or the handler offers an account. With an `Mcp` of your own and
+no MCP on the Expert, give `ConnectionsLink` your own item too, which calls
+`openMcp()`.
 
 ### Delete account
 
