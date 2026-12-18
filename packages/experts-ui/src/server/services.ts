@@ -16,7 +16,7 @@ export type ServiceProvider = {
   id: string;
   /** What the page calls it, such as `Calendar`. */
   name: string;
-  /** The OAuth client (`oac_…`) of the service. */
+  /** The OAuth client (`oauc_…`) of the service. */
   oauthClientId: string;
   /** What connecting it lets the Expert do, shown under its name. */
   description?: string;

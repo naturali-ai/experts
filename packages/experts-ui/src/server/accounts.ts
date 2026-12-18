@@ -20,7 +20,7 @@ export type AccountProvider = {
   id: string;
   /** What the page calls it, such as `Discord`. */
   name: string;
-  /** The OAuth client (`oac_…`) that reads the account. */
+  /** The OAuth client (`oauc_…`) that reads the account. */
   oauthClientId: string;
   /**
    * The channel addresses of an account, bound to the person's actor while

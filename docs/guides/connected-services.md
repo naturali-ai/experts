@@ -18,7 +18,7 @@ const experts = createExpertsHandler({
     {
       id: "calendar",
       name: "Calendar",
-      oauthClientId: "oac_…",
+      oauthClientId: "oauc_…",
       description: "Read and schedule your meetings.",
     },
   ],
