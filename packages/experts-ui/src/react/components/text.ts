@@ -88,6 +88,7 @@ export const shellText = ({ t, locale }: Catalog): ShellMessages => {
     panels: t('experts.shell.panels'),
     openPanels: t('experts.shell.openPanels'),
     closePanel: t('experts.shell.closePanel'),
+    openFullPage: t('experts.shell.openFullPage'),
     resizePanel: t('experts.shell.resizePanel'),
     breadcrumbs: t('experts.shell.breadcrumbs'),
     started: t('experts.shell.started'),
@@ -98,6 +99,9 @@ export const shellText = ({ t, locale }: Catalog): ShellMessages => {
       closed: t('experts.shell.statuses.closed'),
       expired: t('experts.shell.statuses.expired'),
     },
+    notFound: t('experts.shell.notFound'),
+    notFoundIntro: t('experts.shell.notFoundIntro'),
+    backToChat: t('experts.shell.backToChat'),
   };
 };
 

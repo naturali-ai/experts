@@ -10,7 +10,7 @@ From `@naturali/experts-ui/react`, with `@naturali/experts-ui/styles.css`.
 | `onSignedIn`, `onSignedOut`                                        |                                                                  |
 | `locale`, `initialLocale`, `locales`, `onLocaleChange`, `messages` | [Languages](../guides/languages.md)                              |
 | `components`                                                       | Replaces or removes parts ([slots](../guides/layout.md))         |
-| `panels`                                                           | What the side panel shows ([panels](../guides/layout.md#panels)) |
+| `views`                                                            | The app's views ([views](../guides/layout.md#views))             |
 | `paths`                                                            | Where each page lives ([paths](../guides/experts-app.md#paths))  |
 | `className`                                                        |                                                                  |
 
@@ -38,9 +38,11 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<SessionList/>`            | The person's open sessions                                                                                                                                |
 | `<ChatPage/>`               | The chat page; `components` replaces its slots                                                                                                            |
 | `<ChatHeader/>`             | The chat page's header                                                                                                                                    |
-| `<MessageContent/>`         | One message's content; takes `message`                                                                                                                    |
+| `<MessageContent/>`         | One message's content; takes `message` and `streaming`; view links in the assistant's ([view links](../guides/layout.md#view-links))                     |
+| `<MessageText/>`            | An assistant's text: `**bold**` in bold and a `<ViewLink/>` for each URL; takes `text` and `streaming`                                                   |
+| `<ViewLink/>`               | One URL: the chip of the view whose page it is, or the URL as text; takes `url`                                                                           |
 | `<SessionDetails/>`         | The open session's details                                                                                                                                |
-| `<SidePanel/>`              | The side panel: the open panel, or the list of panels                                                                                                     |
+| `<SidePanel/>`              | The side panel: the open view's panel, with a link to its page if it has one, or the list of views with one                                               |
 | `<AccountMenu/>`            | The person, "Connections", the language, "Delete account" and "Sign out"                                                                                  |
 | `<LocaleMenu/>`             | The language switch                                                                                                                                       |
 | `<DataLink/>`, `<Data/>`    | "Your data", and the page it opens                                                                                                                        |
@@ -49,6 +51,8 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<LinkedAccounts/>`         | The "Accounts" tab: linking and unlinking accounts at other providers                                                                                     |
 | `<ConnectedServices/>`      | The "Services" tab: connecting and disconnecting the person's account at services                                                                         |
 | `<DeleteAccountLink/>`, `<DeleteAccount/>` | "Delete account", and the page confirming it                                                                                               |
+| `<ViewPage/>`               | The page of the view the URL names, under its title; nothing on any other page ([view pages](../guides/experts-app.md#view-pages))         |
+| `<NotFound/>`               | "Page not found", with a link back to the chat                                                                                            |
 | `<McpConsent/>`             | The card where a person allows an AI client; `navigate` takes the URL to go to                                                                            |
 | `<McpConsentPage/>`         | The brand above `<McpConsent/>`                                                                                                                           |
 | `<PageLayout/>`             | A page of main: `breadcrumbs`, `eyebrow`, `title`, `description`, `actions` and `children` ([a page of your own](../guides/layout.md#a-page-of-your-own)) |

@@ -26,10 +26,11 @@ export {
   useOptionalExperts,
   type ExpertsContextValue,
   type ExpertsPage,
-  type ExpertsPanel,
   type ExpertsPaths,
   type ExpertsProviderProps,
   type ExpertsSidePanel,
+  type ExpertsView,
+  type ViewParams,
 } from './ExpertsProvider.js';
 export type { ExpertsError } from './api.js';
 export {

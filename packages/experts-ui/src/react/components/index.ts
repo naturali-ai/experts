@@ -7,7 +7,8 @@ export { AccountMenu, type AccountMenuProps } from './AccountMenu.js';
 export { SessionDetails, type SessionDetailsProps } from './SessionDetails.js';
 export { ChatPage, type ChatPageProps } from './ChatPage.js';
 export { ChatHeader, type ChatHeaderProps } from './ChatHeader.js';
-export { MessageContent } from './MessageContent.js';
+export { MessageContent, type MessageContentProps } from './MessageContent.js';
+export { MessageText, ViewLink, type MessageTextProps, type ViewLinkProps } from './ViewLink.js';
 export { SidePanel, type SidePanelProps } from './SidePanel.js';
 export type { ChatPageComponents } from './parts.js';
 export { SignedIn, SignedOut } from './SignedIn.js';
@@ -37,6 +38,8 @@ export { LinkedAccounts, type LinkedAccountsProps } from './LinkedAccounts.js';
 export { ConnectedServices, type ConnectedServicesProps } from './ConnectedServices.js';
 export { DeleteAccount, type DeleteAccountProps } from './DeleteAccount.js';
 export { DeleteAccountLink, type DeleteAccountLinkProps } from './DeleteAccountLink.js';
+export { ViewPage, type ViewPageProps } from './ViewPage.js';
+export { NotFound, type NotFoundProps } from './NotFound.js';
 export {
   DEFAULT_CHAT_ERROR_MESSAGES,
   DEFAULT_CHAT_MESSAGES,

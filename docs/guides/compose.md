@@ -55,10 +55,14 @@ export default function Page() {
 - `<SignedIn>` and `<SignedOut>` render their children by the person's state.
 - `<ChatPage/>` is the chat page with its header, details and side panel; it
   takes the chat page's slots as `components`
-  ([The layout and its slots](layout.md)). The side panel's panels are
-  `panels` on `<ExpertsProvider>`.
+  ([The layout and its slots](layout.md)). The side panel shows the
+  `views` on `<ExpertsProvider>` that have a panel.
 - `openData()` and `openMcp()` go to the provider's `paths` (`/data` and
   `/mcp` by default): give those routes `<Data/>` and `<Mcp/>`.
+- `openView()` goes to a view's `path`: give it a route rendering
+  `<ViewPage/>` ([View pages](experts-app.md#view-pages)). With `sessionId`,
+  a path neither the library nor a view has is the chat's `page`, as your
+  routes render the chat.
 - Inside the provider, `<Chat/>` shows the open session without a header,
   which is the page's, and `<SignIn/>` signs in the provider's person.
 - `ask(message)` from `useExperts()` opens a new conversation whose first

@@ -21,12 +21,15 @@ import '@naturali/experts-ui/styles.css';
 - **Signed out:** the brand above one centered sign-in card.
 - **Signed in:** the sidebar (actions, their sessions and the account menu)
   and the current page. The chat page has a header, the open session's
-  details and a side panel for the app's panels. On narrow screens the
+  details and a side panel for the app's views. On narrow screens the
   sidebar, the details and the side panel are drawers.
 - **Each page has its path**, so a page can be linked to and reloaded: the
   chat at `/`, the person's data at `/data`, the connections' tabs at `/mcp`,
-  `/accounts` and `/services`, deleting the account at `/delete-account`
-  ([Paths](#paths)).
+  `/accounts` and `/services`, deleting the account at `/delete-account`, and
+  each view's page at the view's `path` ([Paths](#paths)). Any other path
+  shows "Page not found", with a link back to the chat.
+- **Signed out on any page**, the person signs in and lands on the same URL,
+  path and query, whether by email or through a provider.
 - **The open session** is the chat's `?session=`, so a session can be linked
   to. The first message of a new conversation names it.
 
@@ -66,6 +69,33 @@ serves an MCP server or the handler offers an account or a service. With an `Mcp
 no MCP on the Expert, give `ConnectionsLink` your own item too, which calls
 `openMcp()`.
 
+### View pages
+
+A [view](layout.md#views) with a `page` is a page of the app's own at the
+view's `path`: the view's `page` gets the URL's params and renders in main
+under the view's `title`, like "Your data". `openView(id, params)` and a link
+to `viewHref(id, params)` go there.
+
+The URL is read this way:
+
+- Each `:name` segment is decoded into the param `name`; a trailing `/` is
+  dropped. A segment that is empty or not valid percent-encoding matches no
+  view.
+- A static segment beats a `:param`: `/projects/new` is the view with that
+  path, not `/projects/:project` with `project: 'new'`, whatever the order
+  of `views`.
+- The query's params are the view's optional params, but empty ones and the
+  library's own (`session`, `playbook`, `case`, `consent_request`). A path
+  param beats a query param of the same name; of a repeated one, the first
+  counts.
+- The view's `parse` gets the params. When it rejects them, the page is "Page
+  not found": the URL belongs to the view that fits it best, and no other
+  view is tried.
+
+The query of a view's page is all its params: going to another page from it
+starts from an empty query, and so does `openView`. Between the library's
+pages, a param of the app's own, such as `?utm=`, stays.
+
 ### Delete account
 
 "Delete account" in the account menu (`/delete-account`) asks the person to
@@ -91,16 +121,37 @@ keeps its default.
 />
 ```
 
-Render `<ExpertsApp/>` on every path you give: in Next.js, an optional
-catch-all route (`app/[[...path]]/page.tsx`, or `app/app/[[...path]]/page.tsx`
-for the paths above). A path no page has shows the chat. An AI client's
-request to connect (`?consent_request=`) opens on whatever path the person
-signed in from.
+The chat is only at `paths.chat`. A path that is neither one of these pages
+nor a [view's page](#view-pages) shows "Page not found"
+(`experts.shell.notFound`; `NotFound` in `components` replaces it). An AI
+client's request to connect (`?consent_request=`) opens on whatever path the
+person signed in from.
+
+How to serve it:
+
+- **One route for every path.** Render `<ExpertsApp/>` on every path in
+  `paths` and every view's `path`: in Next.js, an optional catch-all route at
+  the root, `app/[[...path]]/page.tsx`. A catch-all under the chat's path,
+  such as `app/app/[[...path]]/page.tsx` for `chat: '/app'`, does not reach a
+  view at `/projects/:project`: give views paths under it too, or keep the
+  route at the root. Routes of your own win over the catch-all.
+- **At the origin's root.** Paths are from the site's root and the app reads
+  `window.location` as is, so a Next.js `basePath` is not supported.
+- **Rendered in the browser.** On a hard load the server renders only the
+  loading state: it knows neither the person nor the URL's page. In the
+  browser the app reads the URL and asks the handler who is signed in, then
+  shows sign-in, or the page for the URL. The chat never shows first. "Page
+  not found" is rendered by your route, so its HTTP status is your route's
+  (200 for a catch-all).
+- **Permanent view paths.** The Expert's answers keep the URLs of the views
+  they point to; a view path you change or remove turns the links in past
+  conversations into "Page not found".
 
 ## Replace a part
 
 `components` replaces the part in a slot, or removes an optional one with
-`null`; `panels` gives the side panel its content. Each slot, what belongs in
+`null`; `views` gives the side panel its content and the app pages of its own
+([Views](layout.md#views)). Each slot, what belongs in
 it and how to fill it: [The layout and its slots](layout.md).
 
 ```tsx

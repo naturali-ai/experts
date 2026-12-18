@@ -89,6 +89,7 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.shell.panels': 'Painéis',
   'experts.shell.openPanels': 'Abrir um painel',
   'experts.shell.closePanel': 'Fechar o painel',
+  'experts.shell.openFullPage': 'Abrir em página inteira',
   'experts.shell.resizePanel': 'Redimensionar o painel',
   'experts.shell.breadcrumbs': 'Caminho',
   'experts.shell.started': 'Começou',
@@ -97,6 +98,9 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.shell.statuses.open': 'Aberta',
   'experts.shell.statuses.closed': 'Encerrada',
   'experts.shell.statuses.expired': 'Expirada',
+  'experts.shell.notFound': 'Página não encontrada',
+  'experts.shell.notFoundIntro': 'Este endereço não é uma página do app. O link pode estar errado ou desatualizado.',
+  'experts.shell.backToChat': 'Voltar à conversa',
 
   'experts.data.title': 'Seus dados',
   'experts.data.intro': 'O que você contou ao especialista e o que ele concluiu, caso a caso.',

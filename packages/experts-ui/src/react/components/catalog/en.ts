@@ -88,6 +88,7 @@ export const EN = {
   'experts.shell.panels': 'Panels',
   'experts.shell.openPanels': 'Open a panel',
   'experts.shell.closePanel': 'Close the panel',
+  'experts.shell.openFullPage': 'Open full page',
   'experts.shell.resizePanel': 'Resize the panel',
   'experts.shell.breadcrumbs': 'Breadcrumbs',
   'experts.shell.started': 'Started',
@@ -96,6 +97,9 @@ export const EN = {
   'experts.shell.statuses.open': 'Open',
   'experts.shell.statuses.closed': 'Closed',
   'experts.shell.statuses.expired': 'Expired',
+  'experts.shell.notFound': 'Page not found',
+  'experts.shell.notFoundIntro': 'This address is not a page of the app. The link may be wrong or out of date.',
+  'experts.shell.backToChat': 'Back to the chat',
 
   'experts.data.title': 'Your data',
   'experts.data.intro': 'What you told the expert and what it worked out, case by case.',

@@ -71,6 +71,8 @@ export type ShellMessages = {
   panels: string;
   openPanels: string;
   closePanel: string;
+  /** The side panel's link to the open view's own page. */
+  openFullPage: string;
   resizePanel: string;
   /** The name of a page's breadcrumbs, for screen readers. */
   breadcrumbs: string;
@@ -78,6 +80,11 @@ export type ShellMessages = {
   lastActivity: string;
   status: string;
   statuses: Record<'open' | 'closed' | 'expired', string>;
+  /** The page shown on a path no page has: its title and paragraph. */
+  notFound: string;
+  notFoundIntro: string;
+  /** The not-found page's link to the chat. */
+  backToChat: string;
 };
 
 

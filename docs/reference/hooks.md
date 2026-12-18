@@ -15,7 +15,7 @@ Everything `<ExpertsProvider>` holds; throws outside it
 | `sessions`                              | Their open sessions (`UseSessions`)                                                           |
 | `sessionId`, `session`                  | The open session; `null` is a new conversation                                                |
 | `selectSession(id)`                     | Opens a session, or a new conversation with `null`                                            |
-| `page`                                  | `chat`, `data` (`playbookId`, `caseId`), `mcp`, `accounts`, `services`, `delete-account` or `consent` (`requestId`), by the URL's path |
+| `page`                                  | `chat`, `data` (`playbookId`, `caseId`), `mcp`, `accounts`, `services`, `delete-account`, `view` (`viewId`, `params`), `not-found` or `consent` (`requestId`), by the URL ([paths](../guides/experts-app.md#paths)) |
 | `paths`                                 | Where each page lives: `{ chat, data, mcp, accounts, services, deleteAccount }`               |
 | `openData(target?)`                     | Shows the person's data: one case, or every playbook                                          |
 | `openMcp()`                             | Shows how to connect an AI client                                                             |
@@ -25,13 +25,17 @@ Everything `<ExpertsProvider>` holds; throws outside it
 | `ask(message)`                          | Opens a new conversation whose first message the chat sends                                   |
 | `query`, `setQuery`                     | The session search                                                                            |
 | `detailsOpen`, `setDetailsOpen(open)`   | Whether the chat page shows the session's details                                             |
-| `panels`                                | The panels the side panel can show                                                            |
-| `sidePanel`                             | `{ panelId, data }` while the side panel is open (`panelId` `null` for the list), else `null` |
-| `openPanel(id?, data?)`, `closePanel()` | Opens the side panel on a panel, or on the list without `id`; closes it                       |
+| `views`                                 | The app's views, checked ([views](../guides/layout.md#views))                                 |
+| `sidePanel`                             | `{ viewId, params }` while the side panel is open (`viewId` `null` for the list), else `null` |
+| `openPanel(id?, params?)`, `closePanel()` | Opens the side panel on a view's panel, or on the list without `id`; closes it              |
+| `viewHref(id, params?)`                 | The URL of a view's page, or `null`                                                           |
+| `openView(id, params?)`                 | Goes to a view's page inside the app                                                          |
 
 `<ExpertsProvider>` takes `basePath`, `sessionId` with `onSelectSession`,
-`onSignedIn`, `onSignedOut`, `panels` ([panels](../guides/layout.md#panels))
-and `paths` ([paths](../guides/experts-app.md#paths)).
+`onSignedIn`, `onSignedOut`, `views` ([views](../guides/layout.md#views))
+and `paths` ([paths](../guides/experts-app.md#paths)). With `sessionId`, a
+path no page has is `chat`, not `not-found`: your routes render the chat
+([Compose your own page](../guides/compose.md)).
 
 ## `useSignIn(options?)`
 

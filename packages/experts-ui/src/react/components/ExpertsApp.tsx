@@ -20,6 +20,7 @@ import { DeleteAccountLink } from './DeleteAccountLink.js';
 import { LinkedAccounts } from './LinkedAccounts.js';
 import { Mcp } from './Mcp.js';
 import { McpConsentPage } from './McpConsentPage.js';
+import { NotFound } from './NotFound.js';
 import { LocaleMenu } from './LocaleMenu.js';
 import type { LocaleMessages } from './messages.js';
 import { MessageContent } from './MessageContent.js';
@@ -30,6 +31,7 @@ import { SessionList } from './SessionList.js';
 import { SidePanel } from './SidePanel.js';
 import { SignedIn, SignedOut } from './SignedIn.js';
 import { SignInPage } from './SignInPage.js';
+import { ViewPage } from './ViewPage.js';
 import { MessagesContext, useShellText } from './strings.js';
 
 /**
@@ -63,6 +65,8 @@ export type ExpertsAppComponents = ChatPageComponents & {
   ConnectedServices: ComponentType<{ label?: string }> | null;
   /** Confirms deleting the person's account, in place of the chat. */
   DeleteAccount: ComponentType;
+  /** In place of the chat on a path no page has. */
+  NotFound: ComponentType;
   /**
    * In place of the shell on `?consent_request=`: the person allows or refuses
    * an AI client; `null` leaves it out.
@@ -72,7 +76,7 @@ export type ExpertsAppComponents = ChatPageComponents & {
 
 export type ExpertsAppProps = Pick<
   ExpertsProviderProps,
-  'basePath' | 'onSignedIn' | 'onSignedOut' | 'panels' | 'paths'
+  'basePath' | 'onSignedIn' | 'onSignedOut' | 'paths' | 'views'
 > &
   Pick<LocaleProviderProps, 'locale' | 'initialLocale' | 'onLocaleChange'> & {
   /**
@@ -107,6 +111,7 @@ const DEFAULT_COMPONENTS: ExpertsAppComponents = {
   LinkedAccounts,
   ConnectedServices,
   DeleteAccount,
+  NotFound,
   McpConsentPage,
 };
 
@@ -140,7 +145,11 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
     (page.kind === 'mcp' || page.kind === 'accounts' || page.kind === 'services') &&
     parts.ConnectionsLink !== null;
   const deleteAccount = page.kind === 'delete-account' && parts.DeleteAccountLink !== null;
-  const main = data ? (
+  const main = page.kind === 'view' ? (
+    <ViewPage />
+  ) : page.kind === 'not-found' ? (
+    <parts.NotFound />
+  ) : data ? (
     <parts.Data />
   ) : connections ? (
     <Connections
@@ -190,11 +199,12 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
 /**
  * The whole page: sign-in for a signed-out person, then the sidebar and the
  * current page: the chat with its details and side panel, the person's data,
- * the connections (an AI client, linked accounts, connected services) or
- * deleting the account. Each page has its path (`paths`: `/`, `/data`,
- * `/mcp`, `/accounts` and `/services` for the connections' tabs, and
- * `/delete-account` by default); the open session is the chat's `?session=`, and an AI client's
- * request to connect `?consent_request=` on any path.
+ * the connections (an AI client, linked accounts, connected services),
+ * deleting the account, or a view's page. Each page has its path (`paths`:
+ * `/`, `/data`, `/mcp`, `/accounts` and `/services` for the connections'
+ * tabs, and `/delete-account` by default; a view's `path`); any other path
+ * shows that no page has it. The open session is the chat's `?session=`, and
+ * an AI client's request to connect `?consent_request=` on any path.
  */
 export const ExpertsApp = (props: ExpertsAppProps) => {
   const parts = { ...DEFAULT_COMPONENTS, ...props.components };
@@ -219,8 +229,8 @@ export const ExpertsApp = (props: ExpertsAppProps) => {
         basePath={props.basePath}
         onSignedIn={props.onSignedIn}
         onSignedOut={props.onSignedOut}
-        panels={props.panels}
         paths={props.paths}
+        views={props.views}
       >
           <Page className={className}>
             <Loading />

@@ -1,13 +1,15 @@
 'use client';
 
 import {
+  useEffect,
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
   type PointerEvent,
 } from 'react';
 import { useExperts } from '../hooks.js';
-import { CloseIcon, PlusIcon } from './icons.js';
+import { CloseIcon, ExpandIcon, PlusIcon } from './icons.js';
 import type { ShellMessages } from './messages.js';
 import { useShellText } from './strings.js';
 
@@ -41,23 +43,67 @@ const keepWidth = (width: number) => {
 };
 
 /**
- * The column beside the chat page that shows one of the app's panels, or the
- * list of them. The person resizes it by dragging its edge, and the width is
- * kept in the browser. Renders nothing while closed.
+ * The column beside the chat page that shows one of the app's views in its
+ * panel, with its parameters, or the list of views that have one. The person
+ * resizes it by dragging its edge, and the width is kept in the browser. A
+ * view that also has a page gets a link to it. Focus moves into the panel when
+ * it opens or shows another view, and back to where it was when it closes.
+ * Renders nothing while closed.
  */
 export const SidePanel = (props: SidePanelProps) => {
+  const { sidePanel, views } = useExperts();
+  if (!sidePanel || !views.some((view) => view.panel)) return null;
+  return <OpenSidePanel {...props} />;
+};
+
+// A plain left click, which the app handles; any other click is the browser's.
+const plainClick = (event: MouseEvent) =>
+  !event.defaultPrevented &&
+  event.button === 0 &&
+  !event.metaKey &&
+  !event.ctrlKey &&
+  !event.shiftKey &&
+  !event.altKey;
+
+// Mounted only while the side panel is open, so its first render sees the
+// element that had focus before it opened.
+const OpenSidePanel = (props: SidePanelProps) => {
   const experts = useExperts();
   const text = useShellText(props.messages);
   const aside = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [opener] = useState(() =>
+    typeof document === 'undefined' ? null : document.activeElement,
+  );
   // The side panel opens only on the client, so the kept width can be read at once.
   const [width, setWidth] = useState<number | null>(() =>
     typeof window === 'undefined' ? null : readWidth(),
   );
   const [resizing, setResizing] = useState(false);
+  const sidePanel = experts.sidePanel;
 
-  const { sidePanel, panels } = experts;
-  if (!sidePanel || panels.length === 0) return null;
-  const panel = panels.find((item) => item.id === sidePanel.panelId) ?? null;
+  // Each opening, of the list or of a view, takes focus to its heading.
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+  }, [sidePanel]);
+
+  // On closing, focus left in the panel goes back to the element it came from,
+  // if that is still there; focus the person moved elsewhere stays.
+  useEffect(() => {
+    const panel = aside.current;
+    return () => {
+      const active = document.activeElement;
+      const lost = !active || active === document.body || (panel?.contains(active) ?? false);
+      if (lost && opener instanceof HTMLElement && opener.isConnected) {
+        opener.focus({ preventScroll: true });
+      }
+    };
+  }, [opener]);
+
+  if (!sidePanel) return null;
+  const views = experts.views.filter((view) => view.panel);
+  const view = views.find((item) => item.id === sidePanel.viewId) ?? null;
+  const page = view ? experts.viewHref(view.id, sidePanel.params) : null;
 
   const current = () => width ?? aside.current?.getBoundingClientRect().width ?? MIN_WIDTH;
   const resize = (next: number) => {
@@ -95,8 +141,8 @@ export const SidePanel = (props: SidePanelProps) => {
   };
 
   const className = ['experts-side-panel', props.className].filter(Boolean).join(' ');
-  const title = panel ? panel.title : text.panels;
-  const Content = panel?.component;
+  const title = view ? view.title : text.panels;
+  const Content = view?.panel;
 
   return (
     <aside
@@ -118,8 +164,27 @@ export const SidePanel = (props: SidePanelProps) => {
         onKeyDown={onKeyDown}
       />
       <header className="experts-side-panel__bar">
-        <h2 className="experts-side-panel__title">{title}</h2>
-        {panel ? (
+        <h2 ref={heading} className="experts-side-panel__title" tabIndex={-1}>
+          {title}
+        </h2>
+        {view && page ? (
+          <a
+            href={page}
+            className="experts-icon-button"
+            aria-label={text.openFullPage}
+            title={text.openFullPage}
+            onClick={(event) => {
+              if (!plainClick(event)) return;
+              event.preventDefault();
+              // The page replaces the panel: the same view is not shown twice.
+              experts.closePanel();
+              experts.openView(view.id, sidePanel.params);
+            }}
+          >
+            <ExpandIcon />
+          </a>
+        ) : null}
+        {view ? (
           <button
             type="button"
             className="experts-icon-button"
@@ -140,10 +205,10 @@ export const SidePanel = (props: SidePanelProps) => {
       </header>
       <div className="experts-side-panel__body">
         {Content ? (
-          <Content data={sidePanel.data} />
+          <Content params={sidePanel.params} />
         ) : (
           <ul className="experts-side-panel__list">
-            {panels.map((item) => (
+            {views.map((item) => (
               <li key={item.id}>
                 <button
                   type="button"

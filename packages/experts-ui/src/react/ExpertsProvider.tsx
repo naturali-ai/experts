@@ -8,11 +8,26 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type ComponentType,
   type ReactNode,
 } from 'react';
 import { useSessions, type SessionSummary, type UseSessions } from './sessions.js';
 import { useSignIn, type SignedInActor, type UseSignIn } from './useSignIn.js';
+import {
+  CASE_PARAM as CASE,
+  compiledViewHref,
+  compileViews,
+  CONSENT_REQUEST_PARAM as CONSENT_REQUEST,
+  matchView,
+  parseViewParams,
+  PLAYBOOK_PARAM as PLAYBOOK,
+  SESSION_PARAM as PARAM,
+  trimPath,
+  type CompiledView,
+  type ExpertsView,
+  type ViewParams,
+} from './views.js';
+
+export type { ExpertsView, ViewParams } from './views.js';
 
 export type ExpertsProviderProps = {
   /** Where `createExpertsHandler` is mounted. Default `/api/experts`. */
@@ -31,8 +46,11 @@ export type ExpertsProviderProps = {
    * `/services` and `/delete-account`.
    */
   paths?: Partial<ExpertsPaths>;
-  /** What the chat page's side panel can show. */
-  panels?: ExpertsPanel[];
+  /**
+   * The app's views: what the chat page's side panel can show, and pages of
+   * the app's own. Checked when the list changes; a problem throws.
+   */
+  views?: ExpertsView[];
   children?: ReactNode;
 };
 
@@ -52,28 +70,16 @@ export type ExpertsPaths = {
   deleteAccount: string;
 };
 
-/** Content the side panel shows beside the conversation. */
-export type ExpertsPanel = {
-  /** Names the panel for `openPanel(id)`. */
-  id: string;
-  /** In the side panel's bar and the list of panels. */
-  title: string;
-  /** In the list of panels. */
-  icon?: ReactNode;
-  /** Renders the panel with what `openPanel` passed, `undefined` from the list. */
-  component: ComponentType<{ data: unknown }>;
-};
-
-/** The open side panel: a panel and its data, or the list of panels (`panelId: null`). */
-export type ExpertsSidePanel = { panelId: string | null; data: unknown };
+/** The open side panel: a view and its parameters, or the list of views (`viewId: null`). */
+export type ExpertsSidePanel = { viewId: string | null; params: ViewParams };
 
 /**
  * What the page shows, by the URL's path (`paths`): the chat, the person's
  * data in the Expert's playbooks, how to connect an AI client to the Expert's
  * MCP server, the accounts the person linked at other providers, the services
- * they connected; or, on any
- * path, an AI client's request to connect (`?consent_request=`, set by the
- * server's sign-in).
+ * they connected, a view's page with its params, or that no page has the
+ * path; or, on any path, an AI client's request to connect
+ * (`?consent_request=`, set by the server's sign-in).
  */
 export type ExpertsPage =
   | { kind: 'chat' }
@@ -82,6 +88,8 @@ export type ExpertsPage =
   | { kind: 'accounts' }
   | { kind: 'services' }
   | { kind: 'delete-account' }
+  | { kind: 'view'; viewId: string; params: ViewParams }
+  | { kind: 'not-found' }
   | { kind: 'consent'; requestId: string };
 
 export type ExpertsContextValue = {
@@ -97,7 +105,7 @@ export type ExpertsContextValue = {
   selectSession: (sessionId: string | null) => void;
   /** Tells the provider a part opened a session, which selects it. */
   sessionOpened: (session: SessionSummary) => void;
-  /** The page, read from the URL's path. */
+  /** The page, read from the URL's path (a view's page also from its query). */
   page: ExpertsPage;
   /** Where each page lives. */
   paths: ExpertsPaths;
@@ -121,18 +129,28 @@ export type ExpertsContextValue = {
   /** Whether the chat page shows the open session's details. */
   detailsOpen: boolean;
   setDetailsOpen: (open: boolean) => void;
-  /** The panels the side panel can show. */
-  panels: ExpertsPanel[];
+  /** The app's views, checked. */
+  views: ExpertsView[];
   /** What the side panel shows; `null` when it is closed. */
   sidePanel: ExpertsSidePanel | null;
-  /** Opens the side panel on panel `id` with `data`, or on the list of panels without `id`. */
-  openPanel: (id?: string | null, data?: unknown) => void;
+  /**
+   * Opens the side panel on view `id` with `params`, or on the list of views
+   * without `id`. A view without a panel, or whose `parse` rejects `params`,
+   * opens the list.
+   */
+  openPanel: (id?: string | null, params?: ViewParams) => void;
   closePanel: () => void;
+  /**
+   * The URL of view `id`'s page with `params`; `null` when it has no page,
+   * a required parameter is missing or its `parse` rejects them.
+   */
+  viewHref: (id: string, params?: ViewParams) => string | null;
+  /** Goes to view `id`'s page with `params`, inside the app; nothing when `viewHref` is `null`. */
+  openView: (id: string, params?: ViewParams) => void;
 };
 
 const ExpertsContext = createContext<ExpertsContextValue | null>(null);
 
-const PARAM = 'session';
 const NAVIGATE = 'experts:navigate';
 
 const subscribe = (onChange: () => void) => {
@@ -144,10 +162,6 @@ const subscribe = (onChange: () => void) => {
   };
 };
 
-const PLAYBOOK = 'playbook';
-const CASE = 'case';
-const CONSENT_REQUEST = 'consent_request';
-
 const DEFAULT_PATHS: ExpertsPaths = {
   chat: '/',
   data: '/data',
@@ -156,9 +170,6 @@ const DEFAULT_PATHS: ExpertsPaths = {
   services: '/services',
   deleteAccount: '/delete-account',
 };
-
-/** A path without its trailing slashes; the root stays `/`. */
-const trimPath = (path: string) => path.replace(/\/+$/, '') || '/';
 
 const readLocation = () => `${window.location.pathname}${window.location.search}`;
 
@@ -175,36 +186,66 @@ const subscribeWide = (onChange: () => void) => {
 const readWide = () =>
   typeof window.matchMedia === 'function' ? window.matchMedia(WIDE).matches : true;
 
-const NO_PANELS: ExpertsPanel[] = [];
+const NO_VIEWS: ExpertsView[] = [];
 
-// A path no page has is the chat's: a route of the app's own may render it.
-const readPage = (location: string, paths: ExpertsPaths): ExpertsPage => {
-  const url = new URL(location, 'http://localhost');
+/**
+ * The page `location` (a path and its query) shows: an AI client's request to
+ * connect on any path, then the library's pages, then a view's page. Any other
+ * path is `unknown`: not found, or the chat where the app's own routes render
+ * it (a provider given `sessionId`).
+ */
+export const readPage = (
+  location: string,
+  paths: ExpertsPaths,
+  views: readonly CompiledView[],
+  unknown: 'not-found' | 'chat' = 'not-found',
+): ExpertsPage => {
+  // Prefixed, so a path starting with `//` stays a path, not a host.
+  const url = new URL(`http://localhost${location}`);
   const requestId = url.searchParams.get(CONSENT_REQUEST);
   if (requestId) return { kind: 'consent', requestId };
   const path = trimPath(url.pathname);
+  if (path === paths.chat) return { kind: 'chat' };
   if (path === paths.mcp) return { kind: 'mcp' };
   if (path === paths.accounts) return { kind: 'accounts' };
   if (path === paths.services) return { kind: 'services' };
   if (path === paths.deleteAccount) return { kind: 'delete-account' };
-  if (path !== paths.data) return { kind: 'chat' };
-  const playbookId = url.searchParams.get(PLAYBOOK);
-  const caseId = url.searchParams.get(CASE);
-  return playbookId && caseId ? { kind: 'data', playbookId, caseId } : { kind: 'data', playbookId: null, caseId: null };
+  if (path === paths.data) {
+    const playbookId = url.searchParams.get(PLAYBOOK);
+    const caseId = url.searchParams.get(CASE);
+    return playbookId && caseId
+      ? { kind: 'data', playbookId, caseId }
+      : { kind: 'data', playbookId: null, caseId: null };
+  }
+  const match = matchView(views, url.pathname, url.searchParams);
+  if (match) return { kind: 'view', viewId: match.view.id, params: match.params };
+  return { kind: unknown };
 };
 
-// Goes to `path` with `values` as the page's parameters; the app's own
-// parameters stay.
-const navigate = (path: string, values: Record<string, string | null>) => {
+// Goes to `url` inside the app.
+const go = (url: URL) => {
+  if (url.href === window.location.href) return;
+  window.history.pushState(window.history.state, '', url);
+  window.dispatchEvent(new Event(NAVIGATE));
+};
+
+// Goes to `path` with `values` as the page's parameters. Between the
+// library's pages the app's own parameters (such as `utm`) stay; the query of
+// a view's page is all the view's params, and that of a path no page has is
+// unknown, so leaving either starts from an empty query.
+const navigate = (
+  path: string,
+  values: Record<string, string | null>,
+  from: ExpertsPage['kind'],
+) => {
   const url = new URL(window.location.href);
   url.pathname = path;
+  if (from === 'view' || from === 'not-found') url.search = '';
   for (const name of [PARAM, PLAYBOOK, CASE]) url.searchParams.delete(name);
   for (const [name, value] of Object.entries(values)) {
     if (value) url.searchParams.set(name, value);
   }
-  if (url.href === window.location.href) return;
-  window.history.pushState(window.history.state, '', url);
-  window.dispatchEvent(new Event(NAVIGATE));
+  go(url);
 };
 
 export const ExpertsProvider = (props: ExpertsProviderProps) => {
@@ -233,8 +274,15 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
     () => new URL(location, 'http://localhost').searchParams.get(PARAM),
     [location],
   );
-  const page = useMemo(() => readPage(location, paths), [location, paths]);
+  const views = props.views ?? NO_VIEWS;
+  const compiled = useMemo<CompiledView[]>(() => compileViews(views, paths), [views, paths]);
   const controlled = props.sessionId !== undefined;
+  // With `sessionId`, the app's own routes render the chat.
+  const unknown = controlled ? 'chat' : 'not-found';
+  const page = useMemo(
+    () => readPage(location, paths, compiled, unknown),
+    [location, paths, compiled, unknown],
+  );
   const sessionId = controlled ? (props.sessionId ?? null) : fromUrl;
   const [query, setQuery] = useState('');
   const [opened, setOpened] = useState<SessionSummary | null>(null);
@@ -242,41 +290,66 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
   const wide = useSyncExternalStore(subscribeWide, readWide, () => true);
   const [detailsChoice, setDetailsOpen] = useState<boolean | null>(null);
   const detailsOpen = detailsChoice ?? wide;
-  const panels = props.panels ?? NO_PANELS;
   const [sidePanel, setSidePanel] = useState<ExpertsSidePanel | null>(null);
-  const openPanel = useCallback((id?: string | null, data?: unknown) => {
-    setSidePanel({ panelId: id ?? null, data: id ? data : undefined });
-  }, []);
+  const openPanel = useCallback(
+    (id?: string | null, params?: ViewParams) => {
+      const view = id ? compiled.find((item) => item.id === id && item.panel) : undefined;
+      const parsed = view ? parseViewParams(view, params ?? {}) : null;
+      setSidePanel(view && parsed ? { viewId: view.id, params: parsed } : { viewId: null, params: {} });
+    },
+    [compiled],
+  );
   const closePanel = useCallback(() => setSidePanel(null), []);
+  const viewHref = useCallback(
+    (id: string, params?: ViewParams) => {
+      const view = compiled.find((item) => item.id === id);
+      return view ? compiledViewHref(view, params ?? {}) : null;
+    },
+    [compiled],
+  );
+  // A view's URL is its whole query: nothing of the page before leaks in.
+  const openView = useCallback(
+    (id: string, params?: ViewParams) => {
+      const href = viewHref(id, params);
+      if (href) go(new URL(href, window.location.href));
+    },
+    [viewHref],
+  );
+  // Goes to a library page from wherever the person is.
+  const goTo = useCallback(
+    (path: string, values: Record<string, string | null>) =>
+      navigate(path, values, readPage(readLocation(), paths, compiled, unknown).kind),
+    [paths, compiled, unknown],
+  );
 
   const { onSelectSession } = props;
   const selectSession = useCallback(
     (id: string | null) => {
       if (controlled) {
         // The app routes sessions; leave another page first.
-        if (readPage(readLocation(), paths).kind !== 'chat') navigate(paths.chat, {});
+        if (readPage(readLocation(), paths, compiled, unknown).kind !== 'chat') goTo(paths.chat, {});
         onSelectSession?.(id);
       } else {
-        navigate(paths.chat, { [PARAM]: id });
+        goTo(paths.chat, { [PARAM]: id });
       }
     },
-    [controlled, onSelectSession, paths],
+    [compiled, controlled, goTo, onSelectSession, paths, unknown],
   );
 
   const openData = useCallback(
     (target?: { playbookId: string; caseId: string } | null) => {
-      navigate(paths.data, {
+      goTo(paths.data, {
         [PLAYBOOK]: target?.playbookId ?? null,
         [CASE]: target?.caseId ?? null,
       });
     },
-    [paths],
+    [goTo, paths],
   );
 
-  const openMcp = useCallback(() => navigate(paths.mcp, {}), [paths]);
-  const openAccounts = useCallback(() => navigate(paths.accounts, {}), [paths]);
-  const openServices = useCallback(() => navigate(paths.services, {}), [paths]);
-  const openDeleteAccount = useCallback(() => navigate(paths.deleteAccount, {}), [paths]);
+  const openMcp = useCallback(() => goTo(paths.mcp, {}), [goTo, paths]);
+  const openAccounts = useCallback(() => goTo(paths.accounts, {}), [goTo, paths]);
+  const openServices = useCallback(() => goTo(paths.services, {}), [goTo, paths]);
+  const openDeleteAccount = useCallback(() => goTo(paths.deleteAccount, {}), [goTo, paths]);
 
   const asked = useRef<string | null>(null);
   const ask = useCallback(
@@ -332,16 +405,19 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       setQuery,
       detailsOpen,
       setDetailsOpen,
-      panels,
+      views: compiled,
       sidePanel,
       openPanel,
       closePanel,
+      viewHref,
+      openView,
     }),
     [
       ask,
       auth,
       basePath,
       closePanel,
+      compiled,
       detailsOpen,
       openData,
       openMcp,
@@ -349,8 +425,8 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       openServices,
       openDeleteAccount,
       openPanel,
+      openView,
       page,
-      panels,
       paths,
       query,
       selectSession,
@@ -360,6 +436,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       sessions,
       sidePanel,
       takeAsked,
+      viewHref,
     ],
   );
 
