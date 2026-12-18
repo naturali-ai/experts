@@ -1,6 +1,7 @@
 import { PERSON_FACING_SIGN_IN_CODES } from '../shared/signInCodes.js';
 import { createAccountRoutes, validateAccountProviders, type AccountProvider } from './accounts.js';
 import { createCases } from './cases.js';
+import { createServiceRoutes, validateServiceProviders, type ServiceProvider } from './services.js';
 import { createChat, type ChatSession } from './chat.js';
 import { MIN_SECRET_LENGTH } from './crypto.js';
 import { errorResponse, json } from './errors.js';
@@ -68,6 +69,12 @@ export type ExpertsConfig = {
    * Expert's bot) speak as them. Default: none.
    */
   accounts?: AccountProvider[];
+  /**
+   * Services a signed-in person connects their account at, each through an
+   * OAuth client of the project without `identity`, so the Expert's tools
+   * that use the client reach the service as them. Default: none.
+   */
+  services?: ServiceProvider[];
   /**
    * Runs when a person deletes their account, before naturali deletes their
    * actor and everything that belongs to it: erase what the app keeps for
@@ -228,6 +235,8 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   validateProviders(providers);
   const accountProviders = config.accounts ?? [];
   validateAccountProviders(accountProviders);
+  const serviceProviders = config.services ?? [];
+  validateServiceProviders(serviceProviders);
   if (!emailSignIn && providers.length === 0) {
     throw new Error('createExpertsHandler: `signIn` must allow email or name a provider.');
   }
@@ -522,6 +531,20 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       withActor,
     }),
     ...(accountProviders.length ? accounts.routes : {}),
+    ...(serviceProviders.length
+      ? createServiceRoutes({
+          services: serviceProviders,
+          naturali,
+          secret: config.sessionSecret,
+          cookieName,
+          secureCookie,
+          basePath,
+          publicOrigin,
+          getSession,
+          withActor,
+          readJson,
+        })
+      : {}),
     ...createMcpRoutes({
       naturali,
       consent: createConsent({ projectId: config.projectId }),

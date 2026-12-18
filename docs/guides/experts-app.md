@@ -24,8 +24,8 @@ import '@naturali/experts-ui/styles.css';
   details and a side panel for the app's panels. On narrow screens the
   sidebar, the details and the side panel are drawers.
 - **Each page has its path**, so a page can be linked to and reloaded: the
-  chat at `/`, the person's data at `/data`, the connections' tabs at `/mcp`
-  and `/accounts`, deleting the account at `/delete-account`
+  chat at `/`, the person's data at `/data`, the connections' tabs at `/mcp`,
+  `/accounts` and `/services`, deleting the account at `/delete-account`
   ([Paths](#paths)).
 - **The open session** is the chat's `?session=`, so a session can be linked
   to. The first message of a new conversation names it.
@@ -57,9 +57,12 @@ person connects to the Expert, each tab at its own path:
 - **Accounts** (`/accounts`): the person's accounts at other providers, such
   as Discord, so the Expert's bot talks to them as themselves. There only
   when the handler names `accounts` ([Linked accounts](linked-accounts.md)).
+- **Services** (`/services`): the services the person connects their account
+  at, so the Expert's tools reach them as the person. There only when the
+  handler names `services` ([Connected services](connected-services.md)).
 
-The tab bar shows when both are there; the menu item, when the Expert serves
-an MCP server or the handler offers an account. With an `Mcp` of your own and
+The tab bar shows when more than one is there; the menu item, when the Expert
+serves an MCP server or the handler offers an account or a service. With an `Mcp` of your own and
 no MCP on the Expert, give `ConnectionsLink` your own item too, which calls
 `openMcp()`.
 
@@ -82,6 +85,7 @@ keeps its default.
     data: '/app/my-data',
     mcp: '/app/connect',
     accounts: '/app/accounts',
+    services: '/app/services',
     deleteAccount: '/app/delete',
   }}
 />

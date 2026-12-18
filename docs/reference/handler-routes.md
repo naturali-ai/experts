@@ -106,6 +106,21 @@ A provider the handler does not serve is `404`. Unlinking the account the
 person signs in with is `409 ACCOUNT_SIGN_IN_ONLY`; a refused naturali call
 is `502 ACCOUNT_LINK_UNAVAILABLE`.
 
+## Connected services
+
+With `services` ([Connected services](../guides/connected-services.md));
+`404` without.
+
+| Route                                       | Does                                                                         |
+| ------------------------------------------- | ---------------------------------------------------------------------------- |
+| `GET /services`                             | `{ services: [{ id, name, description?, connected, connected_at }] }`        |
+| `POST /services/{service}/connect`          | `{ next }`: sets the flow cookie and answers `{ authorize_url }`             |
+| `GET /services/{service}/connect/callback`  | naturali's return: back to `next` with the outcome                           |
+| `POST /services/{service}/disconnect`       | Deletes the person's connections through the service's client                |
+
+A service the handler does not serve is `404 RESOURCE_NOT_FOUND`; a refused
+naturali call is `502 SERVICE_CONNECT_UNAVAILABLE`.
+
 ## Expert errors
 
 | Error                     | When                                                        |

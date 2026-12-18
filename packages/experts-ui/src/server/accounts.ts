@@ -1,7 +1,6 @@
 import type { AccountLinkError, AccountProviderView, LinkedAccountView } from '../shared/accounts.js';
-import { readCookie, serializeCookie } from './cookie.js';
-import { deriveKey, seal, unseal } from './crypto.js';
 import { errorResponse, json } from './errors.js';
+import { createFlowCookie, redirect, returnTo } from './flow.js';
 import type { IdentityRead, Naturali } from './naturali.js';
 import { safeNext } from './oauthSignIn.js';
 import type { Outcome, Refusal } from './sdk.js';
@@ -33,27 +32,9 @@ export type AccountProvider = {
 type Serve = (request: Request, params: Record<string, string>) => Promise<Response>;
 type Actor = { actorId: string; accessToken: string };
 
-// naturali's authorize URL expires after 10 minutes.
-const FLOW_TTL_SECONDS = 10 * 60;
 const PROVIDER_ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 // A person links a handful of identities; past this many pages the list is cut.
 const IDENTITY_PAGES_MAX = 5;
-
-type Flow = { provider: string; actorId: string; nonce: string; next: string; expiresAt: number };
-
-const isFlow = (value: unknown): value is Flow =>
-  typeof value === 'object' &&
-  value !== null &&
-  'provider' in value &&
-  typeof value.provider === 'string' &&
-  'actorId' in value &&
-  typeof value.actorId === 'string' &&
-  'nonce' in value &&
-  typeof value.nonce === 'string' &&
-  'next' in value &&
-  typeof value.next === 'string' &&
-  'expiresAt' in value &&
-  typeof value.expiresAt === 'number';
 
 export const validateAccountProviders = (providers: AccountProvider[]): void => {
   const seen = new Set<string>();
@@ -70,18 +51,6 @@ export const validateAccountProviders = (providers: AccountProvider[]): void => 
     }
     seen.add(provider.id);
   }
-};
-
-const redirect = (location: string, setCookies: string[]): Response => {
-  const headers = new Headers({ Location: location, 'Cache-Control': 'no-store' });
-  for (const cookie of setCookies) headers.append('Set-Cookie', cookie);
-  return new Response(null, { status: 303, headers });
-};
-
-const returnTo = (origin: string, next: string, param: string, value: string): string => {
-  const url = new URL(next, origin);
-  url.searchParams.set(param, value);
-  return `${url.pathname}${url.search}${url.hash}`;
 };
 
 const unavailable = () =>
@@ -126,20 +95,15 @@ export const createAccountRoutes = (args: {
   withActor: (request: Request, run: (actor: Actor) => Promise<Response>) => Promise<Response>;
   readJson: (request: Request) => Promise<Record<string, unknown> | Response>;
 }) => {
-  const key = deriveKey({ secret: args.secret });
-  const flowCookie = `${args.cookieName}_link`;
   const flowPath = `${args.basePath}/accounts`;
+  const flows = createFlowCookie({
+    secret: args.secret,
+    name: `${args.cookieName}_link`,
+    path: flowPath,
+    secureCookie: args.secureCookie,
+  });
   const byId = new Map(args.providers.map((provider) => [provider.id, provider]));
   const { naturali } = args;
-
-  const clearFlow = () =>
-    serializeCookie({
-      name: flowCookie,
-      value: '',
-      maxAgeSeconds: 0,
-      secure: args.secureCookie,
-      path: flowPath,
-    });
 
   const readIdentities = async (actorId: string): Promise<Outcome<IdentityRead[]>> => {
     const identities: IdentityRead[] = [];
@@ -240,47 +204,26 @@ export const createAccountRoutes = (args: {
         returnUrl: returnUrl.toString(),
       });
       if (!started.ok) return logged(started.refusal, `naturali refused to start a ${provider.id} link`);
-      const flow: Flow = {
-        provider: provider.id,
-        actorId: actor.actorId,
-        nonce,
-        next,
-        expiresAt: Date.now() + FLOW_TTL_SECONDS * 1000,
-      };
-      const sealed = await seal({ key: await key, value: flow, context: flowCookie });
       return json({
         status: 200,
         body: { authorize_url: started.value },
         headers: {
-          'Set-Cookie': serializeCookie({
-            name: flowCookie,
-            value: sealed,
-            maxAgeSeconds: FLOW_TTL_SECONDS,
-            secure: args.secureCookie,
-            path: flowPath,
-          }),
+          'Set-Cookie': await flows.set({ id: provider.id, actorId: actor.actorId, nonce, next }),
         },
       });
     });
   };
 
-  const readFlow = async (request: Request): Promise<Flow | null> => {
-    const sealed = readCookie({ request, name: flowCookie });
-    if (!sealed) return null;
-    const flow = await unseal({ key: await key, sealed, context: flowCookie });
-    return isFlow(flow) && flow.expiresAt > Date.now() ? flow : null;
-  };
-
   // naturali links the identity before it returns; this binds its addresses.
   const callback: Serve = async (request, params) => {
     const url = new URL(request.url);
-    const flow = await readFlow(request);
+    const flow = await flows.read(request);
     const back = (param: string, value: string, setCookies: string[] = []) =>
-      redirect(returnTo(url.origin, flow?.next ?? '/', param, value), [clearFlow(), ...setCookies]);
+      redirect(returnTo(url.origin, flow?.next ?? '/', param, value), [flows.clear(), ...setCookies]);
     const fail = (code: AccountLinkError, setCookies?: string[]) =>
       back('account_error', code, setCookies);
     const provider = byId.get(params.provider ?? '');
-    if (!flow || !provider || flow.provider !== provider.id) return fail('ACCOUNT_LINK_EXPIRED');
+    if (!flow || !provider || flow.id !== provider.id) return fail('ACCOUNT_LINK_EXPIRED');
     if (url.searchParams.get('nonce') !== flow.nonce) return fail('ACCOUNT_LINK_EXPIRED');
     const session = await args.getSession(request);
     const kept = session.setCookie ? [session.setCookie] : [];
@@ -351,8 +294,8 @@ export const createAccountRoutes = (args: {
           `experts-ui: the ${provider.id} connections could not be listed (${connections.refusal.status} ${connections.refusal.code})`,
         );
       } else {
-        for (const id of connections.value) {
-          const deleted = await naturali.deleteConnection(id);
+        for (const connection of connections.value) {
+          const deleted = await naturali.deleteConnection(connection.id);
           if (!deleted.ok && deleted.refusal.status !== 404) {
             console.error(
               `experts-ui: a ${provider.id} connection could not be deleted (${deleted.refusal.status} ${deleted.refusal.code})`,

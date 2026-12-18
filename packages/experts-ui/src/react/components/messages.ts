@@ -157,7 +157,7 @@ export type McpClientGuide = {
   command?: (url: string) => string;
 };
 
-/** The account menu item and the page holding the MCP and linked accounts tabs. */
+/** The account menu item and the page holding the MCP, linked accounts and services tabs. */
 export type ConnectionsMessages = {
   /** The menu item and the page's title. */
   title: string;
@@ -166,6 +166,8 @@ export type ConnectionsMessages = {
   mcpTab: string;
   /** The tab of the accounts linked at other providers. */
   accountsTab: string;
+  /** The tab of the services the person connected. */
+  servicesTab: string;
 };
 
 /** The tab connecting an AI client to the Expert's MCP server. */
@@ -198,6 +200,33 @@ export type McpMessages = {
 };
 
 
+
+/** The tab of the services the person connects their account at. */
+export type ConnectedServicesMessages = {
+  intro: string;
+  loading: string;
+  unavailable: string;
+  /** Shown when the app offers no service. */
+  none: string;
+  notConnected: string;
+  connectedOn: (date: string) => string;
+  connected: string;
+  connect: (service: string) => string;
+  connecting: string;
+  disconnect: string;
+  disconnecting: string;
+  /** After the service returned with the account connected. */
+  connectedNow: (service: string) => string;
+  /** Why a connection did not complete, by `service_error`. */
+  errors: {
+    SERVICE_CONNECT_EXPIRED: string;
+    SERVICE_CONNECT_DENIED: string;
+    SERVICE_CONNECT_UNAVAILABLE: string;
+  };
+  connectFailed: string;
+  disconnectFailed: string;
+  formatDate: (iso: string) => string;
+};
 
 /** The tab of the accounts linked at other providers. */
 export type LinkedAccountsMessages = {

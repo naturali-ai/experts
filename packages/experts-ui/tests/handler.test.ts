@@ -2339,3 +2339,246 @@ describe('linked accounts', () => {
     });
   });
 });
+
+describe('connected services', () => {
+  const OAUTH_CLIENT_ID = 'oac_calendar';
+  const AUTHORIZE_URL = 'https://calendar.example.com/oauth/authorize?state=abc';
+  const CONNECTIONS = `${NATURALI}/oauth-connections?actor_id=actor_ana&oauth_client_id=${OAUTH_CLIENT_ID}&limit=100`;
+  const calendar = {
+    id: 'calendar',
+    name: 'Calendar',
+    oauthClientId: OAUTH_CLIENT_ID,
+    description: 'Your meetings',
+  };
+  const withCalendar = (overrides: Partial<ExpertsConfig> = {}) =>
+    createExpertsHandler({ ...config, services: [calendar], ...overrides });
+
+  const signedIn = async (handler = withCalendar()) => {
+    replies.push(reply(200, expert()), reply(200, signIn(1)));
+    const response = await handler.handler(
+      post('sign-in/verify', { email: 'ana@example.com', code: '482913' }),
+    );
+    calls = [];
+    return { cookie: cookieOf(response), handler };
+  };
+
+  const connections = (...items: Record<string, unknown>[]) =>
+    reply(200, { data: items, next_cursor: null });
+
+  const start = async (handler: ReturnType<typeof withCalendar>, cookie: string, next = '/services') => {
+    replies.push(reply(201, { id: 'oauthc_1', status: 'pending', authorize_url: AUTHORIZE_URL }));
+    const response = await handler.handler(post('services/calendar/connect', { next }, cookie));
+    const flowCookie = (response.headers.getSetCookie()[0] ?? '').split(';')[0] ?? '';
+    const returnUrl = new URL(
+      (calls.at(-1)?.body as { return_url: string } | undefined)?.return_url ?? '',
+    );
+    return { response, flowCookie, returnUrl };
+  };
+
+  const back = (returnUrl: URL, params: Record<string, string>, cookie: string) => {
+    const url = new URL(returnUrl);
+    for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+    return new Request(url, { headers: { Cookie: cookie } });
+  };
+
+  it('serves no services route without services', async () => {
+    const { cookie, handler } = await signedIn(experts());
+    const response = await handler.handler(get('services', cookie));
+    expect(response.status).toBe(404);
+    expect(calls).toEqual([]);
+  });
+
+  it('refuses invalid services', () => {
+    expect(() => withCalendar({ services: [{ ...calendar, id: 'Calendar!' }] })).toThrow(/service ids/);
+    expect(() => withCalendar({ services: [calendar, calendar] })).toThrow(/service ids/);
+    expect(() => withCalendar({ services: [{ ...calendar, oauthClientId: '' }] })).toThrow(/oauthClientId/);
+    expect(() => withCalendar({ services: [{ ...calendar, name: '' }] })).toThrow(/name/);
+  });
+
+  it('lists the services and whether the person connected each, read with the project key', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(
+      connections(
+        { id: 'oauthc_0', status: 'disconnected', created_at: '2026-12-01T10:00:00.000Z' },
+        {
+          id: 'oauthc_1',
+          status: 'connected',
+          connected_at: '2026-12-18T10:00:00.000Z',
+          created_at: '2026-12-18T09:59:00.000Z',
+        },
+      ),
+    );
+    const response = await handler.handler(get('services', cookie));
+    expect(await response.json()).toEqual({
+      services: [
+        {
+          id: 'calendar',
+          name: 'Calendar',
+          description: 'Your meetings',
+          connected: true,
+          connected_at: '2026-12-18T10:00:00.000Z',
+        },
+      ],
+    });
+    expect(calls).toEqual([
+      { url: CONNECTIONS, method: 'GET', authorization: `Bearer ${API_KEY}`, body: undefined },
+    ]);
+  });
+
+  it('lists a service with no connected connection as not connected', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(connections({ id: 'oauthc_0', status: 'pending' }));
+    const response = await handler.handler(get('services', cookie));
+    expect(await response.json()).toEqual({
+      services: [
+        { id: 'calendar', name: 'Calendar', description: 'Your meetings', connected: false, connected_at: null },
+      ],
+    });
+  });
+
+  it('answers 502 when naturali refuses the list', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(refusal(403, 'FORBIDDEN'));
+    const response = await handler.handler(get('services', cookie));
+    expect(response.status).toBe(502);
+    expect(((await response.json()) as { error: { code: string } }).error.code).toBe(
+      'SERVICE_CONNECT_UNAVAILABLE',
+    );
+  });
+
+  it('answers 401 signed out, calling nothing', async () => {
+    const handler = withCalendar();
+    expect((await handler.handler(get('services'))).status).toBe(401);
+    expect((await handler.handler(post('services/calendar/connect', {}))).status).toBe(401);
+    expect((await handler.handler(post('services/calendar/disconnect', {}))).status).toBe(401);
+    expect(calls).toEqual([]);
+  });
+
+  it('starts a connection for the person’s own actor, bound to a flow cookie', async () => {
+    const { cookie, handler } = await signedIn();
+    const { response, returnUrl } = await start(handler, cookie);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ authorize_url: AUTHORIZE_URL });
+    expect(calls).toEqual([
+      {
+        url: `${NATURALI}/oauth-connections`,
+        method: 'POST',
+        authorization: `Bearer ${API_KEY}`,
+        body: {
+          oauth_client_id: OAUTH_CLIENT_ID,
+          actor_id: 'actor_ana',
+          return_url: returnUrl.toString(),
+        },
+      },
+    ]);
+    expect(returnUrl.origin + returnUrl.pathname).toBe(
+      `${ORIGIN}/api/experts/services/calendar/connect/callback`,
+    );
+    expect(returnUrl.searchParams.get('nonce')).toBeTruthy();
+    const flow = response.headers.getSetCookie()[0] ?? '';
+    expect(flow).toMatch(/^experts_session_service=/);
+    expect(flow).toContain('Path=/api/experts/services');
+    expect(flow).toContain('HttpOnly');
+  });
+
+  it('returns to publicUrl when it is set', async () => {
+    const { cookie, handler } = await signedIn(withCalendar({ publicUrl: 'https://public.example.com' }));
+    const { returnUrl } = await start(handler, cookie);
+    expect(returnUrl.origin).toBe('https://public.example.com');
+  });
+
+  it('answers 502 when naturali refuses to start', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(refusal(422, 'VALIDATION_FAILED'));
+    const response = await handler.handler(post('services/calendar/connect', { next: '/' }, cookie));
+    expect(response.status).toBe(502);
+    expect(response.headers.getSetCookie()).toEqual([]);
+  });
+
+  it('answers 404 for a service it does not serve', async () => {
+    const { cookie, handler } = await signedIn();
+    const connect = await handler.handler(post('services/x/connect', {}, cookie));
+    expect(connect.status).toBe(404);
+    expect(((await connect.json()) as { error: { code: string } }).error.code).toBe('RESOURCE_NOT_FOUND');
+    expect((await handler.handler(post('services/x/disconnect', {}, cookie))).status).toBe(404);
+    expect(calls).toEqual([]);
+  });
+
+  it('returns to next with the service connected', async () => {
+    const { cookie, handler } = await signedIn();
+    const { flowCookie, returnUrl } = await start(handler, cookie, '/services?tab=1');
+    calls = [];
+    const response = await handler.handler(
+      back(returnUrl, { status: 'connected', oauth_connection_id: 'oauthc_1' }, `${cookie}; ${flowCookie}`),
+    );
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe('/services?tab=1&service_connected=calendar');
+    expect(response.headers.getSetCookie()[0]).toContain('Max-Age=0');
+    expect(calls).toEqual([]);
+  });
+
+  it('returns a denial, or another failure, as the error code', async () => {
+    const { cookie, handler } = await signedIn();
+    const { flowCookie, returnUrl } = await start(handler, cookie);
+    const both = `${cookie}; ${flowCookie}`;
+    const denied = await handler.handler(back(returnUrl, { status: 'failed', error: 'OAUTH_DENIED' }, both));
+    expect(denied.headers.get('location')).toBe('/services?service_error=SERVICE_CONNECT_DENIED');
+    const accessDenied = await handler.handler(back(returnUrl, { error: 'access_denied' }, both));
+    expect(accessDenied.headers.get('location')).toBe('/services?service_error=SERVICE_CONNECT_DENIED');
+    const failed = await handler.handler(back(returnUrl, { status: 'failed', error: 'TOKEN_EXCHANGE_FAILED' }, both));
+    expect(failed.headers.get('location')).toBe('/services?service_error=SERVICE_CONNECT_UNAVAILABLE');
+  });
+
+  it('refuses a return without the flow, with another nonce, or for someone else', async () => {
+    const { cookie, handler } = await signedIn();
+    const { flowCookie, returnUrl } = await start(handler, cookie);
+    calls = [];
+    const noFlow = await handler.handler(back(returnUrl, { status: 'connected' }, cookie));
+    expect(noFlow.headers.get('location')).toBe('/?service_error=SERVICE_CONNECT_EXPIRED');
+    const wrongNonce = await handler.handler(
+      back(returnUrl, { nonce: 'other', status: 'connected' }, `${cookie}; ${flowCookie}`),
+    );
+    expect(wrongNonce.headers.get('location')).toBe('/services?service_error=SERVICE_CONNECT_EXPIRED');
+    const signedOut = await handler.handler(back(returnUrl, { status: 'connected' }, flowCookie));
+    expect(signedOut.headers.get('location')).toBe('/services?service_error=SERVICE_CONNECT_EXPIRED');
+    expect(calls).toEqual([]);
+  });
+
+  it('refuses a flow cookie of a linked account', async () => {
+    const handler = withCalendar({
+      accounts: [{ id: 'calendar', name: 'Calendar', oauthClientId: 'oac_other' }],
+    });
+    const { cookie } = await signedIn(handler);
+    replies.push(reply(201, { id: 'oauthc_2', status: 'pending', authorize_url: AUTHORIZE_URL }));
+    const linked = await handler.handler(post('accounts/calendar/link', { next: '/accounts' }, cookie));
+    const accountFlow = (linked.headers.getSetCookie()[0] ?? '').split(';')[0] ?? '';
+    const { returnUrl } = await start(handler, cookie);
+    const response = await handler.handler(
+      back(returnUrl, { status: 'connected' }, `${cookie}; ${accountFlow}`),
+    );
+    expect(response.headers.get('location')).toBe('/?service_error=SERVICE_CONNECT_EXPIRED');
+  });
+
+  it('disconnects every connection of the person through the service’s client', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(
+      connections({ id: 'oauthc_1', status: 'connected' }, { id: 'oauthc_2', status: 'disconnected' }),
+      reply(204),
+      refusal(404, 'RESOURCE_NOT_FOUND'),
+    );
+    const response = await handler.handler(post('services/calendar/disconnect', {}, cookie));
+    expect(response.status).toBe(204);
+    expect(calls.map((call) => [call.method, call.url, call.authorization])).toEqual([
+      ['GET', CONNECTIONS, `Bearer ${API_KEY}`],
+      ['DELETE', `${NATURALI}/oauth-connections/oauthc_1`, `Bearer ${API_KEY}`],
+      ['DELETE', `${NATURALI}/oauth-connections/oauthc_2`, `Bearer ${API_KEY}`],
+    ]);
+  });
+
+  it('answers 502 when a connection cannot be deleted', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(connections({ id: 'oauthc_1', status: 'connected' }), refusal(500, 'INTERNAL_ERROR'));
+    const response = await handler.handler(post('services/calendar/disconnect', {}, cookie));
+    expect(response.status).toBe(502);
+  });
+});
