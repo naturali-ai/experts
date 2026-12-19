@@ -16,6 +16,7 @@ import type {
   McpMessages,
   ShellMessages,
   SignInMessages,
+  WorkspacesMessages,
 } from './messages.js';
 import {
   chatErrors,
@@ -30,6 +31,7 @@ import {
   shellText,
   signInErrors,
   signInText,
+  workspacesText,
 } from './text.js';
 
 /** The app's messages by locale, over the shipped catalogs. */
@@ -58,6 +60,8 @@ export const useLinkedAccountsText = (own?: Partial<LinkedAccountsMessages>) =>
   usePart(linkedAccountsText, own);
 export const useConnectedServicesText = (own?: Partial<ConnectedServicesMessages>) =>
   usePart(connectedServicesText, own);
+export const useWorkspacesText = (own?: Partial<WorkspacesMessages>) =>
+  usePart(workspacesText, own);
 export const useDeleteAccountText = (own?: Partial<DeleteAccountMessages>) =>
   usePart(deleteAccountText, own);
 

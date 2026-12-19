@@ -194,6 +194,38 @@ const readIdentities = (
   return { identities, nextCursor: text(data.next_cursor) };
 };
 
+/** An actor of the project, as a workspace reads it. */
+export type ActorRead = {
+  id: string;
+  name: string | null;
+  tags: Record<string, string>;
+  /** Its sign-in identities, `<provider>:<id>`. */
+  identities: string[];
+  createdAt: string | null;
+};
+
+const readActor = (data: unknown): ActorRead | null => {
+  if (!isRecord(data)) return null;
+  const id = text(data.id);
+  if (!id) return null;
+  const tags: Record<string, string> = {};
+  if (isRecord(data.tags)) {
+    for (const [key, value] of Object.entries(data.tags)) {
+      if (typeof value === 'string') tags[key] = value;
+    }
+  }
+  const identities = Array.isArray(data.identities)
+    ? data.identities.filter((identity): identity is string => typeof identity === 'string')
+    : [];
+  return { id, name: text(data.name), tags, identities, createdAt: isoOf(data.created_at) };
+};
+
+const readActors = (data: unknown): { actors: ActorRead[]; nextCursor: string | null } | null => {
+  if (!isRecord(data) || !Array.isArray(data.data)) return null;
+  const actors = data.data.map(readActor).filter((actor): actor is ActorRead => actor !== null);
+  return { actors, nextCursor: text(data.next_cursor) };
+};
+
 // Every call here carries the project API key; nothing else in the package
 // holds it.
 export const createNaturali = (args: { apiKey: string; projectId: string }) => {
@@ -378,6 +410,55 @@ export const createNaturali = (args: { apiKey: string; projectId: string }) => {
       call({
         run: () => client.actors.deleteActor({ path: { ...path, actor_id: actorId } }),
         read: () => true as const,
+      }),
+    getActor: (actorId: string) =>
+      call({
+        run: () => client.actors.getActor({ path: { ...path, actor_id: actorId } }),
+        read: readActor,
+      }),
+    /** The project's actors carrying tag `key` with `value`. */
+    listActorsByTag: (args: { key: string; value: string; cursor: string | null }) =>
+      call({
+        run: () =>
+          client.actors.listActors({
+            path,
+            query: {
+              tags: [`${args.key}:${args.value}`],
+              limit: 100,
+              ...(args.cursor ? { cursor: args.cursor } : {}),
+            },
+          }),
+        read: readActors,
+      }),
+    createActor: (body: { name: string }) =>
+      call({
+        run: () => client.actors.createActor({ path, body: { name: body.name } }),
+        read: readActor,
+      }),
+    mergeActorTags: (args: { actorId: string; tags: Record<string, string> }) =>
+      call({
+        run: () =>
+          client.actors.mergeActorTags({ path: { ...path, actor_id: args.actorId }, body: args.tags }),
+        read: () => true as const,
+      }),
+    renameActor: (args: { actorId: string; name: string }) =>
+      call({
+        run: () =>
+          client.actors.updateActor({
+            path: { ...path, actor_id: args.actorId },
+            body: { name: args.name },
+          }),
+        read: readActor,
+      }),
+    /** Mints an actor token for `actorId`; only for an actor the server vouches is the person's. */
+    createActorToken: (body: { actorId: string; audience: string; policyIds: string[] }) =>
+      call({
+        run: () =>
+          client.actorTokens.createActorToken({
+            path,
+            body: { actor_id: body.actorId, audience: body.audience, policy_ids: body.policyIds },
+          }),
+        read: (data) => readTokens({ data, actorId: body.actorId }),
       }),
     refresh: (body: { refreshToken: string; actorId: string }) =>
       call({

@@ -47,6 +47,7 @@ path no page has is `chat`, not `not-found`: your routes render the chat
 | `continueWith(providerId)`                            | Sends the browser to a provider           |
 | `changeEmail()`, `signOut()`                          |                                           |
 | `deleteAccount()`                                     | Deletes the account and signs out; `true` once deleted |
+| `reload()`                                            | Reads the session again                   |
 | `pending`, `error`                                    |                                           |
 
 ## `useChat(options?)`
@@ -101,6 +102,18 @@ the provider, which returns it to the page it started on.
 
 `services` is empty when the handler offers none. `connect` sends the browser
 to the service, which returns it to the page it started on.
+
+## Workspaces
+
+| Hook              | Answers                                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| `useWorkspaces()` | `{ status, enabled, workspaces, active, max, create(name), rename(id, name), select(id), pending, actionError, error }` |
+
+`enabled` is `false` when the handler serves no workspaces. `select` makes the
+session act for another workspace, then reads it again: every hook keyed on
+`auth.actor.id` reads that workspace's data, and an open session or case of
+the previous one is closed. `create` answers the new workspace without
+selecting it ([Workspaces](../guides/workspaces.md)).
 
 ## `useLocale()`
 

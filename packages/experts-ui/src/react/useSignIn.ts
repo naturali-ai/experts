@@ -41,6 +41,8 @@ export type UseSignIn = {
   signOut: () => Promise<void>;
   /** Deletes the person's account and everything that belongs to it, then signs them out. */
   deleteAccount: () => Promise<boolean>;
+  /** Reads the session again, such as after another workspace was selected. */
+  reload: () => Promise<void>;
 };
 
 type ActorBody = { actor: SignedInActor | null };
@@ -72,6 +74,13 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
   useEffect(() => {
     callbacks.current = options;
   });
+
+  const reload = useCallback(async () => {
+    const result = await callExperts<SessionBody>({ basePath, path: 'session', method: 'GET' });
+    if (!result.ok) return;
+    setActor(result.data.actor);
+    setStatus(result.data.actor ? 'signed-in' : 'signed-out');
+  }, [basePath]);
 
   useEffect(() => {
     let active = true;
@@ -209,5 +218,6 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
     changeEmail,
     signOut,
     deleteAccount,
+    reload,
   };
 };

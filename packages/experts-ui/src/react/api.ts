@@ -44,16 +44,17 @@ const readError = async (response: Response): Promise<ExpertsError> => {
 export const callExperts = async <T>(args: {
   basePath: string;
   path: string;
-  method: 'GET' | 'POST';
+  method: 'GET' | 'POST' | 'PATCH';
   body?: unknown;
 }): Promise<ApiResult<T>> => {
+  const write = args.method !== 'GET';
   let response: Response;
   try {
     response = await fetch(`${args.basePath}/${args.path}`, {
       method: args.method,
       credentials: 'same-origin',
-      headers: args.method === 'POST' ? { 'Content-Type': 'application/json' } : undefined,
-      body: args.method === 'POST' ? JSON.stringify(args.body ?? {}) : undefined,
+      headers: write ? { 'Content-Type': 'application/json' } : undefined,
+      body: write ? JSON.stringify(args.body ?? {}) : undefined,
     });
   } catch {
     return {
