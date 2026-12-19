@@ -12,6 +12,7 @@ import {
   shellText,
   signInErrors,
   signInText,
+  workspacesText,
 } from './text.js';
 
 const en = catalogFor('en');
@@ -29,3 +30,4 @@ export const DEFAULT_DELETE_ACCOUNT_MESSAGES = deleteAccountText(en);
 export const DEFAULT_LINKED_ACCOUNTS_MESSAGES = linkedAccountsText(en);
 export const DEFAULT_CONNECTED_SERVICES_MESSAGES = connectedServicesText(en);
 export const DEFAULT_CONNECTIONS_MESSAGES = connectionsText(en);
+export const DEFAULT_WORKSPACES_MESSAGES = workspacesText(en);

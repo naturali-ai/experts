@@ -10,6 +10,7 @@ import type {
   McpConsentMessages,
   McpMessages,
   ShellMessages,
+  WorkspacesMessages,
   SignInMessages,
 } from './messages.js';
 
@@ -246,6 +247,20 @@ export const consentText = ({ t }: Catalog): McpConsentMessages => ({
   gone: t('experts.consent.gone'),
   unavailable: t('experts.consent.unavailable'),
   failed: t('experts.consent.failed'),
+  workspace: t('experts.consent.workspace'),
+});
+
+export const workspacesText = ({ t }: Catalog): WorkspacesMessages => ({
+  title: t('experts.workspaces.title'),
+  untitled: t('experts.workspaces.untitled'),
+  create: t('experts.workspaces.create'),
+  nameLabel: t('experts.workspaces.nameLabel'),
+  save: t('experts.workspaces.save'),
+  saving: t('experts.workspaces.saving'),
+  cancel: t('experts.workspaces.cancel'),
+  rename: (name) => t('experts.workspaces.rename', { name }),
+  limitReached: t('experts.workspaces.limitReached'),
+  failed: t('experts.workspaces.failed'),
 });
 
 export const deleteAccountText = ({ t }: Catalog): DeleteAccountMessages => ({

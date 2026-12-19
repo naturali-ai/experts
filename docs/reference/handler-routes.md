@@ -1,7 +1,7 @@
 # Handler routes
 
 Every route `createExpertsHandler` serves, under its `basePath` (default
-`/api/experts`). Every `POST` takes `application/json`; any other body is
+`/api/experts`). Every `POST` and `PATCH` takes `application/json`; any other body is
 `415 UNSUPPORTED_MEDIA_TYPE`. An error is `{ error: { code, message } }`.
 
 ## Sign-in
@@ -120,6 +120,25 @@ With `services` ([Connected services](../guides/connected-services.md));
 
 A service the handler does not serve is `404 RESOURCE_NOT_FOUND`; a refused
 naturali call is `502 SERVICE_CONNECT_UNAVAILABLE`.
+
+## Workspaces
+
+With `workspaces` ([Workspaces](../guides/workspaces.md)); `404` without.
+
+| Route                                 | Does                                                                                     |
+| ------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `GET /workspaces`                     | `{ workspaces: [{ id, name, primary, accounts: [{ provider, account_id }] }], active_id, max }` |
+| `POST /workspaces`                    | `{ name }`: creates a workspace and answers `201 { workspace }`; does not select it      |
+| `GET /workspaces/{actor_id}`          | `{ workspace }`                                                                          |
+| `PATCH /workspaces/{actor_id}`        | `{ name }`: renames it and answers `{ workspace }`                                       |
+| `POST /workspaces/{actor_id}/select`  | Makes it the active workspace and answers `{ actor }`, as `/session` would               |
+
+The person's own actor comes first, with `primary: true`; selecting it goes
+back to it. `accounts` lists the identities of the handler's account and
+sign-in providers. A name is 1 to 80 characters, else `400 VALIDATION_FAILED`.
+An actor the person does not own is `404 RESOURCE_NOT_FOUND`; signed out is
+`401 UNAUTHENTICATED`; a create at `max` is `409 WORKSPACE_LIMIT_REACHED`; a
+refused naturali call is `502 WORKSPACE_UNAVAILABLE`.
 
 ## Expert errors
 

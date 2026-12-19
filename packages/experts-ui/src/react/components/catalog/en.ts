@@ -253,6 +253,17 @@ export const EN = {
   'experts.consent.gone': 'This request expired or was already answered. Connect again from your AI assistant.',
   'experts.consent.unavailable': 'The request could not be loaded. Try again.',
   'experts.consent.failed': 'The request could not be answered. Try again.',
+  'experts.consent.workspace': 'Connect to workspace',
+  'experts.workspaces.title': 'Workspaces',
+  'experts.workspaces.untitled': 'Untitled workspace',
+  'experts.workspaces.create': 'New workspace',
+  'experts.workspaces.nameLabel': 'Workspace name',
+  'experts.workspaces.save': 'Save',
+  'experts.workspaces.saving': 'Saving…',
+  'experts.workspaces.cancel': 'Cancel',
+  'experts.workspaces.rename': 'Rename {name}',
+  'experts.workspaces.limitReached': 'You have as many workspaces as you can.',
+  'experts.workspaces.failed': 'That did not work. Try again.',
 } as const;
 
 export type MessageId = keyof typeof EN;

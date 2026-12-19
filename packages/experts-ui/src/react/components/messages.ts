@@ -278,6 +278,28 @@ export type DeleteAccountMessages = {
   failed: string;
 };
 
+/**
+ * The account menu's workspaces: the actors one person works as, one at a
+ * time. An app that calls them something else, such as projects, says so here.
+ */
+export type WorkspacesMessages = {
+  /** The caption above the list. */
+  title: string;
+  /** A workspace that has no name. */
+  untitled: string;
+  /** The menu item that opens the form naming a new workspace. */
+  create: string;
+  nameLabel: string;
+  save: string;
+  saving: string;
+  cancel: string;
+  /** The rename button's accessible name; `name` is the workspace's. */
+  rename: (name: string) => string;
+  /** The person holds as many workspaces as the app allows. */
+  limitReached: string;
+  failed: string;
+};
+
 /** The card where the person allows an AI client to connect as them. */
 export type McpConsentMessages = {
   title: (client: string) => string;
@@ -295,6 +317,8 @@ export type McpConsentMessages = {
   gone: string;
   unavailable: string;
   failed: string;
+  /** The label of the workspace the client connects to, with workspaces on. */
+  workspace: string;
 };
 
 /**

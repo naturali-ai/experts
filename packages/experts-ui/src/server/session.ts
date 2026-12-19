@@ -2,25 +2,37 @@ import { readCookie, serializeCookie } from './cookie.js';
 import { deriveKey, seal, unseal } from './crypto.js';
 import type { Naturali, Tokens } from './naturali.js';
 
-export type StoredSession = {
-  v: 1;
+/** An actor's tokens as the cookie keeps them. */
+type StoredTokens = {
   actorId: string;
   accessToken: string;
   accessExpiresAt: number;
   refreshToken: string;
   refreshExpiresAt: number;
+};
+
+export type StoredSession = StoredTokens & {
+  v: 1;
   /** The address the person signed in with. */
   email?: string;
   /** How a provider names the person, for one who signed in without an address. */
   name?: string;
+  /** The active workspace, another actor the person owns; absent, the person's own. */
+  workspace?: StoredTokens;
 };
+
+/** Who a sign-in or a workspace selection opens the session as. */
+export type SessionActors = { person: Tokens; workspace: Tokens | null };
 
 export type Identity = { email: string | null; name: string | null };
 
 export type SessionResult =
   | {
       signedIn: true;
+      /** The active workspace's actor: the person's own, or one they own. */
       actorId: string;
+      /** The signed-in person's own actor. */
+      personActorId: string;
       email: string | null;
       name: string | null;
       accessToken: string;
@@ -38,11 +50,9 @@ const REFRESH_TOKEN_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 const EXPIRY_SKEW_MS = 30 * 1000;
 const SHARED_REFRESH_MS = 60 * 1000;
 
-const isStoredSession = (value: unknown): value is StoredSession =>
+const isStoredTokens = (value: unknown): value is StoredTokens =>
   typeof value === 'object' &&
   value !== null &&
-  'v' in value &&
-  value.v === 1 &&
   'actorId' in value &&
   typeof value.actorId === 'string' &&
   'accessToken' in value &&
@@ -52,15 +62,23 @@ const isStoredSession = (value: unknown): value is StoredSession =>
   'refreshToken' in value &&
   typeof value.refreshToken === 'string' &&
   'refreshExpiresAt' in value &&
-  typeof value.refreshExpiresAt === 'number' &&
+  typeof value.refreshExpiresAt === 'number';
+
+const isStoredSession = (value: unknown): value is StoredSession =>
+  isStoredTokens(value) &&
+  'v' in value &&
+  value.v === 1 &&
   (!('email' in value) || typeof value.email === 'string') &&
-  (!('name' in value) || typeof value.name === 'string');
+  (!('name' in value) || typeof value.name === 'string') &&
+  (!('workspace' in value) || isStoredTokens(value.workspace));
 
 export const createSessionStore = (args: {
   secret: string;
   cookieName: string;
   secureCookie: boolean;
   naturali: Naturali;
+  /** Whether the cookie may hold an active workspace; off, a stored one is ignored. */
+  workspaces: boolean;
 }) => {
   const key = deriveKey({ secret: args.secret });
   // A refresh token works once and presenting it again revokes the actor
@@ -80,12 +98,9 @@ export const createSessionStore = (args: {
       secure: args.secureCookie,
     });
 
-  const fromTokens = (tokens: Tokens, identity: Identity): StoredSession => {
+  const storedTokens = (tokens: Tokens): StoredTokens => {
     const now = Date.now();
     return {
-      ...(identity.email ? { email: identity.email } : {}),
-      ...(identity.name ? { name: identity.name } : {}),
-      v: 1,
       actorId: tokens.actorId,
       accessToken: tokens.accessToken,
       accessExpiresAt: now + tokens.expiresIn * 1000,
@@ -94,60 +109,126 @@ export const createSessionStore = (args: {
     };
   };
 
-  const sessionCookie = async (tokens: Tokens, identity: Identity): Promise<string> => {
-    const session = fromTokens(tokens, identity);
+  const sealSession = async (session: StoredSession): Promise<string> => {
     const value = await seal({ key: await key, value: session, context: args.cookieName });
+    const workspaceExpiry = session.workspace?.refreshExpiresAt ?? Infinity;
     return serializeCookie({
       name: args.cookieName,
       value,
-      maxAgeSeconds: (session.refreshExpiresAt - Date.now()) / 1000,
+      maxAgeSeconds: (Math.min(session.refreshExpiresAt, workspaceExpiry) - Date.now()) / 1000,
       secure: args.secureCookie,
     });
   };
 
-  const refresh = (session: StoredSession) => {
+  const build = (
+    person: StoredTokens,
+    workspace: StoredTokens | null,
+    identity: Identity,
+  ): StoredSession => ({
+    ...(identity.email ? { email: identity.email } : {}),
+    ...(identity.name ? { name: identity.name } : {}),
+    v: 1,
+    actorId: person.actorId,
+    accessToken: person.accessToken,
+    accessExpiresAt: person.accessExpiresAt,
+    refreshToken: person.refreshToken,
+    refreshExpiresAt: person.refreshExpiresAt,
+    ...(workspace && args.workspaces ? { workspace } : {}),
+  });
+
+  const sessionCookie = (actors: SessionActors, identity: Identity): Promise<string> =>
+    sealSession(
+      build(
+        storedTokens(actors.person),
+        actors.workspace ? storedTokens(actors.workspace) : null,
+        identity,
+      ),
+    );
+
+  const refresh = (tokens: StoredTokens) => {
     const now = Date.now();
     for (const [token, entry] of refreshes) {
       if (entry.keepUntil <= now) refreshes.delete(token);
     }
-    const shared = refreshes.get(session.refreshToken);
+    const shared = refreshes.get(tokens.refreshToken);
     if (shared) return shared.result;
     const result = args.naturali.refresh({
-      refreshToken: session.refreshToken,
-      actorId: session.actorId,
+      refreshToken: tokens.refreshToken,
+      actorId: tokens.actorId,
     });
-    refreshes.set(session.refreshToken, { result, keepUntil: now + SHARED_REFRESH_MS });
+    refreshes.set(tokens.refreshToken, { result, keepUntil: now + SHARED_REFRESH_MS });
     return result;
   };
 
-  const getSession = async (request: Request): Promise<SessionResult> => {
+  // The tokens, refreshed when the access token expired; `null` when that failed.
+  const fresh = async (
+    tokens: StoredTokens,
+    now: number,
+  ): Promise<{ tokens: StoredTokens; changed: boolean } | null> => {
+    if (tokens.refreshExpiresAt <= now) return null;
+    if (tokens.accessExpiresAt - EXPIRY_SKEW_MS > now) return { tokens, changed: false };
+    const refreshed = await refresh(tokens);
+    return refreshed.ok ? { tokens: storedTokens(refreshed.value), changed: true } : null;
+  };
+
+  type Loaded =
+    | { signedIn: true; session: StoredSession; changed: boolean }
+    | { signedIn: false; setCookie: string | null };
+
+  // The person and the active workspace are refreshed each on its own; a
+  // workspace whose tokens no longer work falls back to the person's own.
+  const load = async (request: Request): Promise<Loaded> => {
     const sealed = readCookie({ request, name: args.cookieName });
     if (!sealed) return { signedIn: false, setCookie: null };
     const stored = await unseal({ key: await key, sealed, context: args.cookieName });
+    if (!isStoredSession(stored)) return { signedIn: false, setCookie: clearCookie() };
     const now = Date.now();
-    if (!isStoredSession(stored) || stored.refreshExpiresAt <= now) {
-      return { signedIn: false, setCookie: clearCookie() };
-    }
+    const storedWorkspace = args.workspaces ? (stored.workspace ?? null) : null;
+    const [person, workspace] = await Promise.all([
+      fresh(stored, now),
+      storedWorkspace ? fresh(storedWorkspace, now) : Promise.resolve(null),
+    ]);
+    if (!person) return { signedIn: false, setCookie: clearCookie() };
     const identity = { email: stored.email ?? null, name: stored.name ?? null };
-    if (stored.accessExpiresAt - EXPIRY_SKEW_MS > now) {
-      return {
-        signedIn: true,
-        actorId: stored.actorId,
-        ...identity,
-        accessToken: stored.accessToken,
-        setCookie: null,
-      };
-    }
-    const refreshed = await refresh(stored);
-    if (!refreshed.ok) return { signedIn: false, setCookie: clearCookie() };
+    const session = build(person.tokens, workspace?.tokens ?? null, identity);
+    const changed =
+      person.changed ||
+      (workspace?.changed ?? false) ||
+      (storedWorkspace !== null && workspace === null);
+    return { signedIn: true, session, changed };
+  };
+
+  const getSession = async (request: Request): Promise<SessionResult> => {
+    const loaded = await load(request);
+    if (!loaded.signedIn) return loaded;
+    const { session } = loaded;
+    const active = session.workspace ?? session;
     return {
       signedIn: true,
-      actorId: refreshed.value.actorId,
-      ...identity,
-      accessToken: refreshed.value.accessToken,
-      setCookie: await sessionCookie(refreshed.value, identity),
+      actorId: active.actorId,
+      personActorId: session.actorId,
+      email: session.email ?? null,
+      name: session.name ?? null,
+      accessToken: active.accessToken,
+      setCookie: loaded.changed ? await sealSession(session) : null,
     };
   };
 
-  return { getSession, sessionCookie, clearCookie };
+  /**
+   * The cookie with `workspace` active, or the person's own actor with `null`;
+   * `null` when nobody is signed in.
+   */
+  const selectWorkspace = async (
+    request: Request,
+    workspace: Tokens | null,
+  ): Promise<string | null> => {
+    const loaded = await load(request);
+    if (!loaded.signedIn) return null;
+    const next: StoredSession = { ...loaded.session };
+    delete next.workspace;
+    if (workspace && args.workspaces) next.workspace = storedTokens(workspace);
+    return sealSession(next);
+  };
+
+  return { getSession, sessionCookie, selectWorkspace, clearCookie };
 };

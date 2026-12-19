@@ -1,7 +1,7 @@
 import { readCookie, serializeCookie } from './cookie.js';
 import { deriveKey, seal, unseal } from './crypto.js';
 import type { ExpertIds, Naturali, OauthSignIn, SignInProfile } from './naturali.js';
-import type { Identity } from './session.js';
+import type { Identity, SessionActors } from './session.js';
 
 /** A sign-in through an OAuth client of the project that declares `identity`. */
 export type SignInProvider = {
@@ -97,7 +97,9 @@ export const createOauthSignIn = (args: {
   audience: string;
   naturali: Naturali;
   expert: () => Promise<ExpertIds | null>;
-  sessionCookie: (tokens: OauthSignIn, identity: Identity) => Promise<string>;
+  sessionCookie: (actors: SessionActors, identity: Identity) => Promise<string>;
+  /** Who the sign-in opens the session as; `null` refuses it. */
+  land: (tokens: OauthSignIn) => Promise<SessionActors | null>;
   onSignIn: (event: SignInEvent) => Promise<void>;
   /** After the person signed in, before the session cookie is set. */
   signedIn?: (providerId: string, actorId: string, accountId: string) => Promise<void>;
@@ -189,10 +191,12 @@ export const createOauthSignIn = (args: {
       return fail('SIGN_IN_UNAVAILABLE');
     }
     const { profile } = verified.value;
+    const actors = await args.land(verified.value);
+    if (!actors) return fail('SIGN_IN_UNAVAILABLE');
     try {
       await args.onSignIn({
-        actorId: verified.value.actorId,
-        created: verified.value.created,
+        actorId: actors.person.actorId,
+        created: verified.value.created && !actors.workspace,
         method: provider.id,
         email: profile.email,
         profile,
@@ -202,7 +206,7 @@ export const createOauthSignIn = (args: {
       return fail('SIGN_IN_UNAVAILABLE');
     }
     await args.signedIn?.(provider.id, verified.value.actorId, profile.id);
-    const session = await args.sessionCookie(verified.value, {
+    const session = await args.sessionCookie(actors, {
       email: profile.email,
       name: nameOf(profile),
     });

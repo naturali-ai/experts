@@ -344,6 +344,7 @@ describe('createExpertsHandler', () => {
     expect(session).toEqual({
       signedIn: true,
       actorId: 'actor_ana',
+      personActorId: 'actor_ana',
       email: 'ana@example.com',
       name: null,
       accessToken: 'access_1',
@@ -447,7 +448,11 @@ describe('createExpertsHandler', () => {
     );
     const ok = await handler.withActor(get('session', cookie), run);
     expect(await ok.json()).toEqual({ seen: 'actor_ana' });
-    expect(run).toHaveBeenCalledWith({ actorId: 'actor_ana', accessToken: 'access_1' });
+    expect(run).toHaveBeenCalledWith({
+      actorId: 'actor_ana',
+      accessToken: 'access_1',
+      personActorId: 'actor_ana',
+    });
 
     const refused = await handler.withActor(get('session'), run);
     expect(refused.status).toBe(401);

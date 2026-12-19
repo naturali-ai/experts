@@ -630,6 +630,50 @@
   margin-left: auto;
 }
 
+/* Workspaces */
+
+.experts-workspaces__row {
+  display: flex;
+  align-items: center;
+}
+
+.experts-workspaces__rename {
+  flex: none;
+  padding: 8px 12px;
+  font: inherit;
+  color: var(--experts-color-muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.experts-workspaces__rename:hover {
+  color: inherit;
+  background: var(--experts-color-hover);
+}
+
+.experts-workspaces__form {
+  display: grid;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.experts-workspaces__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.experts-workspaces__error {
+  white-space: normal;
+  color: var(--experts-color-error);
+}
+
+.experts-consent__workspace {
+  display: grid;
+  gap: 4px;
+}
+
 /* Session details */
 
 .experts-details {
