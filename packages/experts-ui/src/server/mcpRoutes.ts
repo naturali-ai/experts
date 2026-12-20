@@ -4,7 +4,8 @@ import { errorResponse, json } from './errors.js';
 import type { ExpertIds, GrantRead, McpServerRead, Naturali } from './naturali.js';
 import type { Outcome, Refusal } from './sdk.js';
 
-type Actor = { actorId: string; accessToken: string };
+type Actor = { actorId: string; accessToken: string; personActorId: string };
+type TokensFor = (args: { actor: Actor; ids: string[] }) => Promise<Outcome<string[] | null>>;
 type Serve = (request: Request, params: Record<string, string>) => Promise<Response>;
 
 const SERVER_TTL_MS = 60_000;
@@ -58,6 +59,11 @@ export const createMcpRoutes = (args: {
   consent: Consent;
   expert: () => Promise<ExpertIds | null>;
   withActor: (request: Request, run: (actor: Actor) => Promise<Response>) => Promise<Response>;
+  /** `null` when the app has not turned workspaces on. */
+  workspaceTokens: TokensFor | null;
+  /** How many workspaces one approval may name. */
+  workspacesMax: number;
+  readJson: (request: Request) => Promise<Record<string, unknown> | Response>;
 }): Record<string, Partial<Record<string, Serve>>> => {
   let server: { id: string; at: number; value: Promise<Outcome<McpServerRead>> } | null = null;
 
@@ -126,25 +132,71 @@ export const createMcpRoutes = (args: {
       return json({ status: 204 });
     });
 
+  const answered = (outcome: Outcome<string>, kind: 'approve' | 'deny') => {
+    if (!outcome.ok) {
+      if (outcome.refusal.status === 404) return consentNotFound();
+      return logged(outcome.refusal, `the MCP consent could not be ${kind === 'approve' ? 'approved' : 'denied'}`);
+    }
+    return json({ status: 200, body: { redirect_url: outcome.value } });
+  };
+
+  /** `workspace_ids` as sent, `undefined` when absent, `null` when malformed. */
+  const readWorkspaceIds = (body: Record<string, unknown>): string[] | null | undefined => {
+    const value = body.workspace_ids;
+    if (value === undefined) return undefined;
+    if (
+      !Array.isArray(value) ||
+      value.length === 0 ||
+      value.length > args.workspacesMax ||
+      !value.every((id): id is string => typeof id === 'string' && id.length > 0)
+    ) {
+      return null;
+    }
+    return [...new Set(value)];
+  };
+
   // The browser goes on to the URL naturali answers, never to one a request names.
-  const answer =
-    (kind: 'approve' | 'deny'): Serve =>
-    (request, params) =>
-      args.withActor(request, async (actor) => {
-        const ids = await args.expert();
-        if (!ids) return unavailable();
-        if (!ids.mcp) return consentNotFound();
-        const answered = await args.consent[kind](
-          actor.accessToken,
-          ids.mcp.serverId,
-          params.requestId ?? '',
-        );
-        if (!answered.ok) {
-          if (answered.refusal.status === 404) return consentNotFound();
-          return logged(answered.refusal, `the MCP consent could not be ${kind === 'approve' ? 'approved' : 'denied'}`);
-        }
-        return json({ status: 200, body: { redirect_url: answered.value } });
+  const approve: Serve = async (request, params) => {
+    const body = await args.readJson(request);
+    if (body instanceof Response) return body;
+    const workspaceIds = readWorkspaceIds(body);
+    if (workspaceIds === null || (workspaceIds && !args.workspaceTokens)) {
+      return errorResponse({
+        status: 400,
+        code: 'VALIDATION_FAILED',
+        message: `Name 1 to ${args.workspacesMax} workspaces in \`workspace_ids\`.`,
       });
+    }
+    return args.withActor(request, async (actor) => {
+      const ids = await args.expert();
+      if (!ids) return unavailable();
+      if (!ids.mcp) return consentNotFound();
+      let actorTokens: string[] | undefined;
+      if (workspaceIds && args.workspaceTokens) {
+        const tokens = await args.workspaceTokens({ actor, ids: workspaceIds });
+        if (!tokens.ok) return logged(tokens.refusal, 'a workspace token could not be created');
+        if (!tokens.value) {
+          return errorResponse({ status: 404, code: 'RESOURCE_NOT_FOUND', message: 'No such workspace.' });
+        }
+        actorTokens = tokens.value;
+      }
+      return answered(
+        await args.consent.approve(actor.accessToken, ids.mcp.serverId, params.requestId ?? '', actorTokens),
+        'approve',
+      );
+    });
+  };
+
+  const deny: Serve = (request, params) =>
+    args.withActor(request, async (actor) => {
+      const ids = await args.expert();
+      if (!ids) return unavailable();
+      if (!ids.mcp) return consentNotFound();
+      return answered(
+        await args.consent.deny(actor.accessToken, ids.mcp.serverId, params.requestId ?? ''),
+        'deny',
+      );
+    });
 
   const readConsent: Serve = (request, params) =>
     args.withActor(request, async (actor) => {
@@ -169,8 +221,8 @@ export const createMcpRoutes = (args: {
   return {
     mcp: { GET: read },
     'mcp/consent/:requestId': { GET: readConsent },
-    'mcp/consent/:requestId/approve': { POST: answer('approve') },
-    'mcp/consent/:requestId/deny': { POST: answer('deny') },
+    'mcp/consent/:requestId/approve': { POST: approve },
+    'mcp/consent/:requestId/deny': { POST: deny },
     'mcp/clients/:clientId/disconnect': { POST: disconnect },
   };
 };

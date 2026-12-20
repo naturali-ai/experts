@@ -83,7 +83,7 @@ For an Expert declared with `mcp` ([Connect an AI](https://naturali.ai/experts/d
 | `GET /mcp`                          | `{ mcp: { url, title, actions, clients } }`, or `{ mcp: null }`        |
 | `POST /mcp/clients/{id}/disconnect` | Disconnects one of the person's clients                                |
 | `GET /mcp/consent/{id}`             | `{ consent: { id, client_name, redirect_host, actions, expires_at } }` |
-| `POST /mcp/consent/{id}/approve`    | Connects the client as the person: `{ redirect_url }`                  |
+| `POST /mcp/consent/{id}/approve`    | Connects the client as the person, or with `{ workspace_ids }` to each of those workspaces: `{ redirect_url }` |
 | `POST /mcp/consent/{id}/deny`       | Refuses the client: `{ redirect_url }`                                 |
 
 A client is `{ id, name, connected_at, last_used_at }`; another person's is

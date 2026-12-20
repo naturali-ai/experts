@@ -10,6 +10,7 @@ type Route = { status: number; body?: unknown };
 
 let routes: Record<string, Route[]>;
 let requests: string[];
+let bodies: Record<string, unknown>;
 
 const REQUEST_ID = 'req_1';
 const signedIn = { status: 200, body: { actor: { id: 'actor_ana', email: 'ana@example.com' } } };
@@ -38,6 +39,7 @@ const renderConsent = (navigate = vi.fn()) => {
 beforeEach(() => {
   window.history.replaceState(null, '', `/app?consent_request=${REQUEST_ID}`);
   requests = [];
+  bodies = {};
   routes = {};
   vi.stubGlobal(
     'fetch',
@@ -45,6 +47,7 @@ beforeEach(() => {
       const method = init?.method ?? 'GET';
       const path = input.replace('/api/experts/', '');
       requests.push(`${method} ${path}`);
+      if (typeof init?.body === 'string') bodies[`${method} ${path}`] = JSON.parse(init.body);
       const route = routes[`${method} ${path}`]?.shift() ?? { status: 404 };
       return new Response(route.body === undefined ? null : JSON.stringify(route.body), {
         status: route.status,
@@ -145,5 +148,62 @@ describe('allowing an AI client', () => {
       />,
     );
     expect(await screen.findByText(new RegExp(` ${title}\\. `))).toBeTruthy();
+  });
+});
+
+describe('with workspaces', () => {
+  const workspaces = {
+    status: 200,
+    body: {
+      workspaces: [
+        { id: 'actor_ana', name: 'Ana', primary: true, accounts: [] },
+        { id: 'actor_brand', name: 'Brand', primary: false, accounts: [] },
+      ],
+      active_id: 'actor_brand',
+      max: 10,
+    },
+  };
+
+  it('ticks the active workspace and connects every one ticked', async () => {
+    const user = userEvent.setup();
+    routes['GET session'] = [signedIn];
+    routes['GET workspaces'] = [workspaces];
+    routes[`GET mcp/consent/${REQUEST_ID}`] = [consent];
+    routes[`POST mcp/consent/${REQUEST_ID}/approve`] = [
+      { status: 200, body: { redirect_url: 'https://mcp.example/resume' } },
+    ];
+    renderConsent();
+    const brand = await screen.findByRole('checkbox', { name: 'Brand' });
+    const ana = screen.getByRole('checkbox', { name: 'Ana' });
+    expect(brand).toHaveProperty('checked', true);
+    expect(ana).toHaveProperty('checked', false);
+    await user.click(ana);
+    await user.click(screen.getByRole('button', { name: 'Allow' }));
+    expect(bodies[`POST mcp/consent/${REQUEST_ID}/approve`]).toEqual({
+      workspace_ids: ['actor_ana', 'actor_brand'],
+    });
+  });
+
+  it('allows nothing with no workspace ticked', async () => {
+    const user = userEvent.setup();
+    routes['GET session'] = [signedIn];
+    routes['GET workspaces'] = [workspaces];
+    routes[`GET mcp/consent/${REQUEST_ID}`] = [consent];
+    renderConsent();
+    await user.click(await screen.findByRole('checkbox', { name: 'Brand' }));
+    expect(screen.getByRole('button', { name: 'Allow' })).toHaveProperty('disabled', true);
+  });
+
+  it('without workspaces, shows no checkbox and sends no list', async () => {
+    const user = userEvent.setup();
+    routes['GET session'] = [signedIn];
+    routes[`GET mcp/consent/${REQUEST_ID}`] = [consent];
+    routes[`POST mcp/consent/${REQUEST_ID}/approve`] = [
+      { status: 200, body: { redirect_url: 'https://mcp.example/resume' } },
+    ];
+    renderConsent();
+    await user.click(await screen.findByRole('button', { name: 'Allow' }));
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(bodies[`POST mcp/consent/${REQUEST_ID}/approve`]).toEqual({});
   });
 });

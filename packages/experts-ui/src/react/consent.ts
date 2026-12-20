@@ -12,8 +12,11 @@ export type UseMcpConsent = {
   status: ConsentStatus;
   consent: McpConsentView | null;
   error: ExpertsError | null;
-  /** Connects the client as the person, then sends the browser back to it. */
-  approve: () => Promise<void>;
+  /**
+   * Connects the client as the person, or to each of `workspaceIds`, then
+   * sends the browser back to it.
+   */
+  approve: (workspaceIds?: string[]) => Promise<void>;
   /** Refuses the client, then sends the browser back to it. */
   deny: () => Promise<void>;
   answering: 'approve' | 'deny' | null;
@@ -66,7 +69,7 @@ export const useMcpConsent = (
   }, [basePath, key, requestId]);
 
   const answer = useCallback(
-    async (kind: 'approve' | 'deny') => {
+    async (kind: 'approve' | 'deny', body?: Record<string, unknown>) => {
       if (!requestId) return;
       setAnswering(kind);
       setAnswerError(null);
@@ -74,6 +77,7 @@ export const useMcpConsent = (
         basePath,
         path: `mcp/consent/${encodeURIComponent(requestId)}/${kind}`,
         method: 'POST',
+        body,
       });
       if (!result.ok) {
         setAnswering(null);
@@ -88,7 +92,11 @@ export const useMcpConsent = (
     [basePath, key, navigate, requestId],
   );
 
-  const approve = useCallback(() => answer('approve'), [answer]);
+  const approve = useCallback(
+    (workspaceIds?: string[]) =>
+      answer('approve', workspaceIds ? { workspace_ids: workspaceIds } : undefined),
+    [answer],
+  );
   const deny = useCallback(() => answer('deny'), [answer]);
 
   const current = read && read.key === key ? read : null;

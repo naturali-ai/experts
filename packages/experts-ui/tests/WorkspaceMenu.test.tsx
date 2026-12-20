@@ -178,32 +178,24 @@ describe('the consent’s workspace', () => {
     },
   };
 
-  it('names the workspace the client connects to and lets the person pick another', async () => {
+  it('offers each workspace, the active one ticked, and connects the ones ticked', async () => {
     const user = userEvent.setup();
     window.history.replaceState(null, '', `/app?consent_request=${REQUEST_ID}`);
-    routes['GET session'] = [actor('actor_ana'), actor('actor_brand')];
-    routes['GET workspaces'] = [list('actor_ana'), list('actor_brand')];
-    routes[`GET mcp/consent/${REQUEST_ID}`] = [consent, consent];
-    routes['POST workspaces/actor_brand/select'] = [actor('actor_brand')];
+    routes['GET session'] = [actor('actor_ana')];
+    routes['GET workspaces'] = [list('actor_ana')];
+    routes[`GET mcp/consent/${REQUEST_ID}`] = [consent];
     routes[`POST mcp/consent/${REQUEST_ID}/approve`] = [
       { status: 200, body: { redirect_url: 'https://claude.ai/cb' } },
     ];
     const navigate = vi.fn();
     render(<ExpertsApp components={{ McpConsentPage: () => <McpConsent navigate={navigate} /> }} />);
-    const picker = await screen.findByRole('combobox', { name: 'Connect to workspace' });
-    expect((picker as HTMLSelectElement).value).toBe('actor_ana');
-    await user.selectOptions(picker, 'actor_brand');
-    await waitFor(() =>
-      expect(
-        (screen.getByRole('combobox', { name: 'Connect to workspace' }) as HTMLSelectElement).value,
-      ).toBe('actor_brand'),
-    );
-    await user.click(await screen.findByRole('button', { name: 'Allow' }));
+    const group = await screen.findByRole('group', { name: 'Connect to workspaces' });
+    const boxes = within(group).getAllByRole('checkbox');
+    expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([true, false]);
+    await user.click(boxes[1]!);
+    await user.click(screen.getByRole('button', { name: 'Allow' }));
     expect(navigate).toHaveBeenCalledWith('https://claude.ai/cb');
-    const order = requests.map((request) => request.route);
-    expect(order.indexOf('POST workspaces/actor_brand/select')).toBeLessThan(
-      order.indexOf(`POST mcp/consent/${REQUEST_ID}/approve`),
-    );
+    expect(requests.map((request) => request.route)).not.toContain('POST workspaces/actor_brand/select');
   });
 
   it('shows no picker without workspaces', async () => {

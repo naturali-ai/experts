@@ -606,6 +606,9 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       consent: createConsent({ projectId: config.projectId }),
       expert,
       withActor,
+      workspaceTokens: workspaces.tokensFor,
+      workspacesMax: workspacesMax ?? 1,
+      readJson,
     }),
   };
 

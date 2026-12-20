@@ -256,7 +256,7 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.consent.gone': 'Este pedido expirou ou já foi respondido. Conecte de novo pelo seu assistente de IA.',
   'experts.consent.unavailable': 'Não foi possível carregar o pedido. Tente de novo.',
   'experts.consent.failed': 'Não foi possível responder ao pedido. Tente de novo.',
-  'experts.consent.workspace': 'Conectar ao espaço de trabalho',
+  'experts.consent.workspace': 'Conectar aos espaços de trabalho',
   'experts.workspaces.title': 'Espaços de trabalho',
   'experts.workspaces.untitled': 'Espaço sem nome',
   'experts.workspaces.create': 'Novo espaço de trabalho',

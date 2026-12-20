@@ -317,7 +317,7 @@ export type McpConsentMessages = {
   gone: string;
   unavailable: string;
   failed: string;
-  /** The label of the workspace the client connects to, with workspaces on. */
+  /** The heading of the workspaces the client may connect to, with workspaces on. */
   workspace: string;
 };
 
