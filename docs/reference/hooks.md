@@ -81,7 +81,7 @@ decision node. Both answer `null` once done, or the error.
 | Hook              | Answers                                                                            |
 | ----------------- | ---------------------------------------------------------------------------------- |
 | `useMcp()`        | `{ status, mcp, disconnect(clientId), disconnecting, error }`                      |
-| `useMcpConsent()` | `{ status, consent, approve(), deny(), answering, error }` for `?consent_request=` |
+| `useMcpConsent()` | `{ status, consent, approve(workspaceIds?), deny(), answering, error }` for `?consent_request=` |
 
 ## Linked accounts
 

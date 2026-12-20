@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useExperts } from '../ExpertsProvider.js';
 import { useMcpConsent } from '../consent.js';
 import { useWorkspaces } from '../workspaces.js';
@@ -26,6 +27,8 @@ export const McpConsent = (props: McpConsentProps) => {
   const { auth } = useExperts();
   const consent = useMcpConsent({ navigate: props.navigate });
   const workspaces = useWorkspaces();
+  // `null` until the person changes it: the active workspace alone.
+  const [ticked, setTicked] = useState<string[] | null>(null);
   const className = ['experts-sign-in', 'experts-consent', props.className].filter(Boolean).join(' ');
 
   if (consent.status === 'loading') {
@@ -49,26 +52,33 @@ export const McpConsent = (props: McpConsentProps) => {
   const client = request.client_name ?? text.unnamedClient;
   const email = auth.status === 'signed-in' ? (auth.actor?.email ?? null) : null;
   const busy = consent.answering !== null || workspaces.pending !== null;
+  const choosing = workspaces.enabled && workspaces.active !== null;
+  const chosen = ticked ?? (workspaces.active ? [workspaces.active.id] : []);
+  const toggle = (id: string, on: boolean) =>
+    setTicked(
+      workspaces.workspaces
+        .map((workspace) => workspace.id)
+        .filter((item) => (item === id ? on : chosen.includes(item))),
+    );
   return (
     <div className={className}>
       <h2 className="experts-sign-in__title">{text.title(client)}</h2>
       <p className="experts-sign-in__notice">{text.intro(client, email)}</p>
-      {workspaces.enabled && workspaces.active ? (
-        <label className="experts-consent__workspace">
-          <span className="experts-label">{text.workspace}</span>
-          <select
-            className="experts-input"
-            value={workspaces.active.id}
-            disabled={busy}
-            onChange={(event) => void workspaces.select(event.target.value)}
-          >
-            {workspaces.workspaces.map((workspace) => (
-              <option key={workspace.id} value={workspace.id}>
-                {workspace.name ?? workspaceText.untitled}
-              </option>
-            ))}
-          </select>
-        </label>
+      {choosing ? (
+        <fieldset className="experts-consent__workspace">
+          <legend className="experts-label">{text.workspace}</legend>
+          {workspaces.workspaces.map((workspace) => (
+            <label key={workspace.id} className="experts-consent__workspace-option">
+              <input
+                type="checkbox"
+                checked={chosen.includes(workspace.id)}
+                disabled={busy}
+                onChange={(event) => toggle(workspace.id, event.target.checked)}
+              />
+              <span>{workspace.name ?? workspaceText.untitled}</span>
+            </label>
+          ))}
+        </fieldset>
       ) : null}
       {request.actions.length > 0 ? (
         <div className="experts-consent__actions">
@@ -89,8 +99,8 @@ export const McpConsent = (props: McpConsentProps) => {
       <button
         type="button"
         className="experts-button"
-        disabled={busy}
-        onClick={() => void consent.approve()}
+        disabled={busy || (choosing && chosen.length === 0)}
+        onClick={() => void consent.approve(choosing ? chosen : undefined)}
       >
         {consent.answering === 'approve' ? text.allowing : text.allow}
       </button>

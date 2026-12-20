@@ -54,7 +54,7 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<DeleteAccountLink/>`, `<DeleteAccount/>` | "Delete account", and the page confirming it                                                                                               |
 | `<ViewPage/>`               | The page of the view the URL names, under its title; nothing on any other page ([view pages](../guides/experts-app.md#view-pages))         |
 | `<NotFound/>`               | "Page not found", with a link back to the chat                                                                                            |
-| `<McpConsent/>`             | The card where a person allows an AI client, with the workspace it connects to; `navigate` takes the URL to go to                                         |
+| `<McpConsent/>`             | The card where a person allows an AI client, with a checkbox per workspace it may reach; `navigate` takes the URL to go to                                |
 | `<McpConsentPage/>`         | The brand above `<McpConsent/>`                                                                                                                           |
 | `<PageLayout/>`             | A page of main: `breadcrumbs`, `eyebrow`, `title`, `description`, `actions` and `children` ([a page of your own](../guides/layout.md#a-page-of-your-own)) |
 | `<PageSection/>`            | A part of a `<PageLayout/>`: `title`, `description` and `children`                                                                                        |

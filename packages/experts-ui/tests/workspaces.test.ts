@@ -523,3 +523,54 @@ describe('workspaces', () => {
     ]);
   });
 });
+
+describe('the MCP consent with several workspaces', () => {
+  const APPROVE = `/mcp-servers/${MCP_SERVER_ID}/consent-requests/mcpcr_1/approve`;
+
+  it('approves with a token per workspace ticked, minting one for each but the active', async () => {
+    const { handler, cookie } = await signIn();
+    on('GET', `/actors/${BRAND}`, reply(200, owned(BRAND)));
+    on('POST', '/actor-tokens', reply(201, tokens(BRAND, 1)));
+    on('POST', APPROVE, reply(200, { grant_id: 'mcpag_1', resume_url: 'https://mcp.example/resume' }));
+    const response = await handler.handler(
+      post('mcp/consent/mcpcr_1/approve', { workspace_ids: [PERSON, BRAND, BRAND] }, cookie),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ redirect_url: 'https://mcp.example/resume' });
+    const approved = calls.find((call) => call.url.endsWith('/approve'));
+    expect(approved).toMatchObject({
+      authorization: `Bearer access_${PERSON}_1`,
+      body: { actor_tokens: [`access_${PERSON}_1`, `access_${BRAND}_1`] },
+    });
+  });
+
+  it('refuses a workspace the person does not own, approving nothing', async () => {
+    const { handler, cookie } = await signIn();
+    on('GET', `/actors/${OTHER}`, reply(200, actor(OTHER, { tags: { owner_actor_id: 'actor_eve' } })));
+    const response = await handler.handler(
+      post('mcp/consent/mcpcr_1/approve', { workspace_ids: [OTHER] }, cookie),
+    );
+    expect(response.status).toBe(404);
+    expect(calls.some((call) => call.url.endsWith('/approve'))).toBe(false);
+  });
+
+  it('refuses an empty or malformed list before calling naturali', async () => {
+    const { handler, cookie } = await signIn();
+    for (const workspaceIds of [[], 'actor_ana', [1]]) {
+      const response = await handler.handler(
+        post('mcp/consent/mcpcr_1/approve', { workspace_ids: workspaceIds }, cookie),
+      );
+      expect(response.status).toBe(400);
+    }
+    expect(calls).toEqual([]);
+  });
+
+  it('refuses `workspace_ids` when workspaces are off', async () => {
+    const { handler, cookie } = await signIn(experts({ workspaces: undefined }));
+    const response = await handler.handler(
+      post('mcp/consent/mcpcr_1/approve', { workspace_ids: [PERSON] }, cookie),
+    );
+    expect(response.status).toBe(400);
+    expect(calls).toEqual([]);
+  });
+});

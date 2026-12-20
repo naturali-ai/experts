@@ -672,6 +672,15 @@
 .experts-consent__workspace {
   display: grid;
   gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.experts-consent__workspace-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /* Session details */

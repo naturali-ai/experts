@@ -253,7 +253,7 @@ export const EN = {
   'experts.consent.gone': 'This request expired or was already answered. Connect again from your AI assistant.',
   'experts.consent.unavailable': 'The request could not be loaded. Try again.',
   'experts.consent.failed': 'The request could not be answered. Try again.',
-  'experts.consent.workspace': 'Connect to workspace',
+  'experts.consent.workspace': 'Connect to workspaces',
   'experts.workspaces.title': 'Workspaces',
   'experts.workspaces.untitled': 'Untitled workspace',
   'experts.workspaces.create': 'New workspace',

@@ -292,6 +292,30 @@ export const createWorkspaces = (args: {
     return { person: person.value, workspace: tokens };
   };
 
+  /**
+   * An actor token per workspace in `ids`, the active one's own and a fresh
+   * one for each other the person owns; `null` when one is not theirs.
+   */
+  const tokensFor = async (args: {
+    actor: Actor;
+    ids: string[];
+  }): Promise<Outcome<string[] | null>> => {
+    const tokens: string[] = [];
+    for (const id of args.ids) {
+      if (id === args.actor.actorId) {
+        tokens.push(args.actor.accessToken);
+        continue;
+      }
+      const found = await ownedActor(args.actor.personActorId, id);
+      if (!found.ok) return found;
+      if (!found.value) return { ok: true, value: null };
+      const minted = await mint(found.value.id);
+      if (!minted.ok) return minted;
+      tokens.push(minted.value.accessToken);
+    }
+    return { ok: true, value: tokens };
+  };
+
   /** The workspace actors the person owns, without their own; `[]` when workspaces are off. */
   const ownedIds = async (personActorId: string): Promise<Outcome<string[]>> => {
     if (args.max === null) return { ok: true, value: [] };
@@ -302,6 +326,7 @@ export const createWorkspaces = (args: {
   return {
     land,
     ownedIds,
+    tokensFor: args.max === null ? null : tokensFor,
     routes: (args.max === null
       ? {}
       : {

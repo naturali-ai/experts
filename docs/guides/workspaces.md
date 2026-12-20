@@ -36,9 +36,14 @@ export const { GET, POST, PATCH } = experts;
   the Expert's actor policy, and keeps it in the session cookie beside the
   person's own. Each is refreshed on its own; a workspace whose token no
   longer refreshes falls back to P.
-- Every route acts for the active workspace: the chat, the data, `accounts`,
-  `services` and the MCP consent. A client connected on the consent page is
-  that workspace's; a person connects one client per workspace.
+- Every route acts for the active workspace: the chat, the data, `accounts`
+  and `services`.
+- The MCP consent page shows a checkbox per workspace, the active one ticked,
+  and connects the client to every workspace ticked, at least one. The
+  handler checks each is the person's and approves with a token per
+  workspace. A client of one workspace works as before; one of several names
+  the workspace each call acts in (`workspace`, listed by `list_workspaces`,
+  [MCP servers](https://naturali.ai/docs/modules/mcp-servers#connect-several-actors-at-once)).
 - An OAuth client connects once per actor: X and LinkedIn both connect on one
   workspace, and X connected in two workspaces is two connections.
 
