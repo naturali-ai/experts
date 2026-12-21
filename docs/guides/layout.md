@@ -28,7 +28,7 @@ part of yours works wherever the default did.
 │ DataLink      │ Chat                 │ Session- │  or the list     │
 │               │   MessageContent     │ Details  │                  │
 │ SessionList   │                      │          │                  │
-│               │                      │          │                  │
+│ Credits       │                      │          │                  │
 │ AccountMenu   │                      │          │                  │
 └───────────────┴──────────────────────┴──────────┴──────────────────┘
   the sidebar     main: the chat page
@@ -108,6 +108,18 @@ one open is marked current; choosing one opens it in the chat.
   `sessions`, `sessionId`, `query` and `selectSession` from `useExperts()`.
 - **`null`** leaves the list out: the person reaches only the open
   conversation.
+
+### `Credits`
+
+What the person has left to spend, when the handler serves
+[credits](credits.md).
+
+- **Default:** the active actor's balance and "Buy credits", linking to
+  `buyCreditsUrl`; nothing without credits.
+- **Use it** to show the balance your way; read `useCredits()` and
+  `buyCreditsUrl` from `useExperts()`.
+- **`null`** leaves the balance out; the chat's refusal still links to
+  `buyCreditsUrl`.
 
 ### `AccountMenu`
 

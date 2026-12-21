@@ -45,6 +45,8 @@ export {
   type UsePlaybooks,
 } from './data.js';
 export { useMcp, type UseMcp } from './mcp.js';
+export { useCredits, type UseCredits } from './credits.js';
+export type { CreditsView } from '../shared/credits.js';
 export {
   useAccountLinkResult,
   useLinkedAccounts,

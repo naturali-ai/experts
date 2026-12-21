@@ -52,6 +52,7 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.chat.send': 'Enviar',
   'experts.chat.sending': 'Enviando…',
   'experts.chat.loading': 'Carregando…',
+  'experts.chat.buyCredits': 'Comprar créditos',
 
   'experts.chat.errors.UNAUTHENTICATED': 'Entre para conversar.',
   'experts.chat.errors.RESOURCE_NOT_FOUND': 'Esta conversa não está disponível. Comece outra.',
@@ -65,6 +66,7 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.chat.errors.GENERATION_FAILED': 'O especialista não conseguiu responder. Tente de novo.',
   'experts.chat.errors.NETWORK_ERROR':
     'Não conseguimos falar com o servidor. Confira a conexão e tente de novo.',
+  'experts.chat.errors.ACTOR_SPEND_UNPAYABLE': 'Seus créditos acabaram.',
   'experts.chat.errors.DEFAULT': 'Algo deu errado. Tente de novo.',
 
   'experts.shell.brand': 'Experts',
@@ -267,4 +269,8 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.workspaces.rename': 'Renomear {name}',
   'experts.workspaces.limitReached': 'Você já tem o máximo de espaços de trabalho.',
   'experts.workspaces.failed': 'Não deu certo. Tente de novo.',
+
+  'experts.credits.balance': '{amount} créditos',
+  'experts.credits.none': 'Sem créditos',
+  'experts.credits.buy': 'Comprar créditos',
 };

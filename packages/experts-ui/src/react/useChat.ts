@@ -18,6 +18,8 @@ export type UseChatOptions = {
   sessionId?: string | null;
   /** Called with each session the chat opens, before its first answer streams. */
   onSessionOpened?: (session: SessionSummary) => void;
+  /** Called when a message's turn ends, answered, failed or refused. */
+  onTurnEnded?: () => void;
 };
 
 export type UseChat = {
@@ -251,6 +253,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
         pending: false,
         error: ended ?? current.error,
       }));
+      callbacks.current.onTurnEnded?.();
       return failure === null;
     },
     [adopt, basePath, loadHistory, open, patch, view.key, view.sessionId],

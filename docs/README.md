@@ -34,6 +34,8 @@ the handler and renders `<ExpertsApp/>`.
   a service the Expert's tools reach as them.
 - [Workspaces](guides/workspaces.md): one person working as one of several
   actors, such as one per brand.
+- [Credits](guides/credits.md): each person's balance, and the refusal once
+  they run out, with your link to buy more.
 - [`<ExpertsApp/>`](guides/experts-app.md): the whole app.
 - [The layout and its slots](guides/layout.md): what each slot is for, and
   filling it with your own part or view.

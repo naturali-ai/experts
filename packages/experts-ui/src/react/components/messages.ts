@@ -40,6 +40,8 @@ export type ChatMessages = {
   send: string;
   sending: string;
   loading: string;
+  /** The link beside the out-of-credits refusal, to the app's buy URL. */
+  buyCredits: string;
 };
 
 
@@ -282,6 +284,15 @@ export type DeleteAccountMessages = {
  * The account menu's workspaces: the actors one person works as, one at a
  * time. An app that calls them something else, such as projects, says so here.
  */
+export type CreditsMessages = {
+  /** The balance; `amount` is formatted in the locale. */
+  balance: (amount: string) => string;
+  /** The actor reaches no account in the ledger. */
+  none: string;
+  /** The link to the app's buy URL. */
+  buy: string;
+};
+
 export type WorkspacesMessages = {
   /** The caption above the list. */
   title: string;

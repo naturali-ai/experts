@@ -35,6 +35,7 @@ export { Presentation, type PresentationProps } from './Presentation.js';
 export { SignIn, type SignInProps } from './SignIn.js';
 export { LocaleMenu, type LocaleMenuProps } from './LocaleMenu.js';
 export { WorkspaceMenu, type WorkspaceMenuProps } from './WorkspaceMenu.js';
+export { Credits, type CreditsProps } from './Credits.js';
 export { LinkedAccounts, type LinkedAccountsProps } from './LinkedAccounts.js';
 export { ConnectedServices, type ConnectedServicesProps } from './ConnectedServices.js';
 export { DeleteAccount, type DeleteAccountProps } from './DeleteAccount.js';
@@ -46,6 +47,7 @@ export {
   DEFAULT_CHAT_MESSAGES,
   DEFAULT_CONNECTED_SERVICES_MESSAGES,
   DEFAULT_CONNECTIONS_MESSAGES,
+  DEFAULT_CREDITS_MESSAGES,
   DEFAULT_DATA_MESSAGES,
   DEFAULT_DELETE_ACCOUNT_MESSAGES,
   DEFAULT_ERROR_MESSAGES,
@@ -62,6 +64,7 @@ export {
   type ChatMessages,
   type ConnectedServicesMessages,
   type ConnectionsMessages,
+  type CreditsMessages,
   type DataMessages,
   type DeleteAccountMessages,
   type ErrorMessages,

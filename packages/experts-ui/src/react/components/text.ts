@@ -6,6 +6,7 @@ import type {
   DeleteAccountMessages,
   LinkedAccountsMessages,
   ConnectedServicesMessages,
+  CreditsMessages,
   ErrorMessages,
   McpConsentMessages,
   McpMessages,
@@ -56,6 +57,7 @@ export const chatText = ({ t }: Catalog): ChatMessages => ({
   send: t('experts.chat.send'),
   sending: t('experts.chat.sending'),
   loading: t('experts.chat.loading'),
+  buyCredits: t('experts.chat.buyCredits'),
 });
 
 export const shellText = ({ t, locale }: Catalog): ShellMessages => {
@@ -248,6 +250,23 @@ export const consentText = ({ t }: Catalog): McpConsentMessages => ({
   unavailable: t('experts.consent.unavailable'),
   failed: t('experts.consent.failed'),
   workspace: t('experts.consent.workspace'),
+});
+
+// Every decimal the ledger's scale writes stays, grouped as the locale groups.
+const formatAmount = (amount: string, locale: string): string => {
+  const value = Number(amount);
+  if (!Number.isFinite(value)) return amount;
+  const digits = amount.split('.')[1]?.length ?? 0;
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value);
+};
+
+export const creditsText = ({ t, locale }: Catalog): CreditsMessages => ({
+  balance: (amount) => t('experts.credits.balance', { amount: formatAmount(amount, locale) }),
+  none: t('experts.credits.none'),
+  buy: t('experts.credits.buy'),
 });
 
 export const workspacesText = ({ t }: Catalog): WorkspacesMessages => ({

@@ -8,6 +8,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
+import { UNPAYABLE_CODE } from '../../shared/credits.js';
 import { useChat, useOptionalExperts, type UseChatOptions } from '../hooks.js';
 import { SendIcon } from './icons.js';
 import { MessageContent, type MessageContentProps } from './MessageContent.js';
@@ -25,6 +26,11 @@ export type ChatProps = Pick<UseChatOptions, 'basePath'> & {
    * and a chip for each URL of a view's page in the assistant's messages.
    */
   MessageContent?: ComponentType<MessageContentProps>;
+  /**
+   * Where the person buys credits, linked from the out-of-credits refusal;
+   * default the provider's `buyCreditsUrl`.
+   */
+  buyCreditsUrl?: string;
   className?: string;
 };
 
@@ -44,6 +50,7 @@ export const Chat = (props: ChatProps) => {
           basePath: experts.basePath,
           sessionId: experts.sessionId,
           onSessionOpened: experts.sessionOpened,
+          onTurnEnded: experts.turnEnded,
         }
       : { basePath: props.basePath },
   );
@@ -64,9 +71,18 @@ export const Chat = (props: ChatProps) => {
   }, [experts, fresh, send]);
 
   const message = errorText(errors, chat.error?.code);
+  const buyUrl = props.buyCreditsUrl ?? experts?.buyCreditsUrl ?? null;
   const error = message ? (
     <p role="alert" className="experts-chat__error">
       {message}
+      {chat.error?.code === UNPAYABLE_CODE && buyUrl ? (
+        <>
+          {' '}
+          <a className="experts-link experts-chat__buy" href={buyUrl}>
+            {text.buyCredits}
+          </a>
+        </>
+      ) : null}
     </p>
   ) : null;
 

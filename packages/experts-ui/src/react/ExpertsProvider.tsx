@@ -51,6 +51,11 @@ export type ExpertsProviderProps = {
    * the app's own. Checked when the list changes; a problem throws.
    */
   views?: ExpertsView[];
+  /**
+   * Where the person buys credits, such as the app's billing page: the
+   * credits and the out-of-credits refusal link to it. Default: no link.
+   */
+  buyCreditsUrl?: string;
   children?: ReactNode;
 };
 
@@ -147,6 +152,12 @@ export type ExpertsContextValue = {
   viewHref: (id: string, params?: ViewParams) => string | null;
   /** Goes to view `id`'s page with `params`, inside the app; nothing when `viewHref` is `null`. */
   openView: (id: string, params?: ViewParams) => void;
+  /** Where the person buys credits; `null` without one. */
+  buyCreditsUrl: string | null;
+  /** How many chat turns ended; a part showing what a turn spends reads again when it moves. */
+  turns: number;
+  /** Tells the provider a chat turn ended, refused or not. */
+  turnEnded: () => void;
 };
 
 const ExpertsContext = createContext<ExpertsContextValue | null>(null);
@@ -359,6 +370,10 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
     },
     [selectSession],
   );
+  const [turns, setTurns] = useState(0);
+  const turnEnded = useCallback(() => setTurns((count) => count + 1), []);
+  const buyCreditsUrl = props.buyCreditsUrl ?? null;
+
   const takeAsked = useCallback(() => {
     const message = asked.current;
     asked.current = null;
@@ -411,11 +426,15 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       closePanel,
       viewHref,
       openView,
+      buyCreditsUrl,
+      turns,
+      turnEnded,
     }),
     [
       ask,
       auth,
       basePath,
+      buyCreditsUrl,
       closePanel,
       compiled,
       detailsOpen,
@@ -436,6 +455,8 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       sessions,
       sidePanel,
       takeAsked,
+      turnEnded,
+      turns,
       viewHref,
     ],
   );

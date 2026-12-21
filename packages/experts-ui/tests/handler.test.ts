@@ -2623,3 +2623,126 @@ describe('connected services', () => {
     expect(response.status).toBe(502);
   });
 });
+
+describe('credits', () => {
+  const LEDGER_ID = 'ldg_credits';
+  const ACCOUNT = `${NATURALI}/ledgers/${LEDGER_ID}/accounts/actor:actor_ana`;
+
+  const CREDITS = { ledgerId: LEDGER_ID, policyId: 'pol_credits' };
+
+  const signedIn = async (handler = createExpertsHandler({ ...config, credits: CREDITS })) => {
+    const { cookie } = await verify(handler);
+    calls = [];
+    return { cookie, handler };
+  };
+
+  const account = (overrides: Record<string, unknown> = {}) => ({
+    srn: `srn:project/${PROJECT_ID}/ledger/${LEDGER_ID}/ledger_account/actor:actor_ana`,
+    ledger_id: LEDGER_ID,
+    key: 'actor:actor_ana',
+    balance: '12.50',
+    min_balance: '0.00',
+    status: 'active',
+    metadata: {},
+    balance_updated_at: '2026-12-20T10:00:00.000Z',
+    created_at: '2026-12-01T10:00:00.000Z',
+    updated_at: '2026-12-20T10:00:00.000Z',
+    ...overrides,
+  });
+
+  it('refuses a ledger or a policy that is not an id', () => {
+    expect(() => createExpertsHandler({ ...config, credits: { ...CREDITS, ledgerId: '' } })).toThrow(
+      /ledgerId/,
+    );
+    expect(() =>
+      createExpertsHandler({ ...config, credits: { ...CREDITS, ledgerId: '../x' } }),
+    ).toThrow(/ledgerId/);
+    expect(() => createExpertsHandler({ ...config, credits: { ...CREDITS, policyId: '' } })).toThrow(
+      /policyId/,
+    );
+  });
+
+  it('signs the person in under the Expert’s actor policy and the credits policy', async () => {
+    await verify(createExpertsHandler({ ...config, credits: CREDITS }));
+    expect(calls[1]?.body).toMatchObject({ policy_ids: [ACTOR_POLICY_ID, 'pol_credits'] });
+  });
+
+  it('serves no credits route without a ledger', async () => {
+    const { cookie } = await verify();
+    calls = [];
+    const response = await experts().handler(get('credits', cookie));
+    expect(response.status).toBe(404);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('reads the actor’s own account with the actor’s token', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(reply(200, account()));
+    const response = await handler.handler(get('credits', cookie));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      credits: { balance: '12.50', min_balance: '0.00', frozen: false },
+    });
+    expect(calls.map((call) => [call.method, decodeURIComponent(call.url), call.authorization])).toEqual([
+      ['GET', ACCOUNT, ACTOR_TOKEN],
+    ]);
+  });
+
+  it('answers a frozen or unbounded account as it is', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(reply(200, account({ status: 'frozen', min_balance: null })));
+    const response = await handler.handler(get('credits', cookie));
+    expect(await response.json()).toEqual({
+      credits: { balance: '12.50', min_balance: null, frozen: true },
+    });
+  });
+
+  it('answers no credits when the actor reaches no account', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(refusal(404, 'RESOURCE_NOT_FOUND'));
+    const response = await handler.handler(get('credits', cookie));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ credits: null });
+  });
+
+  it('relays any other refusal', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(refusal(429, 'QUOTA_EXCEEDED'));
+    const response = await handler.handler(get('credits', cookie));
+    expect(response.status).toBe(429);
+    expect(await response.json()).toMatchObject({ error: { code: 'QUOTA_EXCEEDED' } });
+  });
+
+  it('refuses a signed-out request without calling naturali', async () => {
+    const handler = createExpertsHandler({ ...config, credits: CREDITS });
+    const response = await handler.handler(get('credits'));
+    expect(response.status).toBe(401);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('relays the refusal of a turn the actor cannot pay', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(
+      reply(200, {
+        id: 'sess_ana',
+        agent_id: AGENT_ID,
+        actor_id: 'actor_ana',
+        status: 'open',
+        name: null,
+        created_at: '2026-12-10T10:00:00.000Z',
+        last_activity_at: '2026-12-10T10:00:00.000Z',
+      }),
+      refusal(402, 'ACTOR_SPEND_UNPAYABLE', {
+        actor_id: 'actor_ana',
+        account_key: 'actor:actor_ana',
+        balance: '0.00',
+        min_balance: '0.00',
+      }),
+    );
+    const response = await handler.handler(
+      post('chat/sessions/sess_ana/messages', { message: 'Hi' }, cookie),
+    );
+    expect(response.status).toBe(402);
+    expect(await response.json()).toMatchObject({ error: { code: 'ACTOR_SPEND_UNPAYABLE' } });
+  });
+});
