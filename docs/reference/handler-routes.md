@@ -146,7 +146,7 @@ refused naturali call is `502 PROFILE_UNAVAILABLE`.
 
 ## Credits
 
-With `credits` ([Credits](../guides/credits.md)); `404` without.
+When the Expert names a `credits_ledger_id` ([Credits](../guides/credits.md)); `404 NOT_FOUND` when it names none.
 
 | Route          | Does                                                                                      |
 | -------------- | ----------------------------------------------------------------------------------------- |
@@ -154,8 +154,7 @@ With `credits` ([Credits](../guides/credits.md)); `404` without.
 
 `balance` and `min_balance` are decimal strings in the ledger's scale;
 `min_balance` is `null` for an unbounded account. `{ credits: null }` when the
-actor reaches no account: none is open, or its token does not carry
-`credits.policyId`. Signed out is `401 UNAUTHENTICATED`; any other refusal is
+actor has no account open. Signed out is `401 UNAUTHENTICATED`; any other refusal is
 relayed with naturali's status and code.
 
 A message the person's account cannot pay is refused by naturali with

@@ -88,7 +88,7 @@ export const createProfiles = (args: {
     return naturali.createActorToken({
       actorId,
       audience: args.audience,
-      policyIds: ids.tokenPolicyIds,
+      policyIds: [ids.actorPolicyId],
     });
   };
 
