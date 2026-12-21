@@ -178,9 +178,14 @@ const readGrants = (data: unknown): { grants: GrantRead[]; nextCursor: string | 
 export type ConnectionRead = {
   id: string;
   status: string | null;
+  /** The scopes the provider granted. */
+  scopes: string[];
   connectedAt: string | null;
   createdAt: string | null;
 };
+
+const readScopes = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((scope): scope is string => typeof scope === 'string') : [];
 
 const readConnection = (item: unknown): ConnectionRead[] => {
   if (!isRecord(item)) return [];
@@ -190,6 +195,7 @@ const readConnection = (item: unknown): ConnectionRead[] => {
         {
           id,
           status: text(item.status),
+          scopes: readScopes(item.scopes),
           connectedAt: isoOf(item.connected_at),
           createdAt: isoOf(item.created_at),
         },
@@ -415,6 +421,15 @@ export const createNaturali = (args: { apiKey: string; projectId: string }) => {
           }),
         read: (data) =>
           isRecord(data) && Array.isArray(data.data) ? data.data.flatMap(readConnection) : null,
+      }),
+    /** The scopes an OAuth client requests at authorization. */
+    getClientScopes: (oauthClientId: string) =>
+      call({
+        run: () =>
+          client.oauthClients.getOauthClient({
+            path: { ...path, oauth_client_id: oauthClientId },
+          }),
+        read: (data) => (isRecord(data) && Array.isArray(data.scopes) ? readScopes(data.scopes) : null),
       }),
     deleteConnection: (oauthConnectionId: string) =>
       call({

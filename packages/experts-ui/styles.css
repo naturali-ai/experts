@@ -1564,6 +1564,13 @@
   border-bottom: 1px solid var(--experts-color-rule);
 }
 
+.experts-accounts__actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--experts-space);
+}
+
 .experts-accounts__name,
 .experts-services__name {
   margin: 0;

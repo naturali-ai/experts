@@ -304,6 +304,8 @@ export const linkedAccountsText = ({ t, locale }: Catalog): LinkedAccountsMessag
   linking: t('experts.accounts.linking'),
   unlink: t('experts.accounts.unlink'),
   unlinking: t('experts.accounts.unlinking'),
+  needsReconnect: (provider) => t('experts.accounts.needsReconnect', { provider }),
+  reconnect: t('experts.accounts.reconnect'),
   linkedNow: (provider) => t('experts.accounts.linkedNow', { provider }),
   errors: {
     ACCOUNT_LINK_EXPIRED: t('experts.accounts.errors.ACCOUNT_LINK_EXPIRED'),

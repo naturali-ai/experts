@@ -74,12 +74,14 @@ const accountIdOf = (provider: AccountProvider, identity: IdentityRead): string 
 };
 
 /**
- * `accounts` lists the providers and what the person linked;
- * `POST accounts/{provider}/link` answers where to send the browser, bound
- * to a flow cookie; naturali returns it to the callback, which binds the
- * account's addresses to the person's actor and goes back to `next` with
- * `account_linked` or `account_error`. `POST accounts/{provider}/unlink`
- * releases the addresses and unlinks the accounts. Every naturali call
+ * `accounts` lists the providers, what the person linked and the scopes
+ * their connection lacks; `POST accounts/{provider}/link` answers where to
+ * send the browser, bound to a flow cookie; naturali returns it to the
+ * callback, which binds the account's addresses to the person's actor and
+ * goes back to `next` with `account_linked` or `account_error`. Linking a
+ * linked account again re-authorizes its connection with the client's
+ * scopes. `POST accounts/{provider}/unlink` releases the addresses and
+ * unlinks the accounts. Every naturali call
  * carries the project key, always for the signed-in person's own actor.
  */
 export const createAccountRoutes = (args: {
@@ -172,15 +174,42 @@ export const createAccountRoutes = (args: {
     return { ok: true, value: true };
   };
 
+  // The client's scopes are read on every list: an app widens them without telling the handler.
+  const missingScopes = async (
+    provider: AccountProvider,
+    actorId: string,
+  ): Promise<Outcome<string[]>> => {
+    const requested = await naturali.getClientScopes(provider.oauthClientId);
+    if (!requested.ok) return requested;
+    const connections = await naturali.listConnections({
+      actorId,
+      oauthClientId: provider.oauthClientId,
+    });
+    if (!connections.ok) return connections;
+    const missing = new Set<string>();
+    for (const connection of connections.value) {
+      for (const scope of requested.value) {
+        if (!connection.scopes.includes(scope)) missing.add(scope);
+      }
+    }
+    return { ok: true, value: [...missing] };
+  };
+
   const list: Serve = (request) =>
     args.withActor(request, async (actor) => {
       const identities = await readIdentities(actor.actorId);
       if (!identities.ok) return logged(identities.refusal, 'the actor’s identities could not be listed');
-      const accounts: AccountProviderView[] = args.providers.map((provider) => ({
-        id: provider.id,
-        name: provider.name,
-        accounts: linkedOf(provider, identities.value),
-      }));
+      const accounts: AccountProviderView[] = [];
+      for (const provider of args.providers) {
+        const linked = linkedOf(provider, identities.value);
+        let missing: string[] = [];
+        if (linked.length) {
+          const read = await missingScopes(provider, actor.actorId);
+          if (!read.ok) return logged(read.refusal, `the ${provider.id} connection could not be read`);
+          missing = read.value;
+        }
+        accounts.push({ id: provider.id, name: provider.name, accounts: linked, missing_scopes: missing });
+      }
       return json({ status: 200, body: { accounts } });
     });
 

@@ -228,6 +228,8 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.accounts.linking': 'Abrindo…',
   'experts.accounts.unlink': 'Desconectar',
   'experts.accounts.unlinking': 'Desconectando…',
+  'experts.accounts.needsReconnect': '{provider} pede novas permissões. Reconecte para concedê-las.',
+  'experts.accounts.reconnect': 'Reconectar',
   'experts.accounts.linkedNow': 'Sua conta do {provider} está conectada.',
   'experts.accounts.errors.ACCOUNT_LINK_EXPIRED': 'O pedido expirou. Tente de novo.',
   'experts.accounts.errors.ACCOUNT_LINK_DENIED': 'A conta não foi conectada: o acesso não foi permitido.',
