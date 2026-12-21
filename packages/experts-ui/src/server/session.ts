@@ -17,19 +17,19 @@ export type StoredSession = StoredTokens & {
   email?: string;
   /** How a provider names the person, for one who signed in without an address. */
   name?: string;
-  /** The active workspace, another actor the person owns; absent, the person's own. */
-  workspace?: StoredTokens;
+  /** The active profile, another actor the person owns; absent, the person's own. */
+  profile?: StoredTokens;
 };
 
-/** Who a sign-in or a workspace selection opens the session as. */
-export type SessionActors = { person: Tokens; workspace: Tokens | null };
+/** Who a sign-in or a profile selection opens the session as. */
+export type SessionActors = { person: Tokens; profile: Tokens | null };
 
 export type Identity = { email: string | null; name: string | null };
 
 export type SessionResult =
   | {
       signedIn: true;
-      /** The active workspace's actor: the person's own, or one they own. */
+      /** The active profile's actor: the person's own, or one they own. */
       actorId: string;
       /** The signed-in person's own actor. */
       personActorId: string;
@@ -70,15 +70,15 @@ const isStoredSession = (value: unknown): value is StoredSession =>
   value.v === 1 &&
   (!('email' in value) || typeof value.email === 'string') &&
   (!('name' in value) || typeof value.name === 'string') &&
-  (!('workspace' in value) || isStoredTokens(value.workspace));
+  (!('profile' in value) || isStoredTokens(value.profile));
 
 export const createSessionStore = (args: {
   secret: string;
   cookieName: string;
   secureCookie: boolean;
   naturali: Naturali;
-  /** Whether the cookie may hold an active workspace; off, a stored one is ignored. */
-  workspaces: boolean;
+  /** Whether the cookie may hold an active profile; off, a stored one is ignored. */
+  profiles: boolean;
 }) => {
   const key = deriveKey({ secret: args.secret });
   // A refresh token works once and presenting it again revokes the actor
@@ -111,18 +111,18 @@ export const createSessionStore = (args: {
 
   const sealSession = async (session: StoredSession): Promise<string> => {
     const value = await seal({ key: await key, value: session, context: args.cookieName });
-    const workspaceExpiry = session.workspace?.refreshExpiresAt ?? Infinity;
+    const profileExpiry = session.profile?.refreshExpiresAt ?? Infinity;
     return serializeCookie({
       name: args.cookieName,
       value,
-      maxAgeSeconds: (Math.min(session.refreshExpiresAt, workspaceExpiry) - Date.now()) / 1000,
+      maxAgeSeconds: (Math.min(session.refreshExpiresAt, profileExpiry) - Date.now()) / 1000,
       secure: args.secureCookie,
     });
   };
 
   const build = (
     person: StoredTokens,
-    workspace: StoredTokens | null,
+    profile: StoredTokens | null,
     identity: Identity,
   ): StoredSession => ({
     ...(identity.email ? { email: identity.email } : {}),
@@ -133,14 +133,14 @@ export const createSessionStore = (args: {
     accessExpiresAt: person.accessExpiresAt,
     refreshToken: person.refreshToken,
     refreshExpiresAt: person.refreshExpiresAt,
-    ...(workspace && args.workspaces ? { workspace } : {}),
+    ...(profile && args.profiles ? { profile } : {}),
   });
 
   const sessionCookie = (actors: SessionActors, identity: Identity): Promise<string> =>
     sealSession(
       build(
         storedTokens(actors.person),
-        actors.workspace ? storedTokens(actors.workspace) : null,
+        actors.profile ? storedTokens(actors.profile) : null,
         identity,
       ),
     );
@@ -175,26 +175,26 @@ export const createSessionStore = (args: {
     | { signedIn: true; session: StoredSession; changed: boolean }
     | { signedIn: false; setCookie: string | null };
 
-  // The person and the active workspace are refreshed each on its own; a
-  // workspace whose tokens no longer work falls back to the person's own.
+  // The person and the active profile are refreshed each on its own; a
+  // profile whose tokens no longer work falls back to the person's own.
   const load = async (request: Request): Promise<Loaded> => {
     const sealed = readCookie({ request, name: args.cookieName });
     if (!sealed) return { signedIn: false, setCookie: null };
     const stored = await unseal({ key: await key, sealed, context: args.cookieName });
     if (!isStoredSession(stored)) return { signedIn: false, setCookie: clearCookie() };
     const now = Date.now();
-    const storedWorkspace = args.workspaces ? (stored.workspace ?? null) : null;
-    const [person, workspace] = await Promise.all([
+    const storedProfile = args.profiles ? (stored.profile ?? null) : null;
+    const [person, profile] = await Promise.all([
       fresh(stored, now),
-      storedWorkspace ? fresh(storedWorkspace, now) : Promise.resolve(null),
+      storedProfile ? fresh(storedProfile, now) : Promise.resolve(null),
     ]);
     if (!person) return { signedIn: false, setCookie: clearCookie() };
     const identity = { email: stored.email ?? null, name: stored.name ?? null };
-    const session = build(person.tokens, workspace?.tokens ?? null, identity);
+    const session = build(person.tokens, profile?.tokens ?? null, identity);
     const changed =
       person.changed ||
-      (workspace?.changed ?? false) ||
-      (storedWorkspace !== null && workspace === null);
+      (profile?.changed ?? false) ||
+      (storedProfile !== null && profile === null);
     return { signedIn: true, session, changed };
   };
 
@@ -202,7 +202,7 @@ export const createSessionStore = (args: {
     const loaded = await load(request);
     if (!loaded.signedIn) return loaded;
     const { session } = loaded;
-    const active = session.workspace ?? session;
+    const active = session.profile ?? session;
     return {
       signedIn: true,
       actorId: active.actorId,
@@ -215,20 +215,20 @@ export const createSessionStore = (args: {
   };
 
   /**
-   * The cookie with `workspace` active, or the person's own actor with `null`;
+   * The cookie with `profile` active, or the person's own actor with `null`;
    * `null` when nobody is signed in.
    */
-  const selectWorkspace = async (
+  const selectProfile = async (
     request: Request,
-    workspace: Tokens | null,
+    profile: Tokens | null,
   ): Promise<string | null> => {
     const loaded = await load(request);
     if (!loaded.signedIn) return null;
     const next: StoredSession = { ...loaded.session };
-    delete next.workspace;
-    if (workspace && args.workspaces) next.workspace = storedTokens(workspace);
+    delete next.profile;
+    if (profile && args.profiles) next.profile = storedTokens(profile);
     return sealSession(next);
   };
 
-  return { getSession, sessionCookie, selectWorkspace, clearCookie };
+  return { getSession, sessionCookie, selectProfile, clearCookie };
 };

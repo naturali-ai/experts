@@ -50,8 +50,8 @@ const experts = createExpertsHandler({
 - **The balance**, in the sidebar above the account menu (`Credits` slot):
   `12.50 credits`, formatted in the person's language with every decimal the
   ledger keeps, and "Buy credits" linking to `buyCreditsUrl`. With
-  [workspaces](workspaces.md), it is the active workspace's. It is read again
-  after each message and each workspace switch.
+  [profiles](profiles.md), it is the active profile's. It is read again
+  after each message and each profile switch.
 - **No credits**, when the person reaches no account: none is open yet, or the
   token does not carry `policyId`.
 - **The refusal.** naturali refuses a turn the account cannot pay with

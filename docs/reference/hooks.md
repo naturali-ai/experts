@@ -85,7 +85,7 @@ decision node. Both answer `null` once done, or the error.
 | Hook              | Answers                                                                            |
 | ----------------- | ---------------------------------------------------------------------------------- |
 | `useMcp()`        | `{ status, mcp, disconnect(clientId), disconnecting, error }`                      |
-| `useMcpConsent()` | `{ status, consent, approve(workspaceIds?), deny(), answering, error }` for `?consent_request=` |
+| `useMcpConsent()` | `{ status, consent, approve(profileIds?), deny(), answering, error }` for `?consent_request=` |
 
 ## Linked accounts
 
@@ -107,17 +107,17 @@ the provider, which returns it to the page it started on.
 `services` is empty when the handler offers none. `connect` sends the browser
 to the service, which returns it to the page it started on.
 
-## Workspaces
+## Profiles
 
 | Hook              | Answers                                                                                                       |
 | ----------------- | ------------------------------------------------------------------------------------------------------------- |
-| `useWorkspaces()` | `{ status, enabled, workspaces, active, max, create(name), rename(id, name), select(id), pending, actionError, error }` |
+| `useProfiles()` | `{ status, enabled, profiles, active, max, create(name), rename(id, name), select(id), pending, actionError, error }` |
 
-`enabled` is `false` when the handler serves no workspaces. `select` makes the
-session act for another workspace, then reads it again: every hook keyed on
-`auth.actor.id` reads that workspace's data, and an open session or case of
-the previous one is closed. `create` answers the new workspace without
-selecting it ([Workspaces](../guides/workspaces.md)).
+`enabled` is `false` when the handler serves no profiles. `select` makes the
+session act for another profile, then reads it again: every hook keyed on
+`auth.actor.id` reads that profile's data, and an open session or case of
+the previous one is closed. `create` answers the new profile without
+selecting it ([Profiles](../guides/profiles.md)).
 
 ## Credits
 
@@ -127,7 +127,7 @@ selecting it ([Workspaces](../guides/workspaces.md)).
 
 `enabled` is `false` when the handler serves no credits. `credits` is
 `{ balance, min_balance, frozen }`, or `null` when the actor reaches no
-account. It reads again after each chat turn (`turns`) and workspace switch
+account. It reads again after each chat turn (`turns`) and profile switch
 ([Credits](../guides/credits.md)).
 
 ## `useLocale()`

@@ -28,7 +28,7 @@ const readUrl = (key: string) => (data: unknown) =>
 /**
  * An MCP client's pending connection to the Expert's MCP server, answered with
  * the person's access token: naturali makes the grant the actor's own, or the
- * workspaces' whose tokens the approval names.
+ * profiles' whose tokens the approval names.
  */
 export const createConsent = (args: { projectId: string }) => {
   const client = (accessToken: string) => new NaturaliClient({ token: accessToken });

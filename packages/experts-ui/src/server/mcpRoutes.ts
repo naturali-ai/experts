@@ -59,10 +59,10 @@ export const createMcpRoutes = (args: {
   consent: Consent;
   expert: () => Promise<ExpertIds | null>;
   withActor: (request: Request, run: (actor: Actor) => Promise<Response>) => Promise<Response>;
-  /** `null` when the app has not turned workspaces on. */
-  workspaceTokens: TokensFor | null;
-  /** How many workspaces one approval may name. */
-  workspacesMax: number;
+  /** `null` when the app has not turned profiles on. */
+  profileTokens: TokensFor | null;
+  /** How many profiles one approval may name. */
+  profilesMax: number;
   readJson: (request: Request) => Promise<Record<string, unknown> | Response>;
 }): Record<string, Partial<Record<string, Serve>>> => {
   let server: { id: string; at: number; value: Promise<Outcome<McpServerRead>> } | null = null;
@@ -145,14 +145,14 @@ export const createMcpRoutes = (args: {
     return json({ status: 200, body: { redirect_url: outcome.value } });
   };
 
-  /** `workspace_ids` as sent, `undefined` when absent, `null` when malformed. */
-  const readWorkspaceIds = (body: Record<string, unknown>): string[] | null | undefined => {
-    const value = body.workspace_ids;
+  /** `profile_ids` as sent, `undefined` when absent, `null` when malformed. */
+  const readProfileIds = (body: Record<string, unknown>): string[] | null | undefined => {
+    const value = body.profile_ids;
     if (value === undefined) return undefined;
     if (
       !Array.isArray(value) ||
       value.length === 0 ||
-      value.length > args.workspacesMax ||
+      value.length > args.profilesMax ||
       !value.every((id): id is string => typeof id === 'string' && id.length > 0)
     ) {
       return null;
@@ -164,12 +164,12 @@ export const createMcpRoutes = (args: {
   const approve: Serve = async (request, params) => {
     const body = await args.readJson(request);
     if (body instanceof Response) return body;
-    const workspaceIds = readWorkspaceIds(body);
-    if (workspaceIds === null || (workspaceIds && !args.workspaceTokens)) {
+    const profileIds = readProfileIds(body);
+    if (profileIds === null || (profileIds && !args.profileTokens)) {
       return errorResponse({
         status: 400,
         code: 'VALIDATION_FAILED',
-        message: `Name 1 to ${args.workspacesMax} workspaces in \`workspace_ids\`.`,
+        message: `Name 1 to ${args.profilesMax} profiles in \`profile_ids\`.`,
       });
     }
     return args.withActor(request, async (actor) => {
@@ -177,11 +177,11 @@ export const createMcpRoutes = (args: {
       if (!ids) return unavailable();
       if (!ids.mcp) return consentNotFound();
       let actorTokens: string[] | undefined;
-      if (workspaceIds && args.workspaceTokens) {
-        const tokens = await args.workspaceTokens({ actor, ids: workspaceIds });
-        if (!tokens.ok) return logged(tokens.refusal, 'a workspace token could not be created');
+      if (profileIds && args.profileTokens) {
+        const tokens = await args.profileTokens({ actor, ids: profileIds });
+        if (!tokens.ok) return logged(tokens.refusal, 'a profile token could not be created');
         if (!tokens.value) {
-          return errorResponse({ status: 404, code: 'RESOURCE_NOT_FOUND', message: 'No such workspace.' });
+          return errorResponse({ status: 404, code: 'RESOURCE_NOT_FOUND', message: 'No such profile.' });
         }
         actorTokens = tokens.value;
       }

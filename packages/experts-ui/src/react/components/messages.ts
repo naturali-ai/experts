@@ -281,7 +281,7 @@ export type DeleteAccountMessages = {
 };
 
 /**
- * The account menu's workspaces: the actors one person works as, one at a
+ * The account menu's profiles: the actors one person works as, one at a
  * time. An app that calls them something else, such as projects, says so here.
  */
 export type CreditsMessages = {
@@ -293,20 +293,20 @@ export type CreditsMessages = {
   buy: string;
 };
 
-export type WorkspacesMessages = {
+export type ProfilesMessages = {
   /** The caption above the list. */
   title: string;
-  /** A workspace that has no name. */
+  /** A profile that has no name. */
   untitled: string;
-  /** The menu item that opens the form naming a new workspace. */
+  /** The menu item that opens the form naming a new profile. */
   create: string;
   nameLabel: string;
   save: string;
   saving: string;
   cancel: string;
-  /** The rename button's accessible name; `name` is the workspace's. */
+  /** The rename button's accessible name; `name` is the profile's. */
   rename: (name: string) => string;
-  /** The person holds as many workspaces as the app allows. */
+  /** The person holds as many profiles as the app allows. */
   limitReached: string;
   failed: string;
 };
@@ -328,8 +328,8 @@ export type McpConsentMessages = {
   gone: string;
   unavailable: string;
   failed: string;
-  /** The heading of the workspaces the client may connect to, with workspaces on. */
-  workspace: string;
+  /** The heading of the profiles the client may connect to, with profiles on. */
+  profile: string;
 };
 
 /**

@@ -83,7 +83,7 @@ For an Expert declared with `mcp` ([Connect an AI](https://naturali.ai/experts/d
 | `GET /mcp`                          | `{ mcp: { url, title, actions, tools, clients } }`, or `{ mcp: null }` |
 | `POST /mcp/clients/{id}/disconnect` | Disconnects one of the person's clients                                |
 | `GET /mcp/consent/{id}`             | `{ consent: { id, client_name, redirect_host, actions, tools, expires_at } }` |
-| `POST /mcp/consent/{id}/approve`    | Connects the client as the person, or with `{ workspace_ids }` to each of those workspaces: `{ redirect_url }` |
+| `POST /mcp/consent/{id}/approve`    | Connects the client as the person, or with `{ profile_ids }` to each of those profiles: `{ redirect_url }` |
 | `POST /mcp/consent/{id}/deny`       | Refuses the client: `{ redirect_url }`                                 |
 
 `actions` are the session operations the Expert's `mcp` serves; `tools`, each
@@ -125,24 +125,24 @@ With `services` ([Connected services](../guides/connected-services.md));
 A service the handler does not serve is `404 RESOURCE_NOT_FOUND`; a refused
 naturali call is `502 SERVICE_CONNECT_UNAVAILABLE`.
 
-## Workspaces
+## Profiles
 
-With `workspaces` ([Workspaces](../guides/workspaces.md)); `404` without.
+With `profiles` ([Profiles](../guides/profiles.md)); `404` without.
 
 | Route                                 | Does                                                                                     |
 | ------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `GET /workspaces`                     | `{ workspaces: [{ id, name, primary, accounts: [{ provider, account_id }] }], active_id, max }` |
-| `POST /workspaces`                    | `{ name }`: creates a workspace and answers `201 { workspace }`; does not select it      |
-| `GET /workspaces/{actor_id}`          | `{ workspace }`                                                                          |
-| `PATCH /workspaces/{actor_id}`        | `{ name }`: renames it and answers `{ workspace }`                                       |
-| `POST /workspaces/{actor_id}/select`  | Makes it the active workspace and answers `{ actor }`, as `/session` would               |
+| `GET /profiles`                     | `{ profiles: [{ id, name, primary, accounts: [{ provider, account_id }] }], active_id, max }` |
+| `POST /profiles`                    | `{ name }`: creates a profile and answers `201 { profile }`; does not select it      |
+| `GET /profiles/{actor_id}`          | `{ profile }`                                                                          |
+| `PATCH /profiles/{actor_id}`        | `{ name }`: renames it and answers `{ profile }`                                       |
+| `POST /profiles/{actor_id}/select`  | Makes it the active profile and answers `{ actor }`, as `/session` would               |
 
 The person's own actor comes first, with `primary: true`; selecting it goes
 back to it. `accounts` lists the identities of the handler's account and
 sign-in providers. A name is 1 to 80 characters, else `400 VALIDATION_FAILED`.
 An actor the person does not own is `404 RESOURCE_NOT_FOUND`; signed out is
-`401 UNAUTHENTICATED`; a create at `max` is `409 WORKSPACE_LIMIT_REACHED`; a
-refused naturali call is `502 WORKSPACE_UNAVAILABLE`.
+`401 UNAUTHENTICATED`; a create at `max` is `409 PROFILE_LIMIT_REACHED`; a
+refused naturali call is `502 PROFILE_UNAVAILABLE`.
 
 ## Credits
 

@@ -41,7 +41,7 @@ export type UseSignIn = {
   signOut: () => Promise<void>;
   /** Deletes the person's account and everything that belongs to it, then signs them out. */
   deleteAccount: () => Promise<boolean>;
-  /** Reads the session again, such as after another workspace was selected. */
+  /** Reads the session again, such as after another profile was selected. */
   reload: () => Promise<void>;
 };
 

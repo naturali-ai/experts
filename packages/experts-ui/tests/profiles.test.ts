@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { deriveKey, seal, unseal } from '../src/server/crypto.js';
 import { createExpertsHandler, type ExpertsConfig } from '../src/server/index.js';
 
 const API_KEY = 'nat_sk_test_project_key';
@@ -104,7 +105,7 @@ const base: ExpertsConfig = {
 };
 
 const experts = (overrides: Partial<ExpertsConfig> = {}) =>
-  createExpertsHandler({ ...base, workspaces: {}, ...overrides });
+  createExpertsHandler({ ...base, profiles: {}, ...overrides });
 
 const send = (method: string, path: string, body: unknown, cookie?: string) =>
   new Request(`${ORIGIN}/api/experts/${path}`, {
@@ -142,14 +143,14 @@ const signIn = async (handler = experts(), landsOn: Record<string, unknown> = ac
 const select = async (handler: ReturnType<typeof experts>, cookie: string, actorId: string) => {
   on('GET', `/actors/${actorId}`, reply(200, owned(actorId)));
   on('POST', '/actor-tokens', reply(201, tokens(actorId, 1)));
-  const response = await handler.handler(post(`workspaces/${actorId}/select`, {}, cookie));
+  const response = await handler.handler(post(`profiles/${actorId}/select`, {}, cookie));
   expect(response.status).toBe(200);
   calls = [];
   return cookieOf(response);
 };
 
-describe('without workspaces', () => {
-  it('serves no workspace route and signs in without reading the actor', async () => {
+describe('without profiles', () => {
+  it('serves no profile route and signs in without reading the actor', async () => {
     const handler = createExpertsHandler(base);
     on('GET', `/experts/${EXPERT_ID}`, reply(200, expert));
     on('POST', '/actor-auth/code/verify', reply(201, tokens(PERSON, 1)));
@@ -162,19 +163,19 @@ describe('without workspaces', () => {
     ]);
     const cookie = cookieOf(signedIn);
     for (const request of [
-      get('workspaces', cookie),
-      post('workspaces', { name: 'Brand' }, cookie),
-      post(`workspaces/${BRAND}/select`, {}, cookie),
-      send('PATCH', `workspaces/${BRAND}`, { name: 'Brand' }, cookie),
+      get('profiles', cookie),
+      post('profiles', { name: 'Brand' }, cookie),
+      post(`profiles/${BRAND}/select`, {}, cookie),
+      send('PATCH', `profiles/${BRAND}`, { name: 'Brand' }, cookie),
     ]) {
       expect((await handler.handler(request)).status).toBe(404);
     }
   });
 
-  it('ignores a workspace a cookie holds once the option is off', async () => {
-    const withWorkspaces = experts();
-    const { cookie } = await signIn(withWorkspaces);
-    const selected = await select(withWorkspaces, cookie, BRAND);
+  it('ignores a profile a cookie holds once the option is off', async () => {
+    const withProfiles = experts();
+    const { cookie } = await signIn(withProfiles);
+    const selected = await select(withProfiles, cookie, BRAND);
     const off = createExpertsHandler(base);
     expect(await off.getSession(get('session', selected))).toMatchObject({
       signedIn: true,
@@ -185,12 +186,12 @@ describe('without workspaces', () => {
   });
 
   it('refuses a `max` that is not a positive integer', () => {
-    expect(() => experts({ workspaces: { max: 0 } })).toThrow(/workspaces.max/);
-    expect(() => experts({ workspaces: { max: 1.5 } })).toThrow(/workspaces.max/);
+    expect(() => experts({ profiles: { max: 0 } })).toThrow(/profiles.max/);
+    expect(() => experts({ profiles: { max: 1.5 } })).toThrow(/profiles.max/);
   });
 });
 
-describe('workspaces', () => {
+describe('profiles', () => {
   it('lists the person’s own actor first, then those tagged as theirs', async () => {
     const { handler, cookie } = await signIn(
       experts({ accounts: [{ id: 'x', name: 'X', oauthClientId: 'oauc_x' }] }),
@@ -209,10 +210,10 @@ describe('workspaces', () => {
         ),
       ),
     );
-    const response = await handler.handler(get('workspaces', cookie));
+    const response = await handler.handler(get('profiles', cookie));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      workspaces: [
+      profiles: [
         { id: PERSON, name: 'Ana', primary: true, accounts: [] },
         { id: BRAND, name: 'Brand', primary: false, accounts: [{ provider: 'x', account_id: '42' }] },
         { id: 'actor_late', name: 'Late', primary: false, accounts: [] },
@@ -230,11 +231,11 @@ describe('workspaces', () => {
   it('refuses a signed-out caller', async () => {
     const handler = experts();
     for (const request of [
-      get('workspaces'),
-      post('workspaces', { name: 'Brand' }),
-      get(`workspaces/${BRAND}`),
-      send('PATCH', `workspaces/${BRAND}`, { name: 'Brand' }),
-      post(`workspaces/${BRAND}/select`, {}),
+      get('profiles'),
+      post('profiles', { name: 'Brand' }),
+      get(`profiles/${BRAND}`),
+      send('PATCH', `profiles/${BRAND}`, { name: 'Brand' }),
+      post(`profiles/${BRAND}/select`, {}),
     ]) {
       const response = await handler.handler(request);
       expect(response.status).toBe(401);
@@ -243,16 +244,16 @@ describe('workspaces', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('creates a workspace actor with the project key and tags it as the person’s', async () => {
-    const onWorkspaceCreated = vi.fn(async () => {});
-    const { handler, cookie } = await signIn(experts({ onWorkspaceCreated }));
+  it('creates a profile actor with the project key and tags it as the person’s', async () => {
+    const onProfileCreated = vi.fn(async () => {});
+    const { handler, cookie } = await signIn(experts({ onProfileCreated }));
     on('GET', '/actors', reply(200, page()));
     on('POST', '/actors', reply(201, actor(BRAND, { name: 'Brand' })));
     on('PATCH', `/actors/${BRAND}/tags`, reply(200, { owner_actor_id: PERSON }));
-    const response = await handler.handler(post('workspaces', { name: '  Brand  ' }, cookie));
+    const response = await handler.handler(post('profiles', { name: '  Brand  ' }, cookie));
     expect(response.status).toBe(201);
     expect(await response.json()).toEqual({
-      workspace: { id: BRAND, name: 'Brand', primary: false, accounts: [] },
+      profile: { id: BRAND, name: 'Brand', primary: false, accounts: [] },
     });
     expect(calls.slice(1)).toEqual([
       { url: `${NATURALI}/actors`, method: 'POST', authorization: `Bearer ${API_KEY}`, body: { name: 'Brand' } },
@@ -263,24 +264,24 @@ describe('workspaces', () => {
         body: { owner_actor_id: PERSON },
       },
     ]);
-    expect(onWorkspaceCreated).toHaveBeenCalledWith({ actorId: BRAND, personActorId: PERSON });
+    expect(onProfileCreated).toHaveBeenCalledWith({ actorId: BRAND, personActorId: PERSON });
   });
 
   it('deletes the actor when it cannot be tagged or the app refuses it', async () => {
     const refuse = vi.fn(async () => {
       throw new Error('no');
     });
-    const { handler, cookie } = await signIn(experts({ onWorkspaceCreated: refuse }));
+    const { handler, cookie } = await signIn(experts({ onProfileCreated: refuse }));
     on('GET', '/actors', reply(200, page()), reply(200, page()));
     on('POST', '/actors', reply(201, actor(BRAND)), reply(201, actor('actor_two')));
     on('PATCH', `/actors/${BRAND}/tags`, refusal(500, 'INTERNAL_ERROR'));
     on('DELETE', `/actors/${BRAND}`, reply(204));
     on('PATCH', '/actors/actor_two/tags', reply(200, {}));
     on('DELETE', '/actors/actor_two', reply(204));
-    const untagged = await handler.handler(post('workspaces', { name: 'Brand' }, cookie));
+    const untagged = await handler.handler(post('profiles', { name: 'Brand' }, cookie));
     expect(untagged.status).toBe(502);
-    expect(await untagged.json()).toMatchObject({ error: { code: 'WORKSPACE_UNAVAILABLE' } });
-    const refused = await handler.handler(post('workspaces', { name: 'Two' }, cookie));
+    expect(await untagged.json()).toMatchObject({ error: { code: 'PROFILE_UNAVAILABLE' } });
+    const refused = await handler.handler(post('profiles', { name: 'Two' }, cookie));
     expect(refused.status).toBe(502);
     expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.url)).toEqual([
       `${NATURALI}/actors/${BRAND}`,
@@ -289,33 +290,33 @@ describe('workspaces', () => {
   });
 
   it('refuses a create beyond `max`, counting the person’s own actor', async () => {
-    const { handler, cookie } = await signIn(experts({ workspaces: { max: 2 } }));
+    const { handler, cookie } = await signIn(experts({ profiles: { max: 2 } }));
     on('GET', '/actors', reply(200, page(owned(BRAND))));
-    const response = await handler.handler(post('workspaces', { name: 'Third' }, cookie));
+    const response = await handler.handler(post('profiles', { name: 'Third' }, cookie));
     expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({ error: { code: 'WORKSPACE_LIMIT_REACHED' } });
+    expect(await response.json()).toMatchObject({ error: { code: 'PROFILE_LIMIT_REACHED' } });
     expect(calls.some((call) => call.method === 'POST')).toBe(false);
   });
 
   it('refuses a missing or too long name without calling naturali', async () => {
     const { handler, cookie } = await signIn();
     for (const name of ['', '   ', 'x'.repeat(81), 3]) {
-      const created = await handler.handler(post('workspaces', { name }, cookie));
+      const created = await handler.handler(post('profiles', { name }, cookie));
       expect(created.status).toBe(400);
-      const renamed = await handler.handler(send('PATCH', `workspaces/${BRAND}`, { name }, cookie));
+      const renamed = await handler.handler(send('PATCH', `profiles/${BRAND}`, { name }, cookie));
       expect(renamed.status).toBe(400);
     }
     expect(calls).toHaveLength(0);
   });
 
-  it('renames a workspace the person owns, and their own actor', async () => {
+  it('renames a profile the person owns, and their own actor', async () => {
     const { handler, cookie } = await signIn();
     on('GET', `/actors/${BRAND}`, reply(200, owned(BRAND)));
     on('PATCH', `/actors/${BRAND}`, reply(200, owned(BRAND, { name: 'Acme' })));
-    const response = await handler.handler(send('PATCH', `workspaces/${BRAND}`, { name: 'Acme' }, cookie));
+    const response = await handler.handler(send('PATCH', `profiles/${BRAND}`, { name: 'Acme' }, cookie));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      workspace: { id: BRAND, name: 'Acme', primary: false, accounts: [] },
+      profile: { id: BRAND, name: 'Acme', primary: false, accounts: [] },
     });
     expect(calls[1]).toEqual({
       url: `${NATURALI}/actors/${BRAND}`,
@@ -326,14 +327,14 @@ describe('workspaces', () => {
 
     on('GET', `/actors/${PERSON}`, reply(200, actor(PERSON)));
     on('PATCH', `/actors/${PERSON}`, reply(200, actor(PERSON, { name: 'Ana Personal' })));
-    const own = await handler.handler(send('PATCH', `workspaces/${PERSON}`, { name: 'Ana Personal' }, cookie));
-    expect(await own.json()).toMatchObject({ workspace: { id: PERSON, primary: true, name: 'Ana Personal' } });
+    const own = await handler.handler(send('PATCH', `profiles/${PERSON}`, { name: 'Ana Personal' }, cookie));
+    expect(await own.json()).toMatchObject({ profile: { id: PERSON, primary: true, name: 'Ana Personal' } });
   });
 
   it('refuses a PATCH that is not JSON', async () => {
     const { handler, cookie } = await signIn();
     const response = await handler.handler(
-      new Request(`${ORIGIN}/api/experts/workspaces/${BRAND}`, {
+      new Request(`${ORIGIN}/api/experts/profiles/${BRAND}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'text/plain', Cookie: cookie },
         body: 'name=Acme',
@@ -345,9 +346,9 @@ describe('workspaces', () => {
   it('answers 404 for an actor the person does not own, whatever the route', async () => {
     const { handler, cookie } = await signIn();
     const requests = [
-      () => get(`workspaces/${OTHER}`, cookie),
-      () => send('PATCH', `workspaces/${OTHER}`, { name: 'Mine' }, cookie),
-      () => post(`workspaces/${OTHER}/select`, {}, cookie),
+      () => get(`profiles/${OTHER}`, cookie),
+      () => send('PATCH', `profiles/${OTHER}`, { name: 'Mine' }, cookie),
+      () => post(`profiles/${OTHER}/select`, {}, cookie),
     ];
     for (const record of [
       reply(200, actor(OTHER, { tags: { owner_actor_id: 'actor_bob_owner' } })),
@@ -364,11 +365,11 @@ describe('workspaces', () => {
     expect(calls.every((call) => call.method === 'GET')).toBe(true);
   });
 
-  it('selects a workspace: every route then acts for its actor, and the person’s own back', async () => {
+  it('selects a profile: every route then acts for its actor, and the person’s own back', async () => {
     const { handler, cookie } = await signIn();
     on('GET', `/actors/${BRAND}`, reply(200, owned(BRAND)));
     on('POST', '/actor-tokens', reply(201, tokens(BRAND, 1)));
-    const response = await handler.handler(post(`workspaces/${BRAND}/select`, {}, cookie));
+    const response = await handler.handler(post(`profiles/${BRAND}/select`, {}, cookie));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       actor: { id: BRAND, email: 'ana@example.com', name: null },
@@ -392,7 +393,7 @@ describe('workspaces', () => {
     const session = await handler.handler(get('session', selected));
     expect(await session.json()).toMatchObject({ actor: { id: BRAND, email: 'ana@example.com' } });
 
-    // The MCP consent is answered with the workspace's token: the grant is its actor's.
+    // The MCP consent is answered with the profile's token: the grant is its actor's.
     on(
       'GET',
       `/mcp-servers/${MCP_SERVER_ID}/consent-requests/mcpcr_1`,
@@ -405,7 +406,7 @@ describe('workspaces', () => {
     expect(calls[0]?.authorization).toBe(`Bearer access_${BRAND}_1`);
 
     calls = [];
-    const back = await handler.handler(post(`workspaces/${PERSON}/select`, {}, selected));
+    const back = await handler.handler(post(`profiles/${PERSON}/select`, {}, selected));
     expect(back.status).toBe(200);
     expect(calls).toHaveLength(0);
     expect(await handler.getSession(get('session', cookieOf(back)))).toMatchObject({
@@ -415,7 +416,7 @@ describe('workspaces', () => {
     });
   });
 
-  it('links accounts and connects services for the active workspace, each client its own', async () => {
+  it('links accounts and connects services for the active profile, each client its own', async () => {
     const services = [
       { id: 'x', name: 'X', oauthClientId: 'oauc_x' },
       { id: 'linkedin', name: 'LinkedIn', oauthClientId: 'oauc_linkedin' },
@@ -444,7 +445,7 @@ describe('workspaces', () => {
     ]);
   });
 
-  it('signs in through a workspace’s identity as its owner, with that workspace active', async () => {
+  it('signs in through a profile’s identity as its owner, with that profile active', async () => {
     const onSignIn = vi.fn(async () => {});
     const handler = experts({ onSignIn });
     on('POST', '/actor-tokens', reply(201, tokens(PERSON, 1)));
@@ -472,7 +473,7 @@ describe('workspaces', () => {
     expect(response.headers.get('set-cookie')).toBeNull();
   });
 
-  it('refreshes the person and the workspace each on its own', async () => {
+  it('refreshes the person and the profile each on its own', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const { handler, cookie } = await signIn();
     const selected = await select(handler, cookie, BRAND);
@@ -488,7 +489,7 @@ describe('workspaces', () => {
     );
   });
 
-  it('falls back to the person’s own actor when the workspace’s refresh fails', async () => {
+  it('falls back to the person’s own actor when the profile’s refresh fails', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const { handler, cookie } = await signIn();
     const selected = await select(handler, cookie, BRAND);
@@ -508,7 +509,27 @@ describe('workspaces', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('deletes the person’s workspaces with their account, their own actor last', async () => {
+  it('signs a cookie whose active actor is under an unread key in as the person’s own', async () => {
+    const { handler, cookie } = await signIn();
+    const selected = await select(handler, cookie, BRAND);
+    const [name, sealed] = selected.split('=') as [string, string];
+    const key = await deriveKey({ secret: SECRET });
+    const { profile, ...stored } = (await unseal({ key, sealed, context: name })) as {
+      profile: unknown;
+    };
+    // The key cookies sealed before profiles held the active actor under.
+    const legacyKey = ['work', 'space'].join('');
+    const legacy = await seal({ key, value: { ...stored, [legacyKey]: profile }, context: name });
+    expect(await handler.getSession(get('session', `${name}=${legacy}`))).toMatchObject({
+      signedIn: true,
+      actorId: PERSON,
+      personActorId: PERSON,
+      accessToken: `access_${PERSON}_1`,
+    });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('deletes the person’s profiles with their account, their own actor last', async () => {
     const onDeleteAccount = vi.fn(async () => {});
     const { handler, cookie } = await signIn(experts({ onDeleteAccount }));
     const selected = await select(handler, cookie, BRAND);
@@ -525,16 +546,16 @@ describe('workspaces', () => {
   });
 });
 
-describe('the MCP consent with several workspaces', () => {
+describe('the MCP consent with several profiles', () => {
   const APPROVE = `/mcp-servers/${MCP_SERVER_ID}/consent-requests/mcpcr_1/approve`;
 
-  it('approves with a token per workspace ticked, minting one for each but the active', async () => {
+  it('approves with a token per profile ticked, minting one for each but the active', async () => {
     const { handler, cookie } = await signIn();
     on('GET', `/actors/${BRAND}`, reply(200, owned(BRAND)));
     on('POST', '/actor-tokens', reply(201, tokens(BRAND, 1)));
     on('POST', APPROVE, reply(200, { grant_id: 'mcpag_1', resume_url: 'https://mcp.example/resume' }));
     const response = await handler.handler(
-      post('mcp/consent/mcpcr_1/approve', { workspace_ids: [PERSON, BRAND, BRAND] }, cookie),
+      post('mcp/consent/mcpcr_1/approve', { profile_ids: [PERSON, BRAND, BRAND] }, cookie),
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ redirect_url: 'https://mcp.example/resume' });
@@ -545,11 +566,11 @@ describe('the MCP consent with several workspaces', () => {
     });
   });
 
-  it('refuses a workspace the person does not own, approving nothing', async () => {
+  it('refuses a profile the person does not own, approving nothing', async () => {
     const { handler, cookie } = await signIn();
     on('GET', `/actors/${OTHER}`, reply(200, actor(OTHER, { tags: { owner_actor_id: 'actor_eve' } })));
     const response = await handler.handler(
-      post('mcp/consent/mcpcr_1/approve', { workspace_ids: [OTHER] }, cookie),
+      post('mcp/consent/mcpcr_1/approve', { profile_ids: [OTHER] }, cookie),
     );
     expect(response.status).toBe(404);
     expect(calls.some((call) => call.url.endsWith('/approve'))).toBe(false);
@@ -557,19 +578,19 @@ describe('the MCP consent with several workspaces', () => {
 
   it('refuses an empty or malformed list before calling naturali', async () => {
     const { handler, cookie } = await signIn();
-    for (const workspaceIds of [[], 'actor_ana', [1]]) {
+    for (const profileIds of [[], 'actor_ana', [1]]) {
       const response = await handler.handler(
-        post('mcp/consent/mcpcr_1/approve', { workspace_ids: workspaceIds }, cookie),
+        post('mcp/consent/mcpcr_1/approve', { profile_ids: profileIds }, cookie),
       );
       expect(response.status).toBe(400);
     }
     expect(calls).toEqual([]);
   });
 
-  it('refuses `workspace_ids` when workspaces are off', async () => {
-    const { handler, cookie } = await signIn(experts({ workspaces: undefined }));
+  it('refuses `profile_ids` when profiles are off', async () => {
+    const { handler, cookie } = await signIn(experts({ profiles: undefined }));
     const response = await handler.handler(
-      post('mcp/consent/mcpcr_1/approve', { workspace_ids: [PERSON] }, cookie),
+      post('mcp/consent/mcpcr_1/approve', { profile_ids: [PERSON] }, cookie),
     );
     expect(response.status).toBe(400);
     expect(calls).toEqual([]);

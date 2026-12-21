@@ -11,7 +11,7 @@ import type {
   McpConsentMessages,
   McpMessages,
   ShellMessages,
-  WorkspacesMessages,
+  ProfilesMessages,
   SignInMessages,
 } from './messages.js';
 
@@ -249,7 +249,7 @@ export const consentText = ({ t }: Catalog): McpConsentMessages => ({
   gone: t('experts.consent.gone'),
   unavailable: t('experts.consent.unavailable'),
   failed: t('experts.consent.failed'),
-  workspace: t('experts.consent.workspace'),
+  profile: t('experts.consent.profile'),
 });
 
 // Every decimal the ledger's scale writes stays, grouped as the locale groups.
@@ -269,17 +269,17 @@ export const creditsText = ({ t, locale }: Catalog): CreditsMessages => ({
   buy: t('experts.credits.buy'),
 });
 
-export const workspacesText = ({ t }: Catalog): WorkspacesMessages => ({
-  title: t('experts.workspaces.title'),
-  untitled: t('experts.workspaces.untitled'),
-  create: t('experts.workspaces.create'),
-  nameLabel: t('experts.workspaces.nameLabel'),
-  save: t('experts.workspaces.save'),
-  saving: t('experts.workspaces.saving'),
-  cancel: t('experts.workspaces.cancel'),
-  rename: (name) => t('experts.workspaces.rename', { name }),
-  limitReached: t('experts.workspaces.limitReached'),
-  failed: t('experts.workspaces.failed'),
+export const profilesText = ({ t }: Catalog): ProfilesMessages => ({
+  title: t('experts.profiles.title'),
+  untitled: t('experts.profiles.untitled'),
+  create: t('experts.profiles.create'),
+  nameLabel: t('experts.profiles.nameLabel'),
+  save: t('experts.profiles.save'),
+  saving: t('experts.profiles.saving'),
+  cancel: t('experts.profiles.cancel'),
+  rename: (name) => t('experts.profiles.rename', { name }),
+  limitReached: t('experts.profiles.limitReached'),
+  failed: t('experts.profiles.failed'),
 });
 
 export const deleteAccountText = ({ t }: Catalog): DeleteAccountMessages => ({

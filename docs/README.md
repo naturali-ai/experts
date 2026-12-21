@@ -32,7 +32,7 @@ the handler and renders `<ExpertsApp/>`.
   or another provider's, speaking as their actor on the Expert's bot.
 - [Connected services](guides/connected-services.md): a person's account at
   a service the Expert's tools reach as them.
-- [Workspaces](guides/workspaces.md): one person working as one of several
+- [Profiles](guides/profiles.md): one person working as one of several
   actors, such as one per brand.
 - [Credits](guides/credits.md): each person's balance, and the refusal once
   they run out, with your link to buy more.

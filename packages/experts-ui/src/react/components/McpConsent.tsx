@@ -3,10 +3,10 @@
 import { useState } from 'react';
 import { useExperts } from '../ExpertsProvider.js';
 import { useMcpConsent } from '../consent.js';
-import { useWorkspaces } from '../workspaces.js';
+import { useProfiles } from '../profiles.js';
 import { readable } from './Data.js';
 import type { McpConsentMessages } from './messages.js';
-import { useConsentText, useMcpText, useWorkspacesText } from './strings.js';
+import { useConsentText, useMcpText, useProfilesText } from './strings.js';
 
 export type McpConsentProps = {
   messages?: Partial<McpConsentMessages>;
@@ -23,11 +23,11 @@ export type McpConsentProps = {
 export const McpConsent = (props: McpConsentProps) => {
   const text = useConsentText(props.messages);
   const actions = useMcpText().actions;
-  const workspaceText = useWorkspacesText();
+  const profileText = useProfilesText();
   const { auth } = useExperts();
   const consent = useMcpConsent({ navigate: props.navigate });
-  const workspaces = useWorkspaces();
-  // `null` until the person changes it: the active workspace alone.
+  const profiles = useProfiles();
+  // `null` until the person changes it: the active profile alone.
   const [ticked, setTicked] = useState<string[] | null>(null);
   const className = ['experts-sign-in', 'experts-consent', props.className].filter(Boolean).join(' ');
 
@@ -51,13 +51,13 @@ export const McpConsent = (props: McpConsentProps) => {
   const request = consent.consent;
   const client = request.client_name ?? text.unnamedClient;
   const email = auth.status === 'signed-in' ? (auth.actor?.email ?? null) : null;
-  const busy = consent.answering !== null || workspaces.pending !== null;
-  const choosing = workspaces.enabled && workspaces.active !== null;
-  const chosen = ticked ?? (workspaces.active ? [workspaces.active.id] : []);
+  const busy = consent.answering !== null || profiles.pending !== null;
+  const choosing = profiles.enabled && profiles.active !== null;
+  const chosen = ticked ?? (profiles.active ? [profiles.active.id] : []);
   const toggle = (id: string, on: boolean) =>
     setTicked(
-      workspaces.workspaces
-        .map((workspace) => workspace.id)
+      profiles.profiles
+        .map((profile) => profile.id)
         .filter((item) => (item === id ? on : chosen.includes(item))),
     );
   return (
@@ -65,17 +65,17 @@ export const McpConsent = (props: McpConsentProps) => {
       <h2 className="experts-sign-in__title">{text.title(client)}</h2>
       <p className="experts-sign-in__notice">{text.intro(client, email)}</p>
       {choosing ? (
-        <fieldset className="experts-consent__workspace">
-          <legend className="experts-label">{text.workspace}</legend>
-          {workspaces.workspaces.map((workspace) => (
-            <label key={workspace.id} className="experts-consent__workspace-option">
+        <fieldset className="experts-consent__profile">
+          <legend className="experts-label">{text.profile}</legend>
+          {profiles.profiles.map((profile) => (
+            <label key={profile.id} className="experts-consent__profile-option">
               <input
                 type="checkbox"
-                checked={chosen.includes(workspace.id)}
+                checked={chosen.includes(profile.id)}
                 disabled={busy}
-                onChange={(event) => toggle(workspace.id, event.target.checked)}
+                onChange={(event) => toggle(profile.id, event.target.checked)}
               />
-              <span>{workspace.name ?? workspaceText.untitled}</span>
+              <span>{profile.name ?? profileText.untitled}</span>
             </label>
           ))}
         </fieldset>
