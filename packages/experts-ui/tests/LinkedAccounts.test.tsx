@@ -131,7 +131,7 @@ describe('linked accounts', () => {
       {
         status: 200,
         body: {
-          mcp: { url: 'https://mcp.naturali.ai/servers/mcps_coach', title: 'Coach', actions: [], clients: [] },
+          mcp: { url: 'https://mcp.naturali.ai/servers/mcps_coach', title: 'Coach', actions: [], tools: [], clients: [] },
         },
       },
     ];

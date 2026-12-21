@@ -80,12 +80,17 @@ export const McpConsent = (props: McpConsentProps) => {
           ))}
         </fieldset>
       ) : null}
-      {request.actions.length > 0 ? (
+      {request.actions.length + request.tools.length > 0 ? (
         <div className="experts-consent__actions">
           <p className="experts-label">{text.actionsTitle}</p>
           <ul className="experts-mcp__actions">
             {request.actions.map((action) => (
               <li key={action}>{actions[action] ?? readable(action)}</li>
+            ))}
+            {request.tools.map((tool) => (
+              <li key={tool.name} title={tool.description ?? undefined}>
+                {readable(tool.name)}
+              </li>
             ))}
           </ul>
         </div>

@@ -53,8 +53,9 @@ An answer changed in a conversation since the page read it is
 "Connections" in the account menu is one page with a tab for each thing the
 person connects to the Expert, each tab at its own path:
 
-- **AI assistants** (`/mcp`): how to reach the Expert from an MCP client, and
-  the clients the person connected. There when the Expert declares `mcp`
+- **AI assistants** (`/mcp`): how to reach the Expert from an MCP client,
+  what a client can do there (the session operations and the tools the
+  Expert's `mcp.tools` serves), and the clients the person connected. There when the Expert declares `mcp`
   ([Connect an AI](https://naturali.ai/experts/docs/connect-an-ai)), or when
   the `Mcp` slot is your own, for an MCP server of your app.
 - **Accounts** (`/accounts`): the person's accounts at other providers, such
