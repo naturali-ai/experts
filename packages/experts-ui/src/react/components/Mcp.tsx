@@ -143,6 +143,11 @@ export const Mcp = (props: McpProps) => {
               {mcp.actions.map((action) => (
                 <li key={action}>{text.actions[action] ?? readable(action)}</li>
               ))}
+              {mcp.tools.map((tool) => (
+                <li key={tool.name} title={tool.description ?? undefined}>
+                  {readable(tool.name)}
+                </li>
+              ))}
             </ul>
           </PageSection>
           <PageSection title={text.connected}>

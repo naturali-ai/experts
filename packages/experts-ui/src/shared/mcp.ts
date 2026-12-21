@@ -10,12 +10,21 @@ export type McpClientView = {
   last_used_at: string | null;
 };
 
+/** A tool the Expert's MCP server serves beside the session operations. */
+export type McpToolView = {
+  /** The name MCP clients see. */
+  name: string;
+  description: string | null;
+};
+
 /** The Expert's MCP server, as the signed-in person reaches it. */
 export type McpView = {
   url: string;
   title: string | null;
   /** The session operations it serves, by their API names. */
   actions: string[];
+  /** The project's tools it serves beside them; empty for none. */
+  tools: McpToolView[];
   clients: McpClientView[];
 };
 
@@ -28,5 +37,7 @@ export type McpConsentView = {
   redirect_host: string;
   /** The session operations the client may call, by their API names. */
   actions: string[];
+  /** The project's tools the client may call beside them. */
+  tools: McpToolView[];
   expires_at: string;
 };

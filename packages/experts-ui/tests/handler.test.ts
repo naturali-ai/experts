@@ -1603,7 +1603,16 @@ describe('mcp', () => {
     last_used_at: null,
   });
 
-  const serverRecord = { id: MCP_SERVER_ID, name: 'expert-coach', title: 'Coach', url: MCP_URL };
+  const serverRecord = {
+    id: MCP_SERVER_ID,
+    name: 'expert-coach',
+    title: 'Coach',
+    url: MCP_URL,
+    tools: [
+      ...SERVED.map((name) => ({ tool_id: 'tool_sessions', action: name, name, description: null })),
+      { tool_id: 'tool_x', action: 'call-tool', name: 'list-posts', description: 'The latest posts.' },
+    ],
+  };
 
   it('answers mcp: null for an Expert that serves no MCP server, calling nothing', async () => {
     const { cookie, handler } = await signedIn(expert());
@@ -1634,6 +1643,7 @@ describe('mcp', () => {
         url: MCP_URL,
         title: 'Coach',
         actions: SERVED,
+        tools: [{ name: 'list-posts', description: 'The latest posts.' }],
         clients: [
           {
             id: 'mcpag_one',
@@ -1720,9 +1730,9 @@ describe('mcp', () => {
     };
     const consentPath = `${NATURALI}/mcp-servers/${MCP_SERVER_ID}/consent-requests/${REQUEST_ID}`;
 
-    it('reads the request with the person’s token and names the client’s host', async () => {
+    it('reads the request with the person’s token and names the client’s host and what it may call', async () => {
       const { cookie, handler } = await signedIn(withMcp());
-      replies.push(reply(200, requestRecord));
+      replies.push(reply(200, requestRecord), reply(200, serverRecord));
       const response = await handler.handler(get(`mcp/consent/${REQUEST_ID}`, cookie));
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({
@@ -1731,10 +1741,22 @@ describe('mcp', () => {
           client_name: 'Claude',
           redirect_host: 'claude.ai',
           actions: SERVED,
+          tools: [{ name: 'list-posts', description: 'The latest posts.' }],
           expires_at: '2026-12-12T11:00:00.000Z',
         },
       });
       expect(calls[0]).toMatchObject({ url: consentPath, method: 'GET', authorization: ACTOR_TOKEN });
+      expect(calls[1]).toMatchObject({
+        url: `${NATURALI}/mcp-servers/${MCP_SERVER_ID}`,
+        authorization: `Bearer ${API_KEY}`,
+      });
+    });
+
+    it('answers 502 when the server cannot be read, so nothing is approved unseen', async () => {
+      const { cookie, handler } = await signedIn(withMcp());
+      replies.push(reply(200, requestRecord), refusal(403, 'PERMISSION_DENIED'));
+      const response = await handler.handler(get(`mcp/consent/${REQUEST_ID}`, cookie));
+      expect(response.status).toBe(502);
     });
 
     it('approves as the person and answers the URL naturali gives', async () => {

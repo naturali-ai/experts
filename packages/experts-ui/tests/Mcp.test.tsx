@@ -19,6 +19,7 @@ const mcp = (clients: unknown[]) => ({
       url: 'https://mcp.naturali.ai/servers/mcps_coach',
       title: 'Coach',
       actions: ['create-session', 'add-session-message', 'custom-thing'],
+      tools: [{ name: 'list-posts', description: 'The latest posts.' }],
       clients,
     },
   },
@@ -85,6 +86,7 @@ describe('connecting an AI client', () => {
     );
     expect(screen.getByText('Start conversations with the expert')).toBeTruthy();
     expect(screen.getByText('Custom thing')).toBeTruthy();
+    expect(screen.getByText('List posts').getAttribute('title')).toBe('The latest posts.');
     expect(screen.getByText('Claude', { selector: '.experts-mcp__client-name' })).toBeTruthy();
     expect(screen.queryByText('Ask anything to start.')).toBeNull();
 

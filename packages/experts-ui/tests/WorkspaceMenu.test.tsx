@@ -173,6 +173,7 @@ describe('the consent’s workspace', () => {
         client_name: 'Claude',
         redirect_host: 'claude.ai',
         actions: [],
+        tools: [],
         expires_at: '2026-12-12T11:00:00.000Z',
       },
     },

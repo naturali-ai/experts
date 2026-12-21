@@ -113,12 +113,23 @@ const readExpert = (data: unknown): ExpertIds | null => {
   };
 };
 
-export type McpServerRead = { url: string; title: string | null };
+export type McpServerRead = {
+  url: string;
+  title: string | null;
+  /** Every tool it serves, the session operations included. */
+  tools: { name: string; description: string | null }[];
+};
 
 const readMcpServer = (data: unknown): McpServerRead | null => {
   if (!isRecord(data) || typeof data.url !== 'string' || !data.url) return null;
   const title = typeof data.title === 'string' && data.title ? data.title : null;
-  return { url: data.url, title };
+  const tools = (Array.isArray(data.tools) ? data.tools : []).flatMap((tool: unknown) => {
+    if (!isRecord(tool) || typeof tool.name !== 'string' || !tool.name) return [];
+    const description =
+      typeof tool.description === 'string' && tool.description ? tool.description : null;
+    return [{ name: tool.name, description }];
+  });
+  return { url: data.url, title, tools };
 };
 
 export type GrantRead = {

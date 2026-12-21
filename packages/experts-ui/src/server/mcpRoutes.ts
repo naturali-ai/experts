@@ -1,4 +1,4 @@
-import type { McpClientView, McpConsentView, McpView } from '../shared/mcp.js';
+import type { McpClientView, McpConsentView, McpToolView, McpView } from '../shared/mcp.js';
 import type { Consent } from './consent.js';
 import { errorResponse, json } from './errors.js';
 import type { ExpertIds, GrantRead, McpServerRead, Naturali } from './naturali.js';
@@ -77,6 +77,10 @@ export const createMcpRoutes = (args: {
     return value;
   };
 
+  /** What the server serves beside the session operations the Expert names. */
+  const toolsOf = (server: McpServerRead, actions: string[]): McpToolView[] =>
+    server.tools.filter((tool) => !actions.includes(tool.name));
+
   const readGrants = async (
     mcpServerId: string,
     actorId: string,
@@ -108,6 +112,7 @@ export const createMcpRoutes = (args: {
         url: found.value.url,
         title: found.value.title,
         actions: ids.mcp.actions,
+        tools: toolsOf(found.value, ids.mcp.actions),
         clients: grants.value.map(clientView),
       };
       return json({ status: 200, body: { mcp } });
@@ -208,11 +213,15 @@ export const createMcpRoutes = (args: {
         if (found.refusal.status === 404) return consentNotFound();
         return logged(found.refusal, 'the MCP consent request could not be read');
       }
+      // The person approves what the client may call: no list, no consent.
+      const server = await readServer(ids.mcp.serverId);
+      if (!server.ok) return logged(server.refusal, 'the MCP server could not be read');
       const consent: McpConsentView = {
         id: found.value.id,
         client_name: found.value.clientName,
         redirect_host: hostOf(found.value.redirectUri),
         actions: ids.mcp.actions,
+        tools: toolsOf(server.value, ids.mcp.actions),
         expires_at: found.value.expiresAt,
       };
       return json({ status: 200, body: { consent } });

@@ -398,6 +398,7 @@ describe('workspaces', () => {
       `/mcp-servers/${MCP_SERVER_ID}/consent-requests/mcpcr_1`,
       reply(200, { id: 'mcpcr_1', redirect_uri: 'https://claude.ai/cb', expires_at: '2026-12-20T00:00:00.000Z' }),
     );
+    on('GET', `/mcp-servers/${MCP_SERVER_ID}`, reply(200, { id: MCP_SERVER_ID, url: 'https://mcp.test/s', tools: [] }));
     calls = [];
     const consent = await handler.handler(get('mcp/consent/mcpcr_1', selected));
     expect(consent.status).toBe(200);

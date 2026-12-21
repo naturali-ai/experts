@@ -22,6 +22,7 @@ const consent = {
       client_name: 'Claude',
       redirect_host: 'claude.ai',
       actions: ['create-session', 'custom-thing'],
+      tools: [{ name: 'get-profile', description: null }],
       expires_at: '2026-12-12T11:00:00.000Z',
     },
   },
@@ -73,6 +74,7 @@ describe('allowing an AI client', () => {
     ).toBeTruthy();
     expect(screen.getByText('Start conversations with the expert')).toBeTruthy();
     expect(screen.getByText('Custom thing')).toBeTruthy();
+    expect(screen.getByText('Get profile')).toBeTruthy();
     expect(screen.getByText(/you go back to claude\.ai\./)).toBeTruthy();
     expect(screen.queryByText('Ask anything to start.')).toBeNull();
   });
