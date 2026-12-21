@@ -126,10 +126,10 @@ What the person has left to spend, when the handler serves
 The person and their settings, at the bottom of the sidebar. The menu opens
 upwards.
 
-- **Default:** the person's email, then `WorkspaceMenu`, `ConnectionsLink`,
+- **Default:** the person's email, then `ProfileMenu`, `ConnectionsLink`,
   `LocaleMenu`, `DeleteAccountLink` and "Sign out".
 - **Use it** to add a setting. A replacement receives `children` (the
-  `WorkspaceMenu`, `ConnectionsLink`, `LocaleMenu` and `DeleteAccountLink` parts) and should render
+  `ProfileMenu`, `ConnectionsLink`, `LocaleMenu` and `DeleteAccountLink` parts) and should render
   them; items in the
   default take the `experts-menu__item` class.
 - **`null`** leaves the menu out, and with it signing out.
@@ -138,7 +138,7 @@ Four slots live inside it:
 
 | Slot                | Default                                                       | `null`                       |
 | ------------------- | ------------------------------------------------------------- | ---------------------------- |
-| `WorkspaceMenu`     | The workspace switch, when the handler serves [workspaces](workspaces.md) | Leaves it out |
+| `ProfileMenu`     | The profile switch, when the handler serves [profiles](profiles.md) | Leaves it out |
 | `ConnectionsLink`   | "Connections", when the Expert declares `mcp` or the handler names `accounts` or `services` | Leaves the page out |
 | `LocaleMenu`        | The language switch                                           | Leaves it out                |
 | `DeleteAccountLink` | "Delete account" (`/delete-account`)                          | Leaves account deletion out  |

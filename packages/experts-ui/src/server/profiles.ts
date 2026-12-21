@@ -1,22 +1,22 @@
-import type { WorkspaceView, WorkspacesView } from '../shared/workspaces.js';
+import type { ProfileView, ProfilesView } from '../shared/profiles.js';
 import { errorResponse, json } from './errors.js';
 import type { ActorRead, ExpertIds, Naturali, Tokens } from './naturali.js';
 import type { Outcome, Refusal } from './sdk.js';
 import type { SessionActors, SessionResult } from './session.js';
 
-/** `workspaces` on `createExpertsHandler`. */
-export type WorkspacesConfig = {
-  /** How many workspaces a person may hold, their own actor included. Default 10. */
+/** `profiles` on `createExpertsHandler`. */
+export type ProfilesConfig = {
+  /** How many profiles a person may hold, their own actor included. Default 10. */
   max?: number;
 };
 
-export type WorkspaceCreatedEvent = { actorId: string; personActorId: string };
+export type ProfileCreatedEvent = { actorId: string; personActorId: string };
 
 type Serve = (request: Request, params: Record<string, string>) => Promise<Response>;
 type Actor = { actorId: string; accessToken: string; personActorId: string };
 
 /**
- * The tag naming the person who owns a workspace actor. Only the project key
+ * The tag naming the person who owns a profile actor. Only the project key
  * writes it; the Expert's actor policy must not let an actor token write tags.
  */
 export const OWNER_TAG = 'owner_actor_id';
@@ -28,12 +28,12 @@ const OWNED_PAGES_MAX = 5;
 const unavailable = () =>
   errorResponse({
     status: 502,
-    code: 'WORKSPACE_UNAVAILABLE',
-    message: 'Workspaces are unavailable right now.',
+    code: 'PROFILE_UNAVAILABLE',
+    message: 'Profiles are unavailable right now.',
   });
 
-const workspaceNotFound = () =>
-  errorResponse({ status: 404, code: 'RESOURCE_NOT_FOUND', message: 'No such workspace.' });
+const profileNotFound = () =>
+  errorResponse({ status: 404, code: 'RESOURCE_NOT_FOUND', message: 'No such profile.' });
 
 const logged = (refusal: Refusal, what: string) => {
   console.error(`experts-ui: ${what} (${refusal.status} ${refusal.code})`);
@@ -45,11 +45,11 @@ const readName = (body: Record<string, unknown>): string | null => {
   return name && name.length <= NAME_MAX ? name : null;
 };
 
-export const validateWorkspaces = (config: WorkspacesConfig | undefined): number | null => {
+export const validateProfiles = (config: ProfilesConfig | undefined): number | null => {
   if (!config) return null;
   const max = config.max ?? DEFAULT_MAX;
   if (!Number.isInteger(max) || max < 1) {
-    throw new Error('createExpertsHandler: `workspaces.max` must be a positive integer.');
+    throw new Error('createExpertsHandler: `profiles.max` must be a positive integer.');
   }
   return max;
 };
@@ -57,20 +57,20 @@ export const validateWorkspaces = (config: WorkspacesConfig | undefined): number
 /**
  * One signed-in person (their own actor P) owns more actors of the project,
  * each tagged `owner_actor_id: P`, and works as one at a time: the session's
- * active workspace. Ownership is re-read on every select; the handler mints
- * the workspace's actor token with the project key.
+ * active profile. Ownership is re-read on every select; the handler mints
+ * the profile's actor token with the project key.
  */
-export const createWorkspaces = (args: {
-  /** `null` when the app has not turned workspaces on. */
+export const createProfiles = (args: {
+  /** `null` when the app has not turned profiles on. */
   max: number | null;
   naturali: Naturali;
   expert: () => Promise<ExpertIds | null>;
   audience: string;
-  /** The identity providers whose accounts a workspace lists. */
+  /** The identity providers whose accounts a profile lists. */
   accountProviders: string[];
-  onWorkspaceCreated: (event: WorkspaceCreatedEvent) => Promise<void>;
+  onProfileCreated: (event: ProfileCreatedEvent) => Promise<void>;
   getSession: (request: Request) => Promise<SessionResult>;
-  selectWorkspace: (request: Request, workspace: Tokens | null) => Promise<string | null>;
+  selectProfile: (request: Request, profile: Tokens | null) => Promise<string | null>;
   withActor: (request: Request, run: (actor: Actor) => Promise<Response>) => Promise<Response>;
   readJson: (request: Request) => Promise<Record<string, unknown> | Response>;
 }) => {
@@ -118,7 +118,7 @@ export const createWorkspaces = (args: {
     return { ok: true, value: mine ? read.value : null };
   };
 
-  const view = (actor: ActorRead, personActorId: string): WorkspaceView => ({
+  const view = (actor: ActorRead, personActorId: string): ProfileView => ({
     id: actor.id,
     name: actor.name,
     primary: actor.id === personActorId,
@@ -138,9 +138,9 @@ export const createWorkspaces = (args: {
         owned(actor.personActorId),
       ]);
       if (!person.ok) return logged(person.refusal, 'the person’s actor could not be read');
-      if (!others.ok) return logged(others.refusal, 'the workspaces could not be listed');
-      const body: WorkspacesView = {
-        workspaces: [person.value, ...others.value].map((item) => view(item, actor.personActorId)),
+      if (!others.ok) return logged(others.refusal, 'the profiles could not be listed');
+      const body: ProfilesView = {
+        profiles: [person.value, ...others.value].map((item) => view(item, actor.personActorId)),
         active_id: actor.actorId,
         max: args.max ?? DEFAULT_MAX,
       };
@@ -150,9 +150,9 @@ export const createWorkspaces = (args: {
   const read: Serve = (request, params) =>
     args.withActor(request, async (actor) => {
       const found = await ownedActor(actor.personActorId, params.actorId ?? '');
-      if (!found.ok) return logged(found.refusal, 'a workspace could not be read');
-      if (!found.value) return workspaceNotFound();
-      return json({ status: 200, body: { workspace: view(found.value, actor.personActorId) } });
+      if (!found.ok) return logged(found.refusal, 'a profile could not be read');
+      if (!found.value) return profileNotFound();
+      return json({ status: 200, body: { profile: view(found.value, actor.personActorId) } });
     });
 
   const create: Serve = async (request) => {
@@ -163,26 +163,26 @@ export const createWorkspaces = (args: {
       return errorResponse({
         status: 400,
         code: 'VALIDATION_FAILED',
-        message: `Name the workspace, in ${NAME_MAX} characters at most.`,
+        message: `Name the profile, in ${NAME_MAX} characters at most.`,
       });
     }
     return args.withActor(request, async (actor) => {
       const others = await owned(actor.personActorId);
-      if (!others.ok) return logged(others.refusal, 'the workspaces could not be listed');
+      if (!others.ok) return logged(others.refusal, 'the profiles could not be listed');
       if (1 + others.value.length >= (args.max ?? DEFAULT_MAX)) {
         return errorResponse({
           status: 409,
-          code: 'WORKSPACE_LIMIT_REACHED',
-          message: 'You hold as many workspaces as you may.',
+          code: 'PROFILE_LIMIT_REACHED',
+          message: 'You hold as many profiles as you may.',
         });
       }
       const created = await naturali.createActor({ name });
-      if (!created.ok) return logged(created.refusal, 'a workspace actor could not be created');
+      if (!created.ok) return logged(created.refusal, 'a profile actor could not be created');
       const discard = async () => {
         const deleted = await naturali.deleteActor(created.value.id);
         if (!deleted.ok) {
           console.error(
-            `experts-ui: an unowned workspace actor could not be deleted (${deleted.refusal.status} ${deleted.refusal.code})`,
+            `experts-ui: an unowned profile actor could not be deleted (${deleted.refusal.status} ${deleted.refusal.code})`,
           );
         }
       };
@@ -192,23 +192,23 @@ export const createWorkspaces = (args: {
       });
       if (!tagged.ok) {
         await discard();
-        return logged(tagged.refusal, 'a workspace actor could not be tagged');
+        return logged(tagged.refusal, 'a profile actor could not be tagged');
       }
       try {
-        await args.onWorkspaceCreated({
+        await args.onProfileCreated({
           actorId: created.value.id,
           personActorId: actor.personActorId,
         });
       } catch (error) {
-        console.error('experts-ui: onWorkspaceCreated failed', error);
+        console.error('experts-ui: onProfileCreated failed', error);
         await discard();
         return unavailable();
       }
-      const workspace = view(
+      const profile = view(
         { ...created.value, tags: { ...created.value.tags, [OWNER_TAG]: actor.personActorId } },
         actor.personActorId,
       );
-      return json({ status: 201, body: { workspace } });
+      return json({ status: 201, body: { profile } });
     });
   };
 
@@ -220,20 +220,20 @@ export const createWorkspaces = (args: {
       return errorResponse({
         status: 400,
         code: 'VALIDATION_FAILED',
-        message: `Name the workspace, in ${NAME_MAX} characters at most.`,
+        message: `Name the profile, in ${NAME_MAX} characters at most.`,
       });
     }
     return args.withActor(request, async (actor) => {
       const found = await ownedActor(actor.personActorId, params.actorId ?? '');
-      if (!found.ok) return logged(found.refusal, 'a workspace could not be read');
-      if (!found.value) return workspaceNotFound();
+      if (!found.ok) return logged(found.refusal, 'a profile could not be read');
+      if (!found.value) return profileNotFound();
       const renamed = await naturali.renameActor({ actorId: found.value.id, name });
       if (!renamed.ok) {
-        if (renamed.refusal.status === 404) return workspaceNotFound();
-        return logged(renamed.refusal, 'a workspace could not be renamed');
+        if (renamed.refusal.status === 404) return profileNotFound();
+        return logged(renamed.refusal, 'a profile could not be renamed');
       }
-      const workspace = view({ ...found.value, name: renamed.value.name ?? name }, actor.personActorId);
-      return json({ status: 200, body: { workspace } });
+      const profile = view({ ...found.value, name: renamed.value.name ?? name }, actor.personActorId);
+      return json({ status: 200, body: { profile } });
     });
   };
 
@@ -252,13 +252,13 @@ export const createWorkspaces = (args: {
     let tokens: Tokens | null = null;
     if (actorId !== session.personActorId) {
       const found = await ownedActor(session.personActorId, actorId);
-      if (!found.ok) return logged(found.refusal, 'a workspace could not be read');
-      if (!found.value) return workspaceNotFound();
+      if (!found.ok) return logged(found.refusal, 'a profile could not be read');
+      if (!found.value) return profileNotFound();
       const minted = await mint(found.value.id);
-      if (!minted.ok) return logged(minted.refusal, 'a workspace token could not be created');
+      if (!minted.ok) return logged(minted.refusal, 'a profile token could not be created');
       tokens = minted.value;
     }
-    const cookie = await args.selectWorkspace(request, tokens);
+    const cookie = await args.selectProfile(request, tokens);
     if (!cookie) return errorResponse({ status: 401, code: 'UNAUTHENTICATED', message: 'Sign in first.' });
     return json({
       status: 200,
@@ -268,11 +268,11 @@ export const createWorkspaces = (args: {
   };
 
   /**
-   * Who a sign-in that landed on `tokens` opens the session as: a workspace
-   * actor signs its owner in with that workspace active. `null` refuses it.
+   * Who a sign-in that landed on `tokens` opens the session as: a profile
+   * actor signs its owner in with that profile active. `null` refuses it.
    */
   const land = async (tokens: Tokens): Promise<SessionActors | null> => {
-    if (args.max === null) return { person: tokens, workspace: null };
+    if (args.max === null) return { person: tokens, profile: null };
     const actor = await naturali.getActor(tokens.actorId);
     if (!actor.ok) {
       console.error(
@@ -281,19 +281,19 @@ export const createWorkspaces = (args: {
       return null;
     }
     const owner = actor.value.tags[OWNER_TAG];
-    if (!owner || owner === tokens.actorId) return { person: tokens, workspace: null };
+    if (!owner || owner === tokens.actorId) return { person: tokens, profile: null };
     const person = await mint(owner);
     if (!person.ok) {
       console.error(
-        `experts-ui: a workspace owner's token could not be created (${person.refusal.status} ${person.refusal.code})`,
+        `experts-ui: a profile owner's token could not be created (${person.refusal.status} ${person.refusal.code})`,
       );
       return null;
     }
-    return { person: person.value, workspace: tokens };
+    return { person: person.value, profile: tokens };
   };
 
   /**
-   * An actor token per workspace in `ids`, the active one's own and a fresh
+   * An actor token per profile in `ids`, the active one's own and a fresh
    * one for each other the person owns; `null` when one is not theirs.
    */
   const tokensFor = async (args: {
@@ -316,7 +316,7 @@ export const createWorkspaces = (args: {
     return { ok: true, value: tokens };
   };
 
-  /** The workspace actors the person owns, without their own; `[]` when workspaces are off. */
+  /** The profile actors the person owns, without their own; `[]` when profiles are off. */
   const ownedIds = async (personActorId: string): Promise<Outcome<string[]>> => {
     if (args.max === null) return { ok: true, value: [] };
     const read = await owned(personActorId);
@@ -330,9 +330,9 @@ export const createWorkspaces = (args: {
     routes: (args.max === null
       ? {}
       : {
-          workspaces: { GET: list, POST: create },
-          'workspaces/:actorId': { GET: read, PATCH: rename },
-          'workspaces/:actorId/select': { POST: select },
+          profiles: { GET: list, POST: create },
+          'profiles/:actorId': { GET: read, PATCH: rename },
+          'profiles/:actorId/select': { POST: select },
         }) as Record<string, Partial<Record<string, Serve>>>,
   };
 };

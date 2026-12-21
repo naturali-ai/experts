@@ -17,7 +17,7 @@ const actor = (id: string) => ({
 const list = (active: string, extra: { id: string; name: string | null }[] = [], max = 10) => ({
   status: 200,
   body: {
-    workspaces: [
+    profiles: [
       { id: 'actor_ana', name: 'Ana', primary: true, accounts: [] },
       { id: 'actor_brand', name: 'Brand', primary: false, accounts: [] },
       ...extra.map((item) => ({ ...item, primary: false, accounts: [] })),
@@ -58,33 +58,33 @@ afterEach(() => {
 });
 
 const menu = async () => {
-  const group = await screen.findByRole('group', { name: 'Workspaces' }, { timeout: 2000 });
+  const group = await screen.findByRole('group', { name: 'Profiles' }, { timeout: 2000 });
   return within(group);
 };
 
-describe('the workspace switch', () => {
-  it('is left out when the handler serves no workspaces', async () => {
+describe('the profile switch', () => {
+  it('is left out when the handler serves no profiles', async () => {
     routes['GET session'] = [actor('actor_ana')];
     render(<ExpertsApp />);
-    await waitFor(() => expect(sent('GET workspaces')).toHaveLength(1));
-    expect(screen.queryByRole('group', { name: 'Workspaces' })).toBeNull();
+    await waitFor(() => expect(sent('GET profiles')).toHaveLength(1));
+    expect(screen.queryByRole('group', { name: 'Profiles' })).toBeNull();
   });
 
-  it('lists the workspaces and marks the active one', async () => {
+  it('lists the profiles and marks the active one', async () => {
     routes['GET session'] = [actor('actor_brand')];
-    routes['GET workspaces'] = [list('actor_brand', [{ id: 'actor_none', name: null }])];
+    routes['GET profiles'] = [list('actor_brand', [{ id: 'actor_none', name: null }])];
     render(<ExpertsApp />);
     const group = await menu();
     expect(group.getByRole('menuitemradio', { name: 'Brand' }).getAttribute('aria-checked')).toBe('true');
     expect(group.getByRole('menuitemradio', { name: 'Ana' }).getAttribute('aria-checked')).toBe('false');
-    expect(group.getByRole('menuitemradio', { name: 'Untitled workspace' })).toBeTruthy();
+    expect(group.getByRole('menuitemradio', { name: 'Untitled profile' })).toBeTruthy();
   });
 
-  it('selects another workspace and reads the session again', async () => {
+  it('selects another profile and reads the session again', async () => {
     const user = userEvent.setup();
     routes['GET session'] = [actor('actor_ana'), actor('actor_brand')];
-    routes['GET workspaces'] = [list('actor_ana'), list('actor_brand')];
-    routes['POST workspaces/actor_brand/select'] = [actor('actor_brand')];
+    routes['GET profiles'] = [list('actor_ana'), list('actor_brand')];
+    routes['POST profiles/actor_brand/select'] = [actor('actor_brand')];
     render(<ExpertsApp />);
     await user.click((await menu()).getByRole('menuitemradio', { name: 'Brand' }));
     await waitFor(async () =>
@@ -92,70 +92,70 @@ describe('the workspace switch', () => {
         (await menu()).getByRole('menuitemradio', { name: 'Brand' }).getAttribute('aria-checked'),
       ).toBe('true'),
     );
-    expect(sent('POST workspaces/actor_brand/select')).toHaveLength(1);
+    expect(sent('POST profiles/actor_brand/select')).toHaveLength(1);
     expect(sent('GET session')).toHaveLength(2);
   });
 
-  it('creates a workspace, then selects it', async () => {
+  it('creates a profile, then selects it', async () => {
     const user = userEvent.setup();
     const acme = { id: 'actor_acme', name: 'Acme' };
     routes['GET session'] = [actor('actor_ana'), actor('actor_acme')];
-    routes['GET workspaces'] = [list('actor_ana'), list('actor_ana', [acme]), list('actor_acme', [acme])];
-    routes['POST workspaces'] = [
-      { status: 201, body: { workspace: { ...acme, primary: false, accounts: [] } } },
+    routes['GET profiles'] = [list('actor_ana'), list('actor_ana', [acme]), list('actor_acme', [acme])];
+    routes['POST profiles'] = [
+      { status: 201, body: { profile: { ...acme, primary: false, accounts: [] } } },
     ];
-    routes['POST workspaces/actor_acme/select'] = [actor('actor_acme')];
+    routes['POST profiles/actor_acme/select'] = [actor('actor_acme')];
     render(<ExpertsApp />);
-    await user.click((await menu()).getByRole('menuitem', { name: 'New workspace' }));
-    await user.type(screen.getByRole('textbox', { name: 'Workspace name' }), 'Acme');
+    await user.click((await menu()).getByRole('menuitem', { name: 'New profile' }));
+    await user.type(screen.getByRole('textbox', { name: 'Profile name' }), 'Acme');
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(sent('POST workspaces/actor_acme/select')).toHaveLength(1));
-    expect(sent('POST workspaces')[0]?.body).toEqual({ name: 'Acme' });
+    await waitFor(() => expect(sent('POST profiles/actor_acme/select')).toHaveLength(1));
+    expect(sent('POST profiles')[0]?.body).toEqual({ name: 'Acme' });
   });
 
-  it('renames the active workspace', async () => {
+  it('renames the active profile', async () => {
     const user = userEvent.setup();
     routes['GET session'] = [actor('actor_brand')];
-    routes['GET workspaces'] = [list('actor_brand'), list('actor_brand')];
-    routes['PATCH workspaces/actor_brand'] = [
-      { status: 200, body: { workspace: { id: 'actor_brand', name: 'Acme', primary: false, accounts: [] } } },
+    routes['GET profiles'] = [list('actor_brand'), list('actor_brand')];
+    routes['PATCH profiles/actor_brand'] = [
+      { status: 200, body: { profile: { id: 'actor_brand', name: 'Acme', primary: false, accounts: [] } } },
     ];
     render(<ExpertsApp />);
     await user.click((await menu()).getByRole('menuitem', { name: 'Rename Brand' }));
-    const input = screen.getByRole('textbox', { name: 'Workspace name' });
+    const input = screen.getByRole('textbox', { name: 'Profile name' });
     await user.clear(input);
     await user.type(input, 'Acme');
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(sent('PATCH workspaces/actor_brand')).toHaveLength(1));
-    expect(sent('PATCH workspaces/actor_brand')[0]?.body).toEqual({ name: 'Acme' });
+    await waitFor(() => expect(sent('PATCH profiles/actor_brand')).toHaveLength(1));
+    expect(sent('PATCH profiles/actor_brand')[0]?.body).toEqual({ name: 'Acme' });
   });
 
   it('says when the limit is reached, and offers no create at it', async () => {
     const user = userEvent.setup();
     routes['GET session'] = [actor('actor_ana')];
-    routes['GET workspaces'] = [list('actor_ana', [], 3)];
-    routes['POST workspaces'] = [
-      { status: 409, body: { error: { code: 'WORKSPACE_LIMIT_REACHED', message: 'limit' } } },
+    routes['GET profiles'] = [list('actor_ana', [], 3)];
+    routes['POST profiles'] = [
+      { status: 409, body: { error: { code: 'PROFILE_LIMIT_REACHED', message: 'limit' } } },
     ];
     render(<ExpertsApp />);
-    await user.click((await menu()).getByRole('menuitem', { name: 'New workspace' }));
-    await user.type(screen.getByRole('textbox', { name: 'Workspace name' }), 'Third');
+    await user.click((await menu()).getByRole('menuitem', { name: 'New profile' }));
+    await user.type(screen.getByRole('textbox', { name: 'Profile name' }), 'Third');
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('You have as many workspaces as you can.')).toBeTruthy();
+    expect(await screen.findByText('You have as many profiles as you can.')).toBeTruthy();
 
     cleanup();
     routes['GET session'] = [actor('actor_ana')];
-    routes['GET workspaces'] = [list('actor_ana', [], 2)];
+    routes['GET profiles'] = [list('actor_ana', [], 2)];
     render(<ExpertsApp />);
-    expect((await menu()).queryByRole('menuitem', { name: 'New workspace' })).toBeNull();
+    expect((await menu()).queryByRole('menuitem', { name: 'New profile' })).toBeNull();
   });
 
-  it('takes an app’s own name for workspaces from `messages`', async () => {
+  it('takes an app’s own name for profiles from `messages`', async () => {
     routes['GET session'] = [actor('actor_ana')];
-    routes['GET workspaces'] = [list('actor_ana')];
+    routes['GET profiles'] = [list('actor_ana')];
     render(
       <ExpertsApp
-        messages={{ en: { 'experts.workspaces.title': 'Projects', 'experts.workspaces.create': 'New project' } }}
+        messages={{ en: { 'experts.profiles.title': 'Projects', 'experts.profiles.create': 'New project' } }}
       />,
     );
     const group = within(await screen.findByRole('group', { name: 'Projects' }));
@@ -163,7 +163,7 @@ describe('the workspace switch', () => {
   });
 });
 
-describe('the consent’s workspace', () => {
+describe('the consent’s profile', () => {
   const REQUEST_ID = 'req_1';
   const consent = {
     status: 200,
@@ -179,27 +179,27 @@ describe('the consent’s workspace', () => {
     },
   };
 
-  it('offers each workspace, the active one ticked, and connects the ones ticked', async () => {
+  it('offers each profile, the active one ticked, and connects the ones ticked', async () => {
     const user = userEvent.setup();
     window.history.replaceState(null, '', `/app?consent_request=${REQUEST_ID}`);
     routes['GET session'] = [actor('actor_ana')];
-    routes['GET workspaces'] = [list('actor_ana')];
+    routes['GET profiles'] = [list('actor_ana')];
     routes[`GET mcp/consent/${REQUEST_ID}`] = [consent];
     routes[`POST mcp/consent/${REQUEST_ID}/approve`] = [
       { status: 200, body: { redirect_url: 'https://claude.ai/cb' } },
     ];
     const navigate = vi.fn();
     render(<ExpertsApp components={{ McpConsentPage: () => <McpConsent navigate={navigate} /> }} />);
-    const group = await screen.findByRole('group', { name: 'Connect to workspaces' });
+    const group = await screen.findByRole('group', { name: 'Connect to profiles' });
     const boxes = within(group).getAllByRole('checkbox');
     expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([true, false]);
     await user.click(boxes[1]!);
     await user.click(screen.getByRole('button', { name: 'Allow' }));
     expect(navigate).toHaveBeenCalledWith('https://claude.ai/cb');
-    expect(requests.map((request) => request.route)).not.toContain('POST workspaces/actor_brand/select');
+    expect(requests.map((request) => request.route)).not.toContain('POST profiles/actor_brand/select');
   });
 
-  it('shows no picker without workspaces', async () => {
+  it('shows no picker without profiles', async () => {
     window.history.replaceState(null, '', `/app?consent_request=${REQUEST_ID}`);
     routes['GET session'] = [actor('actor_ana')];
     routes[`GET mcp/consent/${REQUEST_ID}`] = [consent];

@@ -1,31 +1,31 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { useWorkspaces } from '../workspaces.js';
-import type { WorkspacesMessages } from './messages.js';
-import { useWorkspacesText } from './strings.js';
+import { useProfiles } from '../profiles.js';
+import type { ProfilesMessages } from './messages.js';
+import { useProfilesText } from './strings.js';
 
-export type WorkspaceMenuProps = {
-  messages?: Partial<WorkspacesMessages>;
+export type ProfileMenuProps = {
+  messages?: Partial<ProfilesMessages>;
   className?: string;
 };
 
-const LIMIT = 'WORKSPACE_LIMIT_REACHED';
+const LIMIT = 'PROFILE_LIMIT_REACHED';
 
 /**
- * Account menu items that switch the workspace the person works as, rename
+ * Account menu items that switch the profile the person works as, rename
  * the active one and create another; nothing when the handler serves no
- * workspaces.
+ * profiles.
  */
-export const WorkspaceMenu = (props: WorkspaceMenuProps) => {
-  const text = useWorkspacesText(props.messages);
-  const workspaces = useWorkspaces();
-  // `new`, or the id of the workspace being renamed.
+export const ProfileMenu = (props: ProfileMenuProps) => {
+  const text = useProfilesText(props.messages);
+  const profiles = useProfiles();
+  // `new`, or the id of the profile being renamed.
   const [editing, setEditing] = useState<string | null>(null);
   const [name, setName] = useState('');
-  if (!workspaces.enabled) return null;
+  if (!profiles.enabled) return null;
 
-  const busy = workspaces.pending !== null;
+  const busy = profiles.pending !== null;
   const nameOf = (value: string | null) => value ?? text.untitled;
   const open = (target: string, current: string) => {
     setEditing(target);
@@ -37,30 +37,30 @@ export const WorkspaceMenu = (props: WorkspaceMenuProps) => {
     const trimmed = name.trim();
     if (!trimmed || !editing) return;
     if (editing === 'new') {
-      const created = await workspaces.create(trimmed);
+      const created = await profiles.create(trimmed);
       if (!created) return;
       setEditing(null);
-      await workspaces.select(created.id);
+      await profiles.select(created.id);
       return;
     }
-    if (await workspaces.rename(editing, trimmed)) setEditing(null);
+    if (await profiles.rename(editing, trimmed)) setEditing(null);
   };
 
-  const failure = workspaces.actionError
-    ? workspaces.actionError.error.code === LIMIT
+  const failure = profiles.actionError
+    ? profiles.actionError.error.code === LIMIT
       ? text.limitReached
       : text.failed
     : null;
-  const canCreate = workspaces.workspaces.length < workspaces.max;
+  const canCreate = profiles.profiles.length < profiles.max;
   const className = ['experts-menu__item', props.className].filter(Boolean).join(' ');
 
   return (
-    <div role="group" aria-label={text.title} className="experts-menu__group experts-workspaces">
+    <div role="group" aria-label={text.title} className="experts-menu__group experts-profiles">
       <p className="experts-menu__caption">{text.title}</p>
-      {workspaces.workspaces.map((workspace) => {
-        const active = workspace.id === workspaces.active?.id;
+      {profiles.profiles.map((profile) => {
+        const active = profile.id === profiles.active?.id;
         return (
-          <div key={workspace.id} className="experts-workspaces__row">
+          <div key={profile.id} className="experts-profiles__row">
             <button
               type="button"
               role="menuitemradio"
@@ -68,19 +68,19 @@ export const WorkspaceMenu = (props: WorkspaceMenuProps) => {
               className={className}
               disabled={busy}
               onClick={() => {
-                if (!active) void workspaces.select(workspace.id);
+                if (!active) void profiles.select(profile.id);
               }}
             >
-              {nameOf(workspace.name)}
+              {nameOf(profile.name)}
             </button>
             {active ? (
               <button
                 type="button"
                 role="menuitem"
-                className="experts-workspaces__rename"
-                aria-label={text.rename(nameOf(workspace.name))}
+                className="experts-profiles__rename"
+                aria-label={text.rename(nameOf(profile.name))}
                 disabled={busy}
-                onClick={() => open(workspace.id, workspace.name ?? '')}
+                onClick={() => open(profile.id, profile.name ?? '')}
               >
                 ✎
               </button>
@@ -89,7 +89,7 @@ export const WorkspaceMenu = (props: WorkspaceMenuProps) => {
         );
       })}
       {editing ? (
-        <form className="experts-workspaces__form" onSubmit={(event) => void submit(event)}>
+        <form className="experts-profiles__form" onSubmit={(event) => void submit(event)}>
           <input
             className="experts-input"
             aria-label={text.nameLabel}
@@ -99,7 +99,7 @@ export const WorkspaceMenu = (props: WorkspaceMenuProps) => {
             autoFocus
             onChange={(event) => setName(event.target.value)}
           />
-          <div className="experts-workspaces__actions">
+          <div className="experts-profiles__actions">
             <button type="submit" className="experts-button" disabled={busy || !name.trim()}>
               {busy ? text.saving : text.save}
             </button>
@@ -125,7 +125,7 @@ export const WorkspaceMenu = (props: WorkspaceMenuProps) => {
         </button>
       ) : null}
       {failure ? (
-        <p role="alert" className="experts-menu__caption experts-workspaces__error">
+        <p role="alert" className="experts-menu__caption experts-profiles__error">
           {failure}
         </p>
       ) : null}

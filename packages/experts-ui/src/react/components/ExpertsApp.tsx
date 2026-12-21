@@ -18,7 +18,7 @@ import { Data } from './Data.js';
 import { DataLink } from './DataLink.js';
 import { DeleteAccount } from './DeleteAccount.js';
 import { DeleteAccountLink } from './DeleteAccountLink.js';
-import { WorkspaceMenu } from './WorkspaceMenu.js';
+import { ProfileMenu } from './ProfileMenu.js';
 import { LinkedAccounts } from './LinkedAccounts.js';
 import { Mcp } from './Mcp.js';
 import { McpConsentPage } from './McpConsentPage.js';
@@ -54,10 +54,10 @@ export type ExpertsAppComponents = ChatPageComponents & {
   Credits: ComponentType | null;
   AccountMenu: ComponentType<{ children?: ReactNode }> | null;
   /**
-   * The account menu's workspace switch, shown when the handler serves
-   * workspaces; `null` leaves it out.
+   * The account menu's profile switch, shown when the handler serves
+   * profiles; `null` leaves it out.
    */
-  WorkspaceMenu: ComponentType | null;
+  ProfileMenu: ComponentType | null;
   /** The account menu's language switch; `null` leaves it out. */
   LocaleMenu: ComponentType | null;
   /**
@@ -111,7 +111,7 @@ const DEFAULT_COMPONENTS: ExpertsAppComponents = {
   SessionList,
   Credits,
   AccountMenu,
-  WorkspaceMenu,
+  ProfileMenu,
   LocaleMenu,
   ConnectionsLink,
   DeleteAccountLink,
@@ -198,7 +198,7 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
           {parts.Credits ? <parts.Credits /> : null}
           {parts.AccountMenu ? (
             <parts.AccountMenu>
-              {parts.WorkspaceMenu ? <parts.WorkspaceMenu /> : null}
+              {parts.ProfileMenu ? <parts.ProfileMenu /> : null}
               {parts.ConnectionsLink ? <parts.ConnectionsLink /> : null}
               {parts.LocaleMenu ? <parts.LocaleMenu /> : null}
               {parts.DeleteAccountLink ? <parts.DeleteAccountLink /> : null}

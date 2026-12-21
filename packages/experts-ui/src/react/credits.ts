@@ -13,7 +13,7 @@ export type UseCredits = {
   /** The active actor's account; `null` when it reaches none. */
   credits: CreditsView | null;
   error: ExpertsError | null;
-  /** Reads the balance again; it also does after each chat turn and workspace switch. */
+  /** Reads the balance again; it also does after each chat turn and profile switch. */
   refresh: () => void;
 };
 

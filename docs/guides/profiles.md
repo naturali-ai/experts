@@ -1,0 +1,89 @@
+# Profiles
+
+With `profiles`, one signed-in person owns several actors of the project and
+works as one at a time: a profile per brand, client or project. Each
+profile keeps its own sessions, cases, memories, linked accounts, connected
+services and MCP clients, as every actor does
+([Actors](https://naturali.ai/docs/modules/actors)).
+
+```ts
+const experts = createExpertsHandler({
+  // …
+  profiles: { max: 5 },
+  onProfileCreated: async ({ actorId, personActorId }) => {
+    await db.profiles.insert({ actorId, ownerId: personActorId });
+  },
+});
+
+export const { GET, POST, PATCH } = experts;
+```
+
+- `max` counts every profile, the person's own included; default `10`.
+- The routes rename a profile with `PATCH`: mount it beside `GET` and
+  `POST`.
+- Without `profiles`, the `profiles` routes are `404`, the cookie holds
+  one actor and `<ExpertsApp/>` shows no switch.
+
+## The model
+
+- The person signs in as before and gets their own actor, P. P is their first
+  profile: what they had before keeps working.
+- Each further profile is an actor the handler creates with the project key
+  and tags `owner_actor_id: <P>`. Only the project key writes that tag; the
+  Expert's actor policy must not grant `actors:MergeActorTags`,
+  `actors:ReplaceActorTags` or `actors:UpdateActor` to an actor token.
+- Selecting a profile re-reads its tag, mints an actor token for it under
+  the Expert's actor policy, and keeps it in the session cookie beside the
+  person's own. Each is refreshed on its own; a profile whose token no
+  longer refreshes falls back to P.
+- Every route acts for the active profile: the chat, the data, `accounts`
+  and `services`.
+- The MCP consent page shows a checkbox per profile, the active one ticked,
+  and connects the client to every profile ticked, at least one. The
+  handler checks each is the person's and approves with a token per
+  profile. A client of one profile works as before; one of several names
+  the profile each call acts in (`actor`, listed by `list_actors`,
+  [MCP servers](https://naturali.ai/docs/modules/mcp-servers#connect-several-actors-at-once)).
+- An OAuth client connects once per actor: X and LinkedIn both connect on one
+  profile, and X connected in two profiles is two connections.
+
+## Signing in through a profile
+
+An account linked to a profile is one of its actor's identities, so signing
+in with it lands on that actor. The handler then signs its owner in with that
+profile active: `onSignIn` names P, with `created: false`. A sign-in whose
+actor cannot be read is refused with `SIGN_IN_UNAVAILABLE`.
+
+## Hooks and session
+
+- `onProfileCreated({ actorId, personActorId })` runs after the actor is
+  created and tagged; a throw deletes it and answers
+  `502 PROFILE_UNAVAILABLE`.
+- `experts.getSession(request)` and `experts.withActor` answer `actorId`, the
+  active profile, and `personActorId`, the person's own.
+- Deleting the account deletes every profile, then P; `onDeleteAccount`
+  runs once for each.
+
+## Calling them something else
+
+The switch takes its words from `experts.profiles.*` and the consent's from
+`experts.consent.profile` ([Languages](languages.md)):
+
+```tsx
+<ExpertsApp
+  messages={{
+    en: {
+      'experts.profiles.title': 'Projects',
+      'experts.profiles.create': 'New project',
+      'experts.profiles.nameLabel': 'Project name',
+    },
+  }}
+/>
+```
+
+## The key's permissions
+
+Beyond [the handler's](handler.md#the-keys-permissions), a key bounded by
+policies needs `actors:UpdateActor` and `actors:MergeActorTags`.
+
+Every route: [Handler routes](../reference/handler-routes.md#profiles).

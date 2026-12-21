@@ -34,7 +34,7 @@ export {
 export { Presentation, type PresentationProps } from './Presentation.js';
 export { SignIn, type SignInProps } from './SignIn.js';
 export { LocaleMenu, type LocaleMenuProps } from './LocaleMenu.js';
-export { WorkspaceMenu, type WorkspaceMenuProps } from './WorkspaceMenu.js';
+export { ProfileMenu, type ProfileMenuProps } from './ProfileMenu.js';
 export { Credits, type CreditsProps } from './Credits.js';
 export { LinkedAccounts, type LinkedAccountsProps } from './LinkedAccounts.js';
 export { ConnectedServices, type ConnectedServicesProps } from './ConnectedServices.js';
@@ -56,7 +56,7 @@ export {
   DEFAULT_MCP_MESSAGES,
   DEFAULT_SHELL_MESSAGES,
   DEFAULT_SIGN_IN_MESSAGES,
-  DEFAULT_WORKSPACES_MESSAGES,
+  DEFAULT_PROFILES_MESSAGES,
 } from './defaults.js';
 export { EN as EN_MESSAGES, type MessageId } from './catalog/en.js';
 export { PT_BR as PT_BR_MESSAGES } from './catalog/pt-BR.js';
@@ -75,5 +75,5 @@ export {
   type McpMessages,
   type ShellMessages,
   type SignInMessages,
-  type WorkspacesMessages,
+  type ProfilesMessages,
 } from './messages.js';

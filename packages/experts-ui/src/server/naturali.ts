@@ -209,7 +209,7 @@ const readIdentities = (
   return { identities, nextCursor: text(data.next_cursor) };
 };
 
-/** An actor of the project, as a workspace reads it. */
+/** An actor of the project, as a profile reads it. */
 export type ActorRead = {
   id: string;
   name: string | null;
