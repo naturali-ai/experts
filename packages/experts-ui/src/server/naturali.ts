@@ -73,11 +73,9 @@ export type ExpertMcp = { serverId: string; actions: string[] };
 
 export type ExpertIds = {
   agentId: string;
-  /**
-   * Every policy an actor token the handler mints acts under: the Expert's
-   * generated actor policy, then the app's (`credits.policyId`).
-   */
-  tokenPolicyIds: string[];
+  actorPolicyId: string;
+  /** The ledger of each person's `actor:<actor_id>` credits account, or `null`. */
+  creditsLedgerId: string | null;
   /** The entry playbook first, then the others, without repeats. */
   playbookIds: string[];
   mcp: ExpertMcp | null;
@@ -100,6 +98,11 @@ const readMcp = (data: object, generated: object): ExpertMcp | null => {
   return { serverId, actions };
 };
 
+const readCreditsLedgerId = (data: object): string | null => {
+  const id = 'credits_ledger_id' in data ? data.credits_ledger_id : undefined;
+  return typeof id === 'string' && id ? id : null;
+};
+
 // `null` until the Expert's deploy has generated both.
 const readExpert = (data: unknown): ExpertIds | null => {
   if (typeof data !== 'object' || data === null || !('generated' in data)) return null;
@@ -111,7 +114,8 @@ const readExpert = (data: unknown): ExpertIds | null => {
   if (typeof actorPolicyId !== 'string' || !actorPolicyId) return null;
   return {
     agentId,
-    tokenPolicyIds: [actorPolicyId],
+    actorPolicyId,
+    creditsLedgerId: readCreditsLedgerId(data),
     playbookIds: readPlaybookIds(data),
     mcp: readMcp(data, generated),
   };

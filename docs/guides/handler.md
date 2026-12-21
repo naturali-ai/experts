@@ -30,7 +30,6 @@ export const { GET, POST } = experts;
 | `services`      | Services a person connects their account at ([Connected services](connected-services.md)) |
 | `workspaces`    | Several actors a person works as, one at a time ([Workspaces](workspaces.md)) |
 | `onWorkspaceCreated` | Runs after a workspace's actor is created ([Workspaces](workspaces.md#hooks-and-session)) |
-| `credits`       | The ledger of each person's credits and the policy reading it ([Credits](credits.md)) |
 | `basePath`      | Where it is mounted; default `/api/experts`                 |
 | `publicUrl`     | The origin people reach the app at; default `request.url`'s |
 | `audience`      | The access token's `aud`; default `https://api.naturali.ai` |
@@ -84,10 +83,9 @@ A key bounded by policies needs `experts:GetExpert`,
 `actors:ListActors`, `actors:GetActor`, `actors:CreateActor`,
 `actors:CreateActorToken`, `actors:RefreshActorToken` and `actors:DeleteActor`,
 and every grant the
-Expert's actor policy carries, and with `credits`, every grant of
-`credits.policyId`. A project that caps actor tokens
+Expert's actor policy carries. A project that caps actor tokens
 ([`actor_policy_ids`](https://naturali.ai/docs/modules/projects#capping-actor-tokens))
-must allow the actor policy, and `credits.policyId` with `credits`. With `accounts`, it needs those of
+must allow the actor policy. With `accounts`, it needs those of
 [Linked accounts](linked-accounts.md#the-keys-permissions) as well; with
 `services`, those of
 [Connected services](connected-services.md#the-keys-permissions); with

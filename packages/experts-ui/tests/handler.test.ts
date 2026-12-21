@@ -32,12 +32,14 @@ const refusal = (status: number, code: string, meta?: Record<string, unknown>) =
     },
   });
 
-const expert = (generated: Record<string, unknown> = {}) => ({
+const expert = (generated: Record<string, unknown> = {}, fields: Record<string, unknown> = {}) => ({
   id: EXPERT_ID,
   name: 'coach',
   status: 'deployed',
   entry_playbook_id: 'pbk_entry',
   playbook_ids: ['pbk_month', 'pbk_entry'],
+  credits_ledger_id: null,
+  ...fields,
   generated: {
     agent_id: AGENT_ID,
     case_tool_id: 'tool_case',
@@ -121,9 +123,9 @@ const cookieOf = (response: Response) => {
   return header.split(';')[0] ?? '';
 };
 
-const verify = async (handler = experts()) => {
+const verify = async (handler = experts(), expertBody = expert()) => {
   replies.push(
-    reply(200, expert()),
+    reply(200, expertBody),
     reply(
       201,
       signIn(1, {
@@ -2628,10 +2630,8 @@ describe('credits', () => {
   const LEDGER_ID = 'ldg_credits';
   const ACCOUNT = `${NATURALI}/ledgers/${LEDGER_ID}/accounts/actor:actor_ana`;
 
-  const CREDITS = { ledgerId: LEDGER_ID, policyId: 'pol_credits' };
-
-  const signedIn = async (handler = createExpertsHandler({ ...config, credits: CREDITS })) => {
-    const { cookie } = await verify(handler);
+  const signedIn = async () => {
+    const { cookie, handler } = await verify(experts(), expert({}, { credits_ledger_id: LEDGER_ID }));
     calls = [];
     return { cookie, handler };
   };
@@ -2650,27 +2650,15 @@ describe('credits', () => {
     ...overrides,
   });
 
-  it('refuses a ledger or a policy that is not an id', () => {
-    expect(() => createExpertsHandler({ ...config, credits: { ...CREDITS, ledgerId: '' } })).toThrow(
-      /ledgerId/,
-    );
-    expect(() =>
-      createExpertsHandler({ ...config, credits: { ...CREDITS, ledgerId: '../x' } }),
-    ).toThrow(/ledgerId/);
-    expect(() => createExpertsHandler({ ...config, credits: { ...CREDITS, policyId: '' } })).toThrow(
-      /policyId/,
-    );
+  it('signs the person in under the Expert’s actor policy alone', async () => {
+    await verify(experts(), expert({}, { credits_ledger_id: LEDGER_ID }));
+    expect(calls[1]?.body).toMatchObject({ policy_ids: [ACTOR_POLICY_ID] });
   });
 
-  it('signs the person in under the Expert’s actor policy and the credits policy', async () => {
-    await verify(createExpertsHandler({ ...config, credits: CREDITS }));
-    expect(calls[1]?.body).toMatchObject({ policy_ids: [ACTOR_POLICY_ID, 'pol_credits'] });
-  });
-
-  it('serves no credits route without a ledger', async () => {
-    const { cookie } = await verify();
+  it('serves no credits when the Expert names no ledger', async () => {
+    const { cookie, handler } = await verify();
     calls = [];
-    const response = await experts().handler(get('credits', cookie));
+    const response = await handler.handler(get('credits', cookie));
     expect(response.status).toBe(404);
     expect(calls).toHaveLength(0);
   });
@@ -2714,8 +2702,7 @@ describe('credits', () => {
   });
 
   it('refuses a signed-out request without calling naturali', async () => {
-    const handler = createExpertsHandler({ ...config, credits: CREDITS });
-    const response = await handler.handler(get('credits'));
+    const response = await experts().handler(get('credits'));
     expect(response.status).toBe(401);
     expect(calls).toHaveLength(0);
   });

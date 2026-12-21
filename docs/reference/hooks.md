@@ -125,7 +125,7 @@ selecting it ([Workspaces](../guides/workspaces.md)).
 | -------------- | ------------------------------------------------ |
 | `useCredits()` | `{ status, enabled, credits, refresh(), error }` |
 
-`enabled` is `false` when the handler serves no credits. `credits` is
+`enabled` is `false` when the Expert names no credits ledger. `credits` is
 `{ balance, min_balance, frozen }`, or `null` when the actor reaches no
 account. It reads again after each chat turn (`turns`) and workspace switch
 ([Credits](../guides/credits.md)).

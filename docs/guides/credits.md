@@ -1,49 +1,26 @@
 # Credits
 
-With `credits`, `<ExpertsApp/>` shows each person the credits they have left,
-and when they run out, a refused message says so and links to where they buy
-more. Each actor has an account `actor:<actor_id>` in a ledger of your
-project. An [actor spend binding](https://naturali.ai/docs/modules/actor-spend-bindings)
+When the Expert names a credits ledger, `<ExpertsApp/>` shows each person the
+credits they have left, and when they run out, a refused message says so and
+links to where they buy more. Each actor has an account `actor:<actor_id>` in
+that ledger. An [actor spend binding](https://naturali.ai/docs/modules/actor-spend-bindings)
 charges each turn to that account and refuses the next turn once it cannot
 pay ([Ledgers](https://naturali.ai/docs/modules/ledgers)).
 
-```ts
-const experts = createExpertsHandler({
-  // …
-  credits: { ledgerId: 'ldg_credits', policyId: 'pol_read_own_credits' },
-});
-```
+Name the ledger the binding charges (`payer.ledger_id`) in the Expert's
+[`credits_ledger_id`](https://naturali.ai/docs/modules/experts#showing-a-person-their-credits):
+its actor policy then lets each person's actor token read their own account
+there, and no other. The handler takes no option for it:
 
 ```tsx
 <ExpertsApp buyCreditsUrl="/billing" />
 ```
 
-- `ledgerId` is the ledger the binding charges (`payer.ledger_id`).
-- `policyId` names a policy that lets an actor read its own account. Every
-  actor token the handler mints acts under it as well as the Expert's actor
-  policy, so the balance is read with the person's own token:
-
-```json
-{
-  "statement": [
-    {
-      "effect": "Allow",
-      "action": ["ledgers:GetLedgerAccount"],
-      "resource": ["srn:project/proj_…/ledger/ldg_credits/ledger_account"],
-      "condition": { "StringEquals": { "ledgers:AccountKey": "actor:${iam:ActorId}" } }
-    }
-  ]
-}
-```
-
-- A project that caps actor tokens
-  ([`actor_policy_ids`](https://naturali.ai/docs/modules/projects#capping-actor-tokens))
-  must allow this policy too.
-- An actor token keeps the policies it was minted with. Someone signed in
-  before `credits` was set reads their balance after signing in again.
-- Without `credits`, the `credits` route is `404` and `<ExpertsApp/>` shows no
-  balance. The refusal of a turn the person cannot pay still shows, without a
-  balance beside it.
+- The handler reads the Expert once per process: restart it after setting
+  `credits_ledger_id` on an Expert it already serves.
+- Without `credits_ledger_id`, the `credits` route is `404` and
+  `<ExpertsApp/>` shows no balance. The refusal of a turn the person cannot pay
+  still shows, without a balance beside it.
 
 ## What the person sees
 
@@ -52,8 +29,7 @@ const experts = createExpertsHandler({
   ledger keeps, and "Buy credits" linking to `buyCreditsUrl`. With
   [workspaces](workspaces.md), it is the active workspace's. It is read again
   after each message and each workspace switch.
-- **No credits**, when the person reaches no account: none is open yet, or the
-  token does not carry `policyId`.
+- **No credits**, when the person has no account open yet.
 - **The refusal.** naturali refuses a turn the account cannot pay with
   `402 ACTOR_SPEND_UNPAYABLE`. The chat shows "You are out of credits." and,
   with `buyCreditsUrl`, the "Buy credits" link.

@@ -1,33 +1,11 @@
 import { NaturaliClient } from '@naturali/sdk';
 import type { CreditsView } from '../shared/credits.js';
 import { errorResponse, json } from './errors.js';
+import type { ExpertIds } from './naturali.js';
 import { call } from './sdk.js';
 
 type Actor = { actorId: string; accessToken: string };
 type Serve = (request: Request) => Promise<Response>;
-
-export type CreditsConfig = {
-  /** The ledger (`ldg_…`) holding each actor's account, keyed `actor:<actor_id>`. */
-  ledgerId: string;
-  /**
-   * A policy (`pol_…`) allowing `ledgers:GetLedgerAccount` on the actor's own
-   * account; every actor token the handler mints acts under it too.
-   */
-  policyId: string;
-};
-
-const ID = /^[A-Za-z0-9_-]{1,128}$/;
-
-export const validateCredits = (credits: CreditsConfig | undefined): CreditsConfig | null => {
-  if (credits === undefined) return null;
-  for (const [name, kind] of [['ledgerId', 'ledger'], ['policyId', 'policy']] as const) {
-    const value: unknown = credits[name];
-    if (typeof value !== 'string' || !ID.test(value)) {
-      throw new Error(`createExpertsHandler: \`credits.${name}\` must be a ${kind} id.`);
-    }
-  }
-  return { ledgerId: credits.ledgerId, policyId: credits.policyId };
-};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -42,22 +20,34 @@ const readAccount = (data: unknown): CreditsView | null => {
 };
 
 /**
- * The active actor's balance, read with its own token: the actor's grant
- * decides whether it reaches `actor:<actor_id>`, never the project key.
+ * The active actor's balance in the ledger the Expert names, read with its own
+ * token: the Expert's actor policy reaches `actor:<actor_id>` and no other.
  */
 export const createCreditRoutes = (args: {
   projectId: string;
-  ledgerId: string;
+  expert: () => Promise<ExpertIds | null>;
   withActor: (request: Request, run: (actor: Actor) => Promise<Response>) => Promise<Response>;
 }): Record<string, Partial<Record<string, Serve>>> => {
   const read: Serve = (request) =>
     args.withActor(request, async (actor) => {
+      const ids = await args.expert();
+      if (!ids) {
+        return errorResponse({
+          status: 502,
+          code: 'EXPERT_UNAVAILABLE',
+          message: 'The Expert is unavailable right now.',
+        });
+      }
+      const ledgerId = ids.creditsLedgerId;
+      if (!ledgerId) {
+        return errorResponse({ status: 404, code: 'NOT_FOUND', message: 'The Expert names no credits ledger.' });
+      }
       const account = await call({
         run: () =>
           new NaturaliClient({ token: actor.accessToken }).ledgers.getLedgerAccount({
             path: {
               project_id: args.projectId,
-              ledger_id: args.ledgerId,
+              ledger_id: ledgerId,
               key: `actor:${actor.actorId}`,
             },
           }),
