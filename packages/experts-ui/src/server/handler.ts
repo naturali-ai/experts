@@ -3,6 +3,7 @@ import { createAccountRoutes, validateAccountProviders, type AccountProvider } f
 import { createCases } from './cases.js';
 import { createServiceRoutes, validateServiceProviders, type ServiceProvider } from './services.js';
 import { createChat, type ChatSession } from './chat.js';
+import { createCreditRoutes, validateCredits, type CreditsConfig } from './credits.js';
 import { MIN_SECRET_LENGTH } from './crypto.js';
 import { errorResponse, json } from './errors.js';
 import { createDataRoutes } from './dataRoutes.js';
@@ -98,6 +99,12 @@ export type ExpertsConfig = {
    * deletes the actor and refuses the creation.
    */
   onWorkspaceCreated?: (event: WorkspaceCreatedEvent) => Promise<void>;
+  /**
+   * The ledger of the credits people spend, as an actor spend binding charges
+   * them, and the policy letting an actor read its own `actor:<actor_id>`
+   * account there: every actor token also acts under it. Default: off.
+   */
+  credits?: CreditsConfig;
 };
 
 export type DeleteAccountEvent = { actorId: string };
@@ -269,6 +276,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   const onSignIn = config.onSignIn ?? (async () => {});
   const onDeleteAccount = config.onDeleteAccount ?? (async () => {});
   const workspacesMax = validateWorkspaces(config.workspaces);
+  const credits = validateCredits(config.credits);
   const naturali = createNaturali({ apiKey: config.apiKey, projectId: config.projectId });
   const sessions = createSessionStore({
     secret: config.sessionSecret,
@@ -282,7 +290,10 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   let expertIds: Promise<ExpertIds | null> | null = null;
   const expert = (): Promise<ExpertIds | null> => {
     expertIds ??= naturali.getExpert(config.expertId).then((read) => {
-      if (read.ok) return read.value;
+      if (read.ok) {
+        const tokenPolicyIds = [...read.value.tokenPolicyIds, ...(credits ? [credits.policyId] : [])];
+        return { ...read.value, tokenPolicyIds };
+      }
       console.error(
         `experts-ui: the Expert could not be read (${read.refusal.status} ${read.refusal.code})`,
       );
@@ -351,7 +362,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       email,
       code,
       audience,
-      policyIds: [ids.actorPolicyId],
+      policyIds: ids.tokenPolicyIds,
     });
     if (!verified.ok) return relay(verified.refusal);
     const actors = await workspaces.land(verified.value);
@@ -587,6 +598,9 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       withActor,
     }),
     ...(accountProviders.length ? accounts.routes : {}),
+    ...(credits
+      ? createCreditRoutes({ projectId: config.projectId, ledgerId: credits.ledgerId, withActor })
+      : {}),
     ...(serviceProviders.length
       ? createServiceRoutes({
           services: serviceProviders,

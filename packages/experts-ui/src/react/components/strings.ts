@@ -7,6 +7,7 @@ import type {
   ChatMessages,
   ConnectedServicesMessages,
   ConnectionsMessages,
+  CreditsMessages,
   DataMessages,
   DeleteAccountMessages,
   LinkedAccountsMessages,
@@ -24,6 +25,7 @@ import {
   connectedServicesText,
   connectionsText,
   consentText,
+  creditsText,
   dataText,
   deleteAccountText,
   linkedAccountsText,
@@ -62,6 +64,7 @@ export const useConnectedServicesText = (own?: Partial<ConnectedServicesMessages
   usePart(connectedServicesText, own);
 export const useWorkspacesText = (own?: Partial<WorkspacesMessages>) =>
   usePart(workspacesText, own);
+export const useCreditsText = (own?: Partial<CreditsMessages>) => usePart(creditsText, own);
 export const useDeleteAccountText = (own?: Partial<DeleteAccountMessages>) =>
   usePart(deleteAccountText, own);
 

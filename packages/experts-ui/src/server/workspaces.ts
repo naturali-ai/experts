@@ -88,7 +88,7 @@ export const createWorkspaces = (args: {
     return naturali.createActorToken({
       actorId,
       audience: args.audience,
-      policyIds: [ids.actorPolicyId],
+      policyIds: ids.tokenPolicyIds,
     });
   };
 

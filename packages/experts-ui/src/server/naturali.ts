@@ -73,7 +73,11 @@ export type ExpertMcp = { serverId: string; actions: string[] };
 
 export type ExpertIds = {
   agentId: string;
-  actorPolicyId: string;
+  /**
+   * Every policy an actor token the handler mints acts under: the Expert's
+   * generated actor policy, then the app's (`credits.policyId`).
+   */
+  tokenPolicyIds: string[];
   /** The entry playbook first, then the others, without repeats. */
   playbookIds: string[];
   mcp: ExpertMcp | null;
@@ -107,7 +111,7 @@ const readExpert = (data: unknown): ExpertIds | null => {
   if (typeof actorPolicyId !== 'string' || !actorPolicyId) return null;
   return {
     agentId,
-    actorPolicyId,
+    tokenPolicyIds: [actorPolicyId],
     playbookIds: readPlaybookIds(data),
     mcp: readMcp(data, generated),
   };

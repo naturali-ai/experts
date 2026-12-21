@@ -30,10 +30,13 @@ Everything `<ExpertsProvider>` holds; throws outside it
 | `openPanel(id?, params?)`, `closePanel()` | Opens the side panel on a view's panel, or on the list without `id`; closes it              |
 | `viewHref(id, params?)`                 | The URL of a view's page, or `null`                                                           |
 | `openView(id, params?)`                 | Goes to a view's page inside the app                                                          |
+| `buyCreditsUrl`                         | Where the person buys credits, or `null`                                                      |
+| `turns`, `turnEnded()`                  | How many chat turns ended, and what the chat calls when one does                              |
 
 `<ExpertsProvider>` takes `basePath`, `sessionId` with `onSelectSession`,
-`onSignedIn`, `onSignedOut`, `views` ([views](../guides/layout.md#views))
-and `paths` ([paths](../guides/experts-app.md#paths)). With `sessionId`, a
+`onSignedIn`, `onSignedOut`, `views` ([views](../guides/layout.md#views)),
+`paths` ([paths](../guides/experts-app.md#paths)) and `buyCreditsUrl`
+([Credits](../guides/credits.md)). With `sessionId`, a
 path no page has is `chat`, not `not-found`: your routes render the chat
 ([Compose your own page](../guides/compose.md)).
 
@@ -53,7 +56,8 @@ path no page has is `chat`, not `not-found`: your routes render the chat
 ## `useChat(options?)`
 
 `options`: `basePath`, `sessionId` (`null` opens a new one on the first
-message; left out, the latest open session) and `onSessionOpened`.
+message; left out, the latest open session), `onSessionOpened` and
+`onTurnEnded`, called when a message's turn ends, answered, failed or refused.
 
 | Key                                  | Is                                                |
 | ------------------------------------ | ------------------------------------------------- |
@@ -114,6 +118,17 @@ session act for another workspace, then reads it again: every hook keyed on
 `auth.actor.id` reads that workspace's data, and an open session or case of
 the previous one is closed. `create` answers the new workspace without
 selecting it ([Workspaces](../guides/workspaces.md)).
+
+## Credits
+
+| Hook           | Answers                                          |
+| -------------- | ------------------------------------------------ |
+| `useCredits()` | `{ status, enabled, credits, refresh(), error }` |
+
+`enabled` is `false` when the handler serves no credits. `credits` is
+`{ balance, min_balance, frozen }`, or `null` when the actor reaches no
+account. It reads again after each chat turn (`turns`) and workspace switch
+([Credits](../guides/credits.md)).
 
 ## `useLocale()`
 

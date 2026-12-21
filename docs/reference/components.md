@@ -12,6 +12,7 @@ From `@naturali/experts-ui/react`, with `@naturali/experts-ui/styles.css`.
 | `components`                                                       | Replaces or removes parts ([slots](../guides/layout.md))         |
 | `views`                                                            | The app's views ([views](../guides/layout.md#views))             |
 | `paths`                                                            | Where each page lives ([paths](../guides/experts-app.md#paths))  |
+| `buyCreditsUrl`                                                    | Where a person buys credits ([Credits](../guides/credits.md))    |
 | `className`                                                        |                                                                  |
 
 ## Standalone
@@ -19,7 +20,7 @@ From `@naturali/experts-ui/react`, with `@naturali/experts-ui/styles.css`.
 | Component   | Props                                                                             |
 | ----------- | --------------------------------------------------------------------------------- |
 | `<SignIn/>` | `basePath`, `onSignedIn`, `onSignedOut`, `messages`, `errorMessages`, `className` |
-| `<Chat/>`   | `basePath`, `messages`, `errorMessages`, `MessageContent`, `className`            |
+| `<Chat/>`   | `basePath`, `messages`, `errorMessages`, `MessageContent`, `buyCreditsUrl`, `className` |
 
 On its own, `<Chat/>` resumes the person's latest open session under a header
 of its own; inside `<ExpertsProvider>`, it shows the selected one, and the
@@ -43,6 +44,7 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<ViewLink/>`               | One URL: the chip of the view whose page it is, or the URL as text; takes `url`                                                                           |
 | `<SessionDetails/>`         | The open session's details                                                                                                                                |
 | `<SidePanel/>`              | The side panel: the open view's panel, with a link to its page if it has one, or the list of views with one                                               |
+| `<Credits/>`                | The active actor's balance and "Buy credits"; takes `buyUrl` and `messages`; nothing without credits ([Credits](../guides/credits.md))          |
 | `<AccountMenu/>`            | The person, the workspaces, "Connections", the language, "Delete account" and "Sign out"                                                                  |
 | `<LocaleMenu/>`             | The language switch                                                                                                                                       |
 | `<WorkspaceMenu/>`          | The workspace switch: select, rename the active one, create; nothing without workspaces ([Workspaces](../guides/workspaces.md))                          |

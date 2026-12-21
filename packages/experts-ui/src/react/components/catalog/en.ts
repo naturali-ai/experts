@@ -52,6 +52,7 @@ export const EN = {
   'experts.chat.send': 'Send',
   'experts.chat.sending': 'Sending…',
   'experts.chat.loading': 'Loading…',
+  'experts.chat.buyCredits': 'Buy credits',
 
   'experts.chat.errors.UNAUTHENTICATED': 'Sign in to chat.',
   'experts.chat.errors.RESOURCE_NOT_FOUND': 'This conversation is not available. Start a new one.',
@@ -64,6 +65,7 @@ export const EN = {
   'experts.chat.errors.GENERATION_FAILED': 'The expert could not answer. Try again.',
   'experts.chat.errors.NETWORK_ERROR':
     'We could not reach the server. Check your connection and try again.',
+  'experts.chat.errors.ACTOR_SPEND_UNPAYABLE': 'You are out of credits.',
   'experts.chat.errors.DEFAULT': 'Something went wrong. Try again.',
 
   'experts.shell.brand': 'Experts',
@@ -264,6 +266,10 @@ export const EN = {
   'experts.workspaces.rename': 'Rename {name}',
   'experts.workspaces.limitReached': 'You have as many workspaces as you can.',
   'experts.workspaces.failed': 'That did not work. Try again.',
+
+  'experts.credits.balance': '{amount} credits',
+  'experts.credits.none': 'No credits',
+  'experts.credits.buy': 'Buy credits',
 } as const;
 
 export type MessageId = keyof typeof EN;

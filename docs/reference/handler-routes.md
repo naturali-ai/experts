@@ -144,6 +144,23 @@ An actor the person does not own is `404 RESOURCE_NOT_FOUND`; signed out is
 `401 UNAUTHENTICATED`; a create at `max` is `409 WORKSPACE_LIMIT_REACHED`; a
 refused naturali call is `502 WORKSPACE_UNAVAILABLE`.
 
+## Credits
+
+With `credits` ([Credits](../guides/credits.md)); `404` without.
+
+| Route          | Does                                                                                      |
+| -------------- | ----------------------------------------------------------------------------------------- |
+| `GET /credits` | The active actor's account, read with its token: `{ credits: { balance, min_balance, frozen } }` |
+
+`balance` and `min_balance` are decimal strings in the ledger's scale;
+`min_balance` is `null` for an unbounded account. `{ credits: null }` when the
+actor reaches no account: none is open, or its token does not carry
+`credits.policyId`. Signed out is `401 UNAUTHENTICATED`; any other refusal is
+relayed with naturali's status and code.
+
+A message the person's account cannot pay is refused by naturali with
+`402 ACTOR_SPEND_UNPAYABLE`, relayed by `POST /chat/sessions/{id}/messages`.
+
 ## Expert errors
 
 | Error                     | When                                                        |

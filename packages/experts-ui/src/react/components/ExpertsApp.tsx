@@ -12,6 +12,7 @@ import { ChatHeader } from './ChatHeader.js';
 import { ChatPage } from './ChatPage.js';
 import { ConnectedServices } from './ConnectedServices.js';
 import { Connections } from './Connections.js';
+import { Credits } from './Credits.js';
 import { ConnectionsLink } from './ConnectionsLink.js';
 import { Data } from './Data.js';
 import { DataLink } from './DataLink.js';
@@ -46,6 +47,11 @@ export type ExpertsAppComponents = ChatPageComponents & {
   /** Opens the person's data; `null` leaves the data page out. */
   DataLink: ComponentType | null;
   SessionList: ComponentType | null;
+  /**
+   * The active actor's balance and the buy link, above the account menu, when
+   * the handler serves credits; `null` leaves it out.
+   */
+  Credits: ComponentType | null;
   AccountMenu: ComponentType<{ children?: ReactNode }> | null;
   /**
    * The account menu's workspace switch, shown when the handler serves
@@ -82,7 +88,7 @@ export type ExpertsAppComponents = ChatPageComponents & {
 
 export type ExpertsAppProps = Pick<
   ExpertsProviderProps,
-  'basePath' | 'onSignedIn' | 'onSignedOut' | 'paths' | 'views'
+  'basePath' | 'onSignedIn' | 'onSignedOut' | 'paths' | 'views' | 'buyCreditsUrl'
 > &
   Pick<LocaleProviderProps, 'locale' | 'initialLocale' | 'onLocaleChange'> & {
   /**
@@ -103,6 +109,7 @@ const DEFAULT_COMPONENTS: ExpertsAppComponents = {
   SessionActions,
   DataLink,
   SessionList,
+  Credits,
   AccountMenu,
   WorkspaceMenu,
   LocaleMenu,
@@ -188,6 +195,7 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
           {parts.SessionActions ? <parts.SessionActions /> : null}
           {parts.DataLink ? <parts.DataLink /> : null}
           {parts.SessionList ? <parts.SessionList /> : null}
+          {parts.Credits ? <parts.Credits /> : null}
           {parts.AccountMenu ? (
             <parts.AccountMenu>
               {parts.WorkspaceMenu ? <parts.WorkspaceMenu /> : null}
@@ -239,6 +247,7 @@ export const ExpertsApp = (props: ExpertsAppProps) => {
         onSignedOut={props.onSignedOut}
         paths={props.paths}
         views={props.views}
+        buyCreditsUrl={props.buyCreditsUrl}
       >
           <Page className={className}>
             <Loading />
