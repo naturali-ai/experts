@@ -26,21 +26,37 @@ const Provider = (props: {
     account.linked_at ? [text.linkedOn(text.formatDate(account.linked_at))] : [],
   );
   const details = linked ? (dates.length ? dates.join(' · ') : text.linked) : text.notLinked;
+  const reconnect = linked && provider.missing_scopes.length > 0;
   return (
     <li className="experts-accounts__provider">
       <div>
         <p className="experts-accounts__name">{provider.name}</p>
         <p className="experts-data__intro">{details}</p>
+        {reconnect ? (
+          <p className="experts-data__notice">{text.needsReconnect(provider.name)}</p>
+        ) : null}
       </div>
       {linked ? (
-        <button
-          type="button"
-          className="experts-link"
-          disabled={props.unlinking}
-          onClick={props.onUnlink}
-        >
-          {props.unlinking ? text.unlinking : text.unlink}
-        </button>
+        <div className="experts-accounts__actions">
+          {reconnect ? (
+            <button
+              type="button"
+              className="experts-button"
+              disabled={props.linking}
+              onClick={props.onLink}
+            >
+              {props.linking ? text.linking : text.reconnect}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="experts-link"
+            disabled={props.unlinking}
+            onClick={props.onUnlink}
+          >
+            {props.unlinking ? text.unlinking : text.unlink}
+          </button>
+        </div>
       ) : (
         <button
           type="button"

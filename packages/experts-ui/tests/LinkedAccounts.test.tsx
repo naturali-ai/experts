@@ -12,9 +12,12 @@ let requests: { call: string; body: unknown }[];
 const signedIn = { status: 200, body: { actor: { id: 'actor_ana', email: 'ana@example.com' } } };
 const noSessions = { status: 200, body: { sessions: [], next_cursor: null } };
 
-const accounts = (linked: { account_id: string; linked_at: string | null }[]) => ({
+const accounts = (
+  linked: { account_id: string; linked_at: string | null }[],
+  missing: string[] = [],
+) => ({
   status: 200,
-  body: { accounts: [{ id: 'discord', name: 'Discord', accounts: linked }] },
+  body: { accounts: [{ id: 'discord', name: 'Discord', accounts: linked, missing_scopes: missing }] },
 });
 
 const discordAccount = { account_id: '1290', linked_at: '2026-12-18T10:00:00.000Z' };
@@ -107,6 +110,38 @@ describe('linked accounts', () => {
     expect(
       await screen.findByText('You sign in with this account, so it cannot be unlinked.'),
     ).toBeTruthy();
+  });
+
+  it('offers to reconnect a linked account missing scopes, keeping Unlink', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', '/accounts');
+    routes['GET accounts'] = [accounts([discordAccount], ['guilds'])];
+    routes['POST accounts/discord/link'] = [
+      { status: 200, body: { authorize_url: 'https://discord.com/oauth2/authorize?state=again' } },
+    ];
+    render(<ExpertsApp />);
+
+    expect(
+      await screen.findByText('Discord asks for new permissions. Reconnect to grant them.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Unlink' })).toBeTruthy();
+    const assign = vi.fn();
+    vi.stubGlobal('location', { href: window.location.href, assign });
+    await user.click(screen.getByRole('button', { name: 'Reconnect' }));
+    await waitFor(() =>
+      expect(assign).toHaveBeenCalledWith('https://discord.com/oauth2/authorize?state=again'),
+    );
+    expect(requests.find((r) => r.call === 'POST accounts/discord/link')?.body).toEqual({
+      next: '/accounts',
+    });
+  });
+
+  it('offers no reconnect for a linked account holding its scopes', async () => {
+    window.history.replaceState(null, '', '/accounts');
+    routes['GET accounts'] = [accounts([discordAccount])];
+    render(<ExpertsApp />);
+    expect(await screen.findByRole('button', { name: 'Unlink' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull();
   });
 
   it('shows how the link ended once, and takes it off the URL', async () => {

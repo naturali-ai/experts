@@ -225,6 +225,8 @@ export const EN = {
   'experts.accounts.linking': 'Opening…',
   'experts.accounts.unlink': 'Unlink',
   'experts.accounts.unlinking': 'Unlinking…',
+  'experts.accounts.needsReconnect': '{provider} asks for new permissions. Reconnect to grant them.',
+  'experts.accounts.reconnect': 'Reconnect',
   'experts.accounts.linkedNow': 'Your {provider} account is linked.',
   'experts.accounts.errors.ACCOUNT_LINK_EXPIRED': 'The link expired. Try again.',
   'experts.accounts.errors.ACCOUNT_LINK_DENIED': 'The account was not linked: access was not allowed.',

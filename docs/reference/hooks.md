@@ -95,7 +95,8 @@ decision node. Both answer `null` once done, or the error.
 | `useAccountLinkResult()` | `{ linked }`, `{ error }` or `null`: the last link's outcome, read once and taken off the URL |
 
 `providers` is empty when the handler offers none. `link` sends the browser to
-the provider, which returns it to the page it started on.
+the provider, which returns it to the page it started on; on a provider with
+`missing_scopes`, it reconnects the linked account.
 
 ## Connected services
 

@@ -83,6 +83,20 @@ as a redirect, and create the client with its client ID and secret:
 | `ACCOUNT_IN_USE`           | Another actor holds the account                         |
 | `ACCOUNT_LINK_UNAVAILABLE` | naturali refused a call; the handler logs it            |
 
+## Reconnecting
+
+When an app adds scopes to a provider's OAuth client, a connection authorized
+before keeps the scopes it was granted. `GET accounts` names the scopes the
+client requests that the person's connection lacks in `missing_scopes`, and
+`<LinkedAccounts/>` offers **Reconnect** for that account, also for the
+account the person signs in with.
+
+Reconnect runs [Linking](#linking) again. naturali restarts the actor's own
+connection through the client, which keeps its tokens until the provider
+returns, then holds the scopes granted; the identity and the addresses are
+already the actor's, so they stay as they are
+([One connection per actor and client](https://naturali.ai/docs/modules/oauth-connections#one-connection-per-actor-and-client)).
+
 ## Unlinking
 
 `accounts/{provider}/unlink` releases each address bound to the person's
@@ -95,7 +109,7 @@ an actor keeps one identity at least.
 
 Beyond [the handler's](handler.md#the-keys-permissions), a key bounded by
 policies needs `oauth-connections:CreateOauthConnection`,
-`oauth-connections:ListOauthConnections`,
+`oauth-connections:ListOauthConnections`, `oauth-clients:GetOauthClient`,
 `oauth-connections:DeleteOauthConnection`, `actors:ListActorIdentities`,
 `actors:LinkActorIdentity`, `actors:UnlinkActorIdentity`,
 `channels:GetAddress` and `channels:SetAddress`.

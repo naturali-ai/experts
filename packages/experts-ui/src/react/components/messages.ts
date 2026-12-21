@@ -252,6 +252,10 @@ export type LinkedAccountsMessages = {
   linking: string;
   unlink: string;
   unlinking: string;
+  /** A linked account whose connection lacks scopes the app requests. */
+  needsReconnect: (provider: string) => string;
+  /** Authorizes a linked account again, keeping the link. */
+  reconnect: string;
   /** After the provider returned with the account linked. */
   linkedNow: (provider: string) => string;
   /** Why a link did not complete, by `account_error`. */

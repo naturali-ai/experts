@@ -13,6 +13,11 @@ export type AccountProviderView = {
   name: string;
   /** Empty until the person links an account. */
   accounts: LinkedAccountView[];
+  /**
+   * The scopes the provider's OAuth client requests that the person's
+   * connection was not granted; linking again grants them.
+   */
+  missing_scopes: string[];
 };
 
 /**

@@ -2176,9 +2176,26 @@ describe('linked accounts', () => {
     expect(() => withDiscord({ accounts: [{ ...discord, oauthClientId: '' }] })).toThrow(/oauthClientId/);
   });
 
+  const CLIENT = `${NATURALI}/oauth-clients/${OAUTH_CLIENT_ID}`;
+  const CONNECTIONS = `${NATURALI}/oauth-connections?actor_id=actor_ana&oauth_client_id=${OAUTH_CLIENT_ID}&limit=100`;
+  const client = (scopes: string[]) => reply(200, { id: OAUTH_CLIENT_ID, scopes });
+  const connections = (...scopes: string[][]) =>
+    reply(200, {
+      data: scopes.map((granted, index) => ({
+        id: `oauthc_${index + 1}`,
+        status: 'connected',
+        scopes: granted,
+      })),
+      next_cursor: null,
+    });
+
   it('lists the providers and the accounts the person linked, read with the project key', async () => {
     const { cookie, handler } = await signedIn();
-    replies.push(identities('email:ana@example.com', 'discord:1290'));
+    replies.push(
+      identities('email:ana@example.com', 'discord:1290'),
+      client(['identify', 'guilds']),
+      connections(['guilds', 'identify']),
+    );
     const response = await handler.handler(get('accounts', cookie));
     expect(await response.json()).toEqual({
       accounts: [
@@ -2186,17 +2203,72 @@ describe('linked accounts', () => {
           id: 'discord',
           name: 'Discord',
           accounts: [{ account_id: '1290', linked_at: '2026-12-18T10:00:00.000Z' }],
+          missing_scopes: [],
         },
       ],
     });
-    expect(calls).toEqual([
-      {
-        url: `${NATURALI}/actors/actor_ana/identities?limit=100`,
+    expect(calls).toEqual(
+      [`${NATURALI}/actors/actor_ana/identities?limit=100`, CLIENT, CONNECTIONS].map((url) => ({
+        url,
         method: 'GET',
         authorization: `Bearer ${API_KEY}`,
         body: undefined,
-      },
-    ]);
+      })),
+    );
+  });
+
+  it('names the scopes the client requests that the linked account’s connection lacks', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(
+      identities('discord:1290'),
+      client(['identify', 'guilds', 'messages.read']),
+      connections(['identify']),
+    );
+    const response = await handler.handler(get('accounts', cookie));
+    expect(await response.json()).toMatchObject({
+      accounts: [{ id: 'discord', missing_scopes: ['guilds', 'messages.read'] }],
+    });
+  });
+
+  it('reads no client or connection for a provider with nothing linked', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(identities('email:ana@example.com'));
+    const response = await handler.handler(get('accounts', cookie));
+    expect(await response.json()).toEqual({
+      accounts: [{ id: 'discord', name: 'Discord', accounts: [], missing_scopes: [] }],
+    });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('answers 502 when the client or its connections cannot be read', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(identities('discord:1290'), refusal(500, 'INTERNAL_ERROR'));
+    const clientFailed = await handler.handler(get('accounts', cookie));
+    expect(clientFailed.status).toBe(502);
+    expect(await clientFailed.json()).toMatchObject({ error: { code: 'ACCOUNT_LINK_UNAVAILABLE' } });
+    replies.push(identities('discord:1290'), client(['identify']), refusal(500, 'INTERNAL_ERROR'));
+    const connectionsFailed = await handler.handler(get('accounts', cookie));
+    expect(connectionsFailed.status).toBe(502);
+  });
+
+  it('reconnects the account the person signs in with on its own connection, keeping the link', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(reply(200, { id: 'oauthc_1', status: 'connected', authorize_url: AUTHORIZE_URL }));
+    const started = await handler.handler(post('accounts/discord/link', { next: '/accounts' }, cookie));
+    expect(await started.json()).toEqual({ authorize_url: AUTHORIZE_URL });
+    expect(calls[0]?.body).toMatchObject({ oauth_client_id: OAUTH_CLIENT_ID, actor_id: 'actor_ana', link: true });
+    const flowCookie = (started.headers.getSetCookie()[0] ?? '').split(';')[0] ?? '';
+    const returnUrl = new URL((calls[0]?.body as { return_url: string }).return_url);
+    calls = [];
+    replies.push(
+      identities('discord:1290'),
+      reply(200, { identifier: 'discord:dm:1290', actor_id: 'actor_ana' }),
+    );
+    const response = await handler.handler(
+      back(returnUrl, { status: 'connected', oauth_connection_id: 'oauthc_1' }, `${cookie}; ${flowCookie}`),
+    );
+    expect(response.headers.get('location')).toBe('/accounts?account_linked=discord');
+    expect(calls.map((call) => call.method)).toEqual(['GET', 'GET']);
   });
 
   it('answers 401 signed out, calling nothing', async () => {

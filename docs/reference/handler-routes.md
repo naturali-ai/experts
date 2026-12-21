@@ -99,12 +99,16 @@ A client is `{ id, name, connected_at, last_used_at }`; another person's is
 With `accounts` ([Linked accounts](../guides/linked-accounts.md)); `404`
 without.
 
-| Route                                       | Does                                                                         |
-| ------------------------------------------- | ---------------------------------------------------------------------------- |
-| `GET /accounts`                             | `{ accounts: [{ id, name, accounts: [{ account_id, linked_at }] }] }`        |
-| `POST /accounts/{provider}/link`            | `{ next }`: sets the flow cookie and answers `{ authorize_url }`             |
-| `GET /accounts/{provider}/link/callback`    | naturali's return: binds the addresses, back to `next` with the outcome      |
-| `POST /accounts/{provider}/unlink`          | Releases the addresses and unlinks the person's accounts at the provider     |
+| Route                                    | Does                                                                                  |
+| ---------------------------------------- | ------------------------------------------------------------------------------------- |
+| `GET /accounts`                          | `{ accounts: [{ id, name, accounts: [{ account_id, linked_at }], missing_scopes }] }` |
+| `POST /accounts/{provider}/link`         | `{ next }`: sets the flow cookie and answers `{ authorize_url }`                      |
+| `GET /accounts/{provider}/link/callback` | naturali's return: binds the addresses, back to `next` with the outcome               |
+| `POST /accounts/{provider}/unlink`       | Releases the addresses and unlinks the person's accounts at the provider              |
+
+`missing_scopes` names the scopes the provider's OAuth client requests that
+the person's connection was not granted; `POST /accounts/{provider}/link` on a
+linked account reconnects it.
 
 A provider the handler does not serve is `404`. Unlinking the account the
 person signs in with is `409 ACCOUNT_SIGN_IN_ONLY`; a refused naturali call
