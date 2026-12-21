@@ -27,8 +27,8 @@ there, and no other. The handler takes no option for it:
 - **The balance**, in the sidebar above the account menu (`Credits` slot):
   `12.50 credits`, formatted in the person's language with every decimal the
   ledger keeps, and "Buy credits" linking to `buyCreditsUrl`. With
-  [workspaces](workspaces.md), it is the active workspace's. It is read again
-  after each message and each workspace switch.
+  [profiles](profiles.md), it is the active profile's. It is read again
+  after each message and each profile switch.
 - **No credits**, when the person has no account open yet.
 - **The refusal.** naturali refuses a turn the account cannot pay with
   `402 ACTOR_SPEND_UNPAYABLE`. The chat shows "You are out of credits." and,

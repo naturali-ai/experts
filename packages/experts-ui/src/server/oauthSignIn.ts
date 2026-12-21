@@ -196,7 +196,7 @@ export const createOauthSignIn = (args: {
     try {
       await args.onSignIn({
         actorId: actors.person.actorId,
-        created: verified.value.created && !actors.workspace,
+        created: verified.value.created && !actors.profile,
         method: provider.id,
         email: profile.email,
         profile,

@@ -28,8 +28,8 @@ export const { GET, POST } = experts;
 | `onDeleteAccount` | Runs when a person deletes their account, before naturali deletes it ([below](#deleting-an-account)) |
 | `accounts`      | Accounts a person links at other providers ([Linked accounts](linked-accounts.md)) |
 | `services`      | Services a person connects their account at ([Connected services](connected-services.md)) |
-| `workspaces`    | Several actors a person works as, one at a time ([Workspaces](workspaces.md)) |
-| `onWorkspaceCreated` | Runs after a workspace's actor is created ([Workspaces](workspaces.md#hooks-and-session)) |
+| `profiles`    | Several actors a person works as, one at a time ([Profiles](profiles.md)) |
+| `onProfileCreated` | Runs after a profile's actor is created ([Profiles](profiles.md#hooks-and-session)) |
 | `basePath`      | Where it is mounted; default `/api/experts`                 |
 | `publicUrl`     | The origin people reach the app at; default `request.url`'s |
 | `audience`      | The access token's `aud`; default `https://api.naturali.ai` |
@@ -67,7 +67,7 @@ minute.
 | Deleting the person's actor                              | The project key           |
 | Linking accounts and binding their addresses             | The project key           |
 | Connecting and disconnecting services                    | The project key           |
-| Creating, renaming and selecting workspaces              | The project key           |
+| Creating, renaming and selecting profiles              | The project key           |
 | The chat, the person's cases and decisions, MCP consent  | The person's access token |
 | The person's credits                                     | The person's access token |
 
@@ -89,12 +89,12 @@ must allow the actor policy. With `accounts`, it needs those of
 [Linked accounts](linked-accounts.md#the-keys-permissions) as well; with
 `services`, those of
 [Connected services](connected-services.md#the-keys-permissions); with
-`workspaces`, those of [Workspaces](workspaces.md#the-keys-permissions).
+`profiles`, those of [Profiles](profiles.md#the-keys-permissions).
 
 ## Deleting an account
 
 `POST /account/delete` deletes the signed-in person's account, in order (with
-[workspaces](workspaces.md), steps 1 and 2 run for each workspace, then for the
+[profiles](profiles.md), steps 1 and 2 run for each profile, then for the
 person's own actor):
 
 1. `onDeleteAccount({ actorId })`, for what the app keeps for the person
@@ -120,6 +120,6 @@ const experts = createExpertsHandler({
 `experts.getSession(request)` answers the signed-in person, or none; call it
 in `proxy.ts` to guard a route on the server. `actorId` is the actor the
 person works as and `personActorId` their own; they differ only in another
-[workspace](workspaces.md).
+[profile](profiles.md).
 
 Every route it serves: [Handler routes](../reference/handler-routes.md).

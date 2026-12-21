@@ -153,11 +153,11 @@ describe('allowing an AI client', () => {
   });
 });
 
-describe('with workspaces', () => {
-  const workspaces = {
+describe('with profiles', () => {
+  const profiles = {
     status: 200,
     body: {
-      workspaces: [
+      profiles: [
         { id: 'actor_ana', name: 'Ana', primary: true, accounts: [] },
         { id: 'actor_brand', name: 'Brand', primary: false, accounts: [] },
       ],
@@ -166,10 +166,10 @@ describe('with workspaces', () => {
     },
   };
 
-  it('ticks the active workspace and connects every one ticked', async () => {
+  it('ticks the active profile and connects every one ticked', async () => {
     const user = userEvent.setup();
     routes['GET session'] = [signedIn];
-    routes['GET workspaces'] = [workspaces];
+    routes['GET profiles'] = [profiles];
     routes[`GET mcp/consent/${REQUEST_ID}`] = [consent];
     routes[`POST mcp/consent/${REQUEST_ID}/approve`] = [
       { status: 200, body: { redirect_url: 'https://mcp.example/resume' } },
@@ -182,21 +182,21 @@ describe('with workspaces', () => {
     await user.click(ana);
     await user.click(screen.getByRole('button', { name: 'Allow' }));
     expect(bodies[`POST mcp/consent/${REQUEST_ID}/approve`]).toEqual({
-      workspace_ids: ['actor_ana', 'actor_brand'],
+      profile_ids: ['actor_ana', 'actor_brand'],
     });
   });
 
-  it('allows nothing with no workspace ticked', async () => {
+  it('allows nothing with no profile ticked', async () => {
     const user = userEvent.setup();
     routes['GET session'] = [signedIn];
-    routes['GET workspaces'] = [workspaces];
+    routes['GET profiles'] = [profiles];
     routes[`GET mcp/consent/${REQUEST_ID}`] = [consent];
     renderConsent();
     await user.click(await screen.findByRole('checkbox', { name: 'Brand' }));
     expect(screen.getByRole('button', { name: 'Allow' })).toHaveProperty('disabled', true);
   });
 
-  it('without workspaces, shows no checkbox and sends no list', async () => {
+  it('without profiles, shows no checkbox and sends no list', async () => {
     const user = userEvent.setup();
     routes['GET session'] = [signedIn];
     routes[`GET mcp/consent/${REQUEST_ID}`] = [consent];

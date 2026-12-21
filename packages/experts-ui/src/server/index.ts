@@ -10,5 +10,5 @@ export type { ServiceProvider } from './services.js';
 export type { SessionResult } from './session.js';
 export type { SignInEvent, SignInProvider } from './oauthSignIn.js';
 export type { SignInProfile } from './naturali.js';
-export type { WorkspaceCreatedEvent, WorkspacesConfig } from './workspaces.js';
+export type { ProfileCreatedEvent, ProfilesConfig } from './profiles.js';
 export { readLocale } from './locale.js';

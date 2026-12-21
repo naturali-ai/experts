@@ -20,11 +20,11 @@ import type { Refusal } from './sdk.js';
 import { createSessionStore, type SessionResult } from './session.js';
 import { eventStream, relayTurn } from './stream.js';
 import {
-  createWorkspaces,
-  validateWorkspaces,
-  type WorkspaceCreatedEvent,
-  type WorkspacesConfig,
-} from './workspaces.js';
+  createProfiles,
+  validateProfiles,
+  type ProfileCreatedEvent,
+  type ProfilesConfig,
+} from './profiles.js';
 
 const NATURALI_API_AUDIENCE = 'https://api.naturali.ai';
 
@@ -90,21 +90,21 @@ export type ExpertsConfig = {
   onDeleteAccount?: (event: DeleteAccountEvent) => Promise<void>;
   /**
    * Lets a signed-in person own more actors of the project, their
-   * workspaces, and work as one at a time. Default: off, one actor a person.
+   * profiles, and work as one at a time. Default: off, one actor a person.
    */
-  workspaces?: WorkspacesConfig;
+  profiles?: ProfilesConfig;
   /**
-   * Runs after a workspace actor is created and tagged as the person's, before
+   * Runs after a profile actor is created and tagged as the person's, before
    * the browser hears of it: what the app provisions per actor. A throw
    * deletes the actor and refuses the creation.
    */
-  onWorkspaceCreated?: (event: WorkspaceCreatedEvent) => Promise<void>;
+  onProfileCreated?: (event: ProfileCreatedEvent) => Promise<void>;
 };
 
 export type DeleteAccountEvent = { actorId: string };
 
 export type Actor = {
-  /** The active workspace's actor; the person's own without workspaces. */
+  /** The active profile's actor; the person's own without profiles. */
   actorId: string;
   accessToken: string;
   /** The signed-in person's own actor. */
@@ -269,14 +269,14 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   const secureCookie = config.secureCookie ?? true;
   const onSignIn = config.onSignIn ?? (async () => {});
   const onDeleteAccount = config.onDeleteAccount ?? (async () => {});
-  const workspacesMax = validateWorkspaces(config.workspaces);
+  const profilesMax = validateProfiles(config.profiles);
   const naturali = createNaturali({ apiKey: config.apiKey, projectId: config.projectId });
   const sessions = createSessionStore({
     secret: config.sessionSecret,
     cookieName,
     secureCookie,
     naturali,
-    workspaces: workspacesMax !== null,
+    profiles: profilesMax !== null,
   });
 
   // Read once per process; a failed read is not kept, so the next request retries.
@@ -316,15 +316,15 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     return withCookie(response, session.setCookie);
   };
 
-  const workspaces = createWorkspaces({
-    max: workspacesMax,
+  const profiles = createProfiles({
+    max: profilesMax,
     naturali,
     expert,
     audience,
     accountProviders: [...new Set([...accountProviders, ...providers].map((item) => item.id))],
-    onWorkspaceCreated: config.onWorkspaceCreated ?? (async () => {}),
+    onProfileCreated: config.onProfileCreated ?? (async () => {}),
     getSession: sessions.getSession,
-    selectWorkspace: sessions.selectWorkspace,
+    selectProfile: sessions.selectProfile,
     withActor,
     readJson,
   });
@@ -355,12 +355,12 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       policyIds: [ids.actorPolicyId],
     });
     if (!verified.ok) return relay(verified.refusal);
-    const actors = await workspaces.land(verified.value);
+    const actors = await profiles.land(verified.value);
     if (!actors) return signInUnavailable();
     try {
       await onSignIn({
         actorId: actors.person.actorId,
-        created: verified.value.created && !actors.workspace,
+        created: verified.value.created && !actors.profile,
         method: 'email',
         email,
         profile: null,
@@ -393,7 +393,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     naturali,
     expert,
     sessionCookie: sessions.sessionCookie,
-    land: workspaces.land,
+    land: profiles.land,
     onSignIn,
     signedIn: (providerId, actorId, accountId) => accountSignedIn(providerId, actorId, accountId),
   });
@@ -434,11 +434,11 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       );
     }
     const kept = (response: Response) => withCookie(response, session.setCookie);
-    // The person's workspaces go with them, their own actor last.
-    const owned = await workspaces.ownedIds(session.personActorId);
+    // The person's profiles go with them, their own actor last.
+    const owned = await profiles.ownedIds(session.personActorId);
     if (!owned.ok) {
       console.error(
-        `experts-ui: the workspaces could not be listed (${owned.refusal.status} ${owned.refusal.code})`,
+        `experts-ui: the profiles could not be listed (${owned.refusal.status} ${owned.refusal.code})`,
       );
       return kept(deletionUnavailable());
     }
@@ -579,7 +579,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     'sign-out': { POST: signOut },
     'account/delete': { POST: deleteAccount },
     session: { GET: readSession },
-    ...workspaces.routes,
+    ...profiles.routes,
     ...chatRoutes,
     ...createDataRoutes({
       naturali,
@@ -608,8 +608,8 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       consent: createConsent({ projectId: config.projectId }),
       expert,
       withActor,
-      workspaceTokens: workspaces.tokensFor,
-      workspacesMax: workspacesMax ?? 1,
+      profileTokens: profiles.tokensFor,
+      profilesMax: profilesMax ?? 1,
       readJson,
     }),
   };
@@ -633,7 +633,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     return null;
   };
 
-  /** Serves every route under `basePath`; mount it for GET and POST, and PATCH with `workspaces`. */
+  /** Serves every route under `basePath`; mount it for GET and POST, and PATCH with `profiles`. */
   const handler = async (request: Request): Promise<Response> => {
     const { pathname } = new URL(request.url);
     const matched = pathname.startsWith(`${basePath}/`)
