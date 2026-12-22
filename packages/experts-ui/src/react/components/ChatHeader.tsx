@@ -1,6 +1,7 @@
 'use client';
 
 import { useExperts } from '../hooks.js';
+import { isListed } from '../views.js';
 import { DetailsIcon, PanelIcon } from './icons.js';
 import type { ChatMessages, ShellMessages } from './messages.js';
 import { useChatParts } from './parts.js';
@@ -25,7 +26,7 @@ export const ChatHeader = (props: ChatHeaderProps) => {
   const title = sessionId ? (session?.name ?? text.title) : text.newTitle;
   const details = parts.SessionDetails !== null;
   const detailsShown = experts.detailsOpen && !sidePanel;
-  const panels = parts.SidePanel !== null && experts.views.some((view) => view.panel);
+  const panels = parts.SidePanel !== null && experts.views.some(isListed);
   const className = ['experts-chat__header', props.className].filter(Boolean).join(' ');
 
   return (

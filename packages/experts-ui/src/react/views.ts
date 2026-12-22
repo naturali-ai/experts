@@ -147,6 +147,19 @@ export const parseViewParams = (view: ExpertsView, params: ViewParams): ViewPara
   return view.parse ? view.parse(own) : own;
 };
 
+/**
+ * Whether the side panel's list offers the view: it has a panel, and its
+ * `parse` takes no params. One that throws without them needs them too.
+ */
+export const isListed = (view: ExpertsView): boolean => {
+  if (!view.panel) return false;
+  try {
+    return parseViewParams(view, {}) !== null;
+  } catch {
+    return false;
+  }
+};
+
 /** The view's name with `params`: its `label`, or its title. */
 export const viewLabel = (view: ExpertsView, params: ViewParams): string =>
   view.label?.({ ...params }) || view.title;

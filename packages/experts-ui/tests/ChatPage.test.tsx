@@ -3,7 +3,9 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  DatasetVisualization,
   ExpertsApp,
+  sampleDefaults,
   useExperts,
   type ChatMessage,
   type ExpertsView,
@@ -213,6 +215,84 @@ describe('the chat page', () => {
 
     await user.click(screen.getByRole('button', { name: 'Bad' }));
     expect(screen.getByRole('complementary', { name: 'Panels' })).toBeTruthy();
+  });
+
+  describe('a view that needs params', () => {
+    // As a dataset version: named by its URL only, with nothing to show without one.
+    const datasetView: ExpertsView = {
+      id: 'dataset',
+      title: 'Dataset version',
+      path: '/datasets/:dataset/versions/:version',
+      panel: () => (
+        <DatasetVisualization
+          kind="sample"
+          status="ready"
+          data={{ columns: [{ name: 'region', type: 'text' }], rows: [['Norte']], tail: [], total: 1 }}
+          settings={sampleDefaults}
+          onSettingsChange={() => {}}
+        />
+      ),
+      page: () => <p>The version's page.</p>,
+      parse: ({ dataset, version }) =>
+        /^d_\d+$/.test(dataset ?? '') && /^\d+$/.test(version ?? '')
+          ? { dataset: dataset!, version: version! }
+          : null,
+    };
+    const url = `${window.location.origin}/datasets/d_1/versions/2`;
+
+    it('opens from its chip in a message, with a link to its page', async () => {
+      const user = userEvent.setup();
+      openSession([{ id: 'doc_1', role: 'assistant', content: `Here it is: ${url}` }]);
+      render(<ExpertsApp views={[datasetView]} />);
+
+      await user.click(await screen.findByRole('link', { name: 'Dataset version' }));
+      const panel = screen.getByRole('complementary', { name: 'Dataset version' });
+      expect(within(panel).getByRole('table')).toBeTruthy();
+      expect(within(panel).getByText('Norte')).toBeTruthy();
+      expect(
+        within(panel).getByRole('link', { name: 'Open full page' }).getAttribute('href'),
+      ).toBe('/datasets/d_1/versions/2');
+      expect(window.location.pathname).toBe('/');
+    });
+
+    it('is not in the list of panels', async () => {
+      const user = userEvent.setup();
+      openSession([]);
+      render(<ExpertsApp views={[datasetView, notesPanel]} />);
+      await screen.findByText('Ask anything to start.');
+
+      await user.click(screen.getByRole('button', { name: 'Open a panel' }));
+      const list = screen.getByRole('complementary', { name: 'Panels' });
+      const items = within(within(list).getByRole('list')).getAllByRole('button');
+      expect(items.map((item) => item.textContent)).toEqual(['Notes']);
+    });
+
+    it('leaves out the buttons that open the list when no other view has a panel', async () => {
+      const user = userEvent.setup();
+      openSession([{ id: 'doc_1', role: 'assistant', content: `Here it is: ${url}` }]);
+      render(<ExpertsApp views={[datasetView]} />);
+
+      const chip = await screen.findByRole('link', { name: 'Dataset version' });
+      expect(screen.queryByRole('button', { name: 'Open a panel' })).toBeNull();
+      await user.click(chip);
+      expect(screen.getByRole('complementary', { name: 'Dataset version' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Open a panel' })).toBeNull();
+    });
+
+    it('is not in the list when its parse throws without them', async () => {
+      const user = userEvent.setup();
+      openSession([]);
+      const careless: ExpertsView = {
+        ...datasetView,
+        parse: (params) => (params.dataset!.startsWith('d_') ? params : null),
+      };
+      render(<ExpertsApp views={[careless, notesPanel]} />);
+      await screen.findByText('Ask anything to start.');
+
+      await user.click(screen.getByRole('button', { name: 'Open a panel' }));
+      expect(screen.queryByRole('button', { name: 'Dataset version' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Notes' })).toBeTruthy();
+    });
   });
 
   describe('the full-page link', () => {

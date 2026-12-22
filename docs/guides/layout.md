@@ -154,7 +154,7 @@ names the conversation and holds the actions on the page itself.
 
 - **Default:** the open conversation's name ("New conversation" before the
   first message); "New conversation" while one is open; the details button;
-  and, while the side panel is closed and a view has a panel, the button that
+  and, while the side panel is closed and its list has a view, the button that
   opens it (hidden, not removed, while it is open, so focus can come back to
   it).
 - **Use it** to add actions on the open conversation. Read `session` for its
@@ -279,13 +279,13 @@ the page, outside the chat's header, and the person resizes it by dragging
 its edge. It hides `SessionDetails` while open.
 
 What it shows is the `panel` of one of the app's [views](#views). Open
-without a view, it lists the views that have a panel so the person picks
-one. Closed, it takes no space. When no view has a panel, there is no side
-panel.
+without a view, it lists the views whose panel opens without params so the
+person picks one. Closed, it takes no space. When no view has a panel, there
+is no side panel.
 
 - **Default:** a bar with the view's title; "Open full page" when the view
-  also has a page; the button that lists the views and the one that closes
-  it; below it, the view's panel.
+  also has a page; the button that lists the views, when the list has one, and
+  the one that closes it; below it, the view's panel.
 - **Use it** to change the side panel's frame. To add content, add a view.
 - **`null`** leaves the side panel out, whatever `views` holds.
 - **Width:** starts at `--experts-side-panel-width`. The person drags the
@@ -353,8 +353,12 @@ const runsView: ExpertsView = {
 | `parse` | Optional: checks the params and returns them, normalized if you like, or `null` to reject them      |
 
 A view has a `panel`, a `page` or both, as two components: the side panel
-renders `panel`, the page renders `page`. Only views with a `panel` are in the
-side panel's list.
+renders `panel`, the page renders `page`.
+
+**In the side panel's list** are the views with a `panel` whose `parse` accepts
+no params (the list calls it with `{}`). A view that needs them, such as one
+project's runs, opens from a [view link](#view-links) or
+`openPanel(id, params)`.
 
 **Params, not data.** A view's components get only `params`, a
 `Record<string, string>`: what names the resource, such as a project's id,
