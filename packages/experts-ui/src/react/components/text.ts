@@ -63,6 +63,12 @@ export const chatText = ({ t }: Catalog): ChatMessages => ({
   sending: t('experts.chat.sending'),
   loading: t('experts.chat.loading'),
   buyCredits: t('experts.chat.buyCredits'),
+  citation: (number, source) => t('experts.chat.citation', { number: String(number), source }),
+  citationSource: t('experts.chat.citationSource'),
+  citationPages: (page, pageEnd) =>
+    pageEnd !== null && pageEnd !== page
+      ? t('experts.chat.citationPageRange', { page: String(page), pageEnd: String(pageEnd) })
+      : t('experts.chat.citationPage', { page: String(page) }),
 });
 
 export const shellText = ({ t, locale }: Catalog): ShellMessages => {

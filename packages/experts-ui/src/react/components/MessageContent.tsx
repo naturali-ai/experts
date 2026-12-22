@@ -1,8 +1,8 @@
 'use client';
 
 import type { ChatMessage } from '../useChat.js';
+import { MessageMarkdown } from './MessageMarkdown.js';
 import { RichText } from './RichText.js';
-import { MessageText } from './ViewLink.js';
 
 export type MessageContentProps = {
   message: ChatMessage;
@@ -11,13 +11,16 @@ export type MessageContentProps = {
 };
 
 /**
- * A message's text, with its `**bold**` runs in bold. In the assistant's
- * messages, each URL of a view's page on the app's origin is a chip that opens
- * the view; the person's messages stay text.
+ * One message's content: the assistant's is Markdown (`<MessageMarkdown/>`);
+ * the person's stays text, with its `**bold**` runs in bold.
  */
 export const MessageContent = (props: MessageContentProps) =>
   props.message.role === 'assistant' ? (
-    <MessageText text={props.message.content} streaming={props.streaming} />
+    <MessageMarkdown
+      text={props.message.content}
+      streaming={props.streaming}
+      citations={props.message.citations}
+    />
   ) : (
     <RichText text={props.message.content} />
   );

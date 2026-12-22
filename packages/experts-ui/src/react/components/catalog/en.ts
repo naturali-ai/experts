@@ -53,6 +53,10 @@ export const EN = {
   'experts.chat.sending': 'Sending…',
   'experts.chat.loading': 'Loading…',
   'experts.chat.buyCredits': 'Buy credits',
+  'experts.chat.citation': 'Source {number}: {source}',
+  'experts.chat.citationSource': 'Source',
+  'experts.chat.citationPage': 'p. {page}',
+  'experts.chat.citationPageRange': 'pp. {page}–{pageEnd}',
 
   'experts.chat.errors.UNAUTHENTICATED': 'Sign in to chat.',
   'experts.chat.errors.RESOURCE_NOT_FOUND': 'This conversation is not available. Start a new one.',

@@ -12,6 +12,11 @@ export type ExpertsView = {
   id: string;
   /** In the side panel's bar and the list of views. */
   title: string;
+  /**
+   * Names what the view shows with `params`, such as a project's name, in the
+   * chat's chips; the title when it answers nothing.
+   */
+  label?: (params: ViewParams) => string | null | undefined;
   /** In the list of views. */
   icon?: ReactNode;
   /**
@@ -141,6 +146,10 @@ export const parseViewParams = (view: ExpertsView, params: ViewParams): ViewPara
   const own = { ...params };
   return view.parse ? view.parse(own) : own;
 };
+
+/** The view's name with `params`: its `label`, or its title. */
+export const viewLabel = (view: ExpertsView, params: ViewParams): string =>
+  view.label?.({ ...params }) || view.title;
 
 /**
  * The URL of the view's page with `params`: the path's parameters filled

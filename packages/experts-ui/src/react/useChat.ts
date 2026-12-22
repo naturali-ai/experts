@@ -1,12 +1,19 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { MessageCitation } from '../shared/citations.js';
 import { callExperts, streamExperts, type ExpertsError } from './api.js';
 import type { SessionSummary } from './sessions.js';
 
 export type ChatStatus = 'loading' | 'ready' | 'unavailable';
 
-export type ChatMessage = { id: string; role: 'user' | 'assistant'; content: string };
+export type ChatMessage = {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  /** What an answer quotes from its sources. */
+  citations?: MessageCitation[];
+};
 
 export type UseChatOptions = {
   /** Where `createExpertsHandler` is mounted. Default `/api/experts`. */

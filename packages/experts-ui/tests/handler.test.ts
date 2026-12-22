@@ -715,6 +715,70 @@ describe('chat', () => {
     ]);
   });
 
+  it('answers what a message cites, its sources named once with the project key', async () => {
+    const { cookie, handler } = await signedIn();
+    const citation = (over: Record<string, unknown>) => ({
+      origin: 'retrieval',
+      document_id: 'doc_guide',
+      file_id: null,
+      page: 3,
+      page_end: 4,
+      quoted_text: 'at most 40 mg',
+      source_span: { start: 0, end: 13 },
+      answer_span: { start: 4, end: 9 },
+      ...over,
+    });
+    const history = {
+      data: [
+        {
+          document_id: 'doc_2',
+          role: 'assistant',
+          content: 'Up to 40 mg.',
+          citations: [
+            citation({}),
+            citation({ document_id: null, file_id: 'file_1', page: null, page_end: null }),
+            citation({ answer_span: null }),
+          ],
+        },
+        { document_id: 'doc_3', role: 'assistant', content: 'Yes.', citations: null },
+      ],
+      next_cursor: null,
+    };
+    replies.push(
+      reply(200, sessionRecord()),
+      reply(200, history),
+      reply(200, { id: 'doc_guide', filename: 'guide.pdf', title: 'Pricing guide' }),
+      refusal(403, 'FORBIDDEN'),
+      reply(200, sessionRecord()),
+      reply(200, history),
+      refusal(403, 'FORBIDDEN'),
+    );
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const read = async () =>
+      (await handler.handler(get('chat/sessions/sess_ana/messages', cookie))).json();
+    const quoted = { start: 4, end: 9, quote: 'at most 40 mg' };
+    const expected = {
+      messages: [
+        {
+          id: 'doc_2',
+          role: 'assistant',
+          content: 'Up to 40 mg.',
+          citations: [
+            { ...quoted, page: 3, page_end: 4, source_name: 'Pricing guide' },
+            { ...quoted, page: null, page_end: null, source_name: null },
+          ],
+        },
+        { id: 'doc_3', role: 'assistant', content: 'Yes.' },
+      ],
+    };
+    expect(await read()).toEqual(expected);
+    expect(await read()).toEqual(expected);
+    const named = calls.filter((call) => call.url === `${NATURALI}/documents/doc_guide`);
+    expect(named).toHaveLength(1);
+    expect(named[0]!.authorization).not.toBe(ACTOR_TOKEN);
+    errors.mockRestore();
+  });
+
   it('renders the text deltas once, not a step’s text as well', async () => {
     const { cookie, handler } = await signedIn();
     replies.push(

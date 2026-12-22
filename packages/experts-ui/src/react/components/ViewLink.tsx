@@ -1,15 +1,15 @@
 'use client';
 
-import { Fragment, useSyncExternalStore, type MouseEvent } from 'react';
+import { Fragment, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { useOptionalExperts } from '../hooks.js';
 import { matchViewUrl, splitMessage } from '../messageLinks.js';
-import type { CompiledView } from '../views.js';
+import { viewLabel, type CompiledView } from '../views.js';
 
 const subscribeNothing = () => () => {};
 
 // `false` on the server and in the render that hydrates it, `true` after; so
 // both render the same text and links turn into chips once on the client.
-const useMounted = () =>
+export const useMounted = () =>
   useSyncExternalStore(
     subscribeNothing,
     () => true,
@@ -28,24 +28,30 @@ const plainClick = (event: MouseEvent) =>
 export type ViewLinkProps = {
   /** An absolute URL, as the message wrote it. */
   url: string;
+  /** The chip's name; default the view's `label`, then its title. */
+  label?: string;
+  /** Rendered when the URL is no view's page; default the URL as text. */
+  fallback?: ReactNode;
 };
 
 /**
- * A URL in a message: a chip with the view's icon and title when it is a
- * view's page on the app's own origin, or the URL as text otherwise (and on
- * the server). A plain click opens the view in the side panel when it has a
+ * A URL in a message: a chip with the view's icon and name when it is a
+ * view's page on the app's own origin, or `fallback` otherwise (and on the
+ * server). A plain click opens the view in the side panel when it has a
  * panel, or goes to its page; any other click is the browser's.
  */
 export const ViewLink = (props: ViewLinkProps) => {
   const experts = useOptionalExperts();
   const mounted = useMounted();
-  if (!experts || !mounted) return <>{props.url}</>;
+  const fallback = <>{props.fallback ?? props.url}</>;
+  if (!experts || !mounted) return fallback;
   // The provider's views are compiled.
   const views = experts.views as CompiledView[];
   const match = matchViewUrl(views, props.url, window.location.origin);
-  if (!match) return <>{props.url}</>;
+  if (!match) return fallback;
   const { view, params } = match;
   const href = experts.viewHref(view.id, params) ?? props.url;
+  const name = props.label || viewLabel(view, params);
   return (
     <a
       href={href}
@@ -63,7 +69,7 @@ export const ViewLink = (props: ViewLinkProps) => {
           {view.icon}
         </span>
       ) : null}
-      <span className="experts-view-link__title">{view.title}</span>
+      <span className="experts-view-link__title">{name}</span>
     </a>
   );
 };

@@ -1,4 +1,6 @@
 import { NaturaliClient } from '@naturali/sdk';
+import type { MessageCitation } from '../shared/citations.js';
+import { readCitations, type StoredCitation } from './citations.js';
 import { call, type Outcome } from './sdk.js';
 
 export type ChatSession = {
@@ -10,7 +12,12 @@ export type ChatSession = {
   lastActivityAt: string | null;
 };
 
-export type ChatMessage = { id: string; role: 'user' | 'assistant'; content: string };
+type MessageText = { id: string; role: 'user' | 'assistant'; content: string };
+
+export type ChatMessage = MessageText & { citations?: MessageCitation[] };
+
+/** A message as naturali stores it, its citations' sources by id. */
+export type StoredMessage = MessageText & { citations: StoredCitation[] };
 
 const HISTORY_PAGE_SIZE = 100;
 const SESSIONS_PAGE_SIZE = 50;
@@ -59,12 +66,17 @@ const readPage = <T>(args: {
 };
 
 // System rows and rows without text are not the person's conversation.
-const readMessage = (item: unknown): ChatMessage | false | null => {
+const readMessage = (item: unknown): StoredMessage | false | null => {
   if (!isRecord(item) || typeof item.document_id !== 'string') return null;
   if ((item.role !== 'user' && item.role !== 'assistant') || typeof item.content !== 'string') {
     return false;
   }
-  return { id: item.document_id, role: item.role, content: item.content };
+  return {
+    id: item.document_id,
+    role: item.role,
+    content: item.content,
+    citations: readCitations(item.citations),
+  };
 };
 
 /**
@@ -126,11 +138,11 @@ export const createChat = (args: { projectId: string; agentId: string }) => {
   const history = async (
     actor: { accessToken: string },
     session: ChatSession,
-  ): Promise<Outcome<ChatMessage[]>> => {
-    const messages: ChatMessage[] = [];
+  ): Promise<Outcome<StoredMessage[]>> => {
+    const messages: StoredMessage[] = [];
     let cursor: string | null = null;
     do {
-      const page: Outcome<{ items: (ChatMessage | false)[]; nextCursor: string | null }> =
+      const page: Outcome<{ items: (StoredMessage | false)[]; nextCursor: string | null }> =
         await call({
           run: () =>
             client(actor.accessToken).sessions.listSessionMessages({

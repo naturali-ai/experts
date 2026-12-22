@@ -39,9 +39,10 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<SessionList/>`            | The person's open sessions                                                                                                                                |
 | `<ChatPage/>`               | The chat page; `components` replaces its slots                                                                                                            |
 | `<ChatHeader/>`             | The chat page's header                                                                                                                                    |
-| `<MessageContent/>`         | One message's content; takes `message` and `streaming`; view links in the assistant's ([view links](../guides/layout.md#view-links))                     |
-| `<MessageText/>`            | An assistant's text: `**bold**` in bold and a `<ViewLink/>` for each URL; takes `text` and `streaming`                                                   |
-| `<ViewLink/>`               | One URL: the chip of the view whose page it is, or the URL as text; takes `url`                                                                           |
+| `<MessageContent/>` | One message's content: the assistant's Markdown, the person's text; takes `message` and `streaming` |
+| `<MessageMarkdown/>` | An answer as Markdown, with [view links](../guides/layout.md#view-links) and [citations](../guides/layout.md#citations); takes `text`, `streaming` and `citations` |
+| `<MessageText/>` | An answer without the Markdown parser: `**bold**` in bold and a `<ViewLink/>` for each URL; takes `text` and `streaming` |
+| `<ViewLink/>` | One URL: the chip of the view whose page it is, named `label`, else `fallback` (by default the URL as text); takes `url`, `label` and `fallback` |
 | `<SessionDetails/>`         | The open session's details                                                                                                                                |
 | `<SidePanel/>`              | The side panel: the open view's panel, with a link to its page if it has one, or the list of views with one                                               |
 | `<Credits/>`                | The active actor's balance and "Buy credits"; takes `buyUrl` and `messages`; nothing without credits ([Credits](../guides/credits.md))          |

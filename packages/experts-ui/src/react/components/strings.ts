@@ -76,6 +76,14 @@ export const useChatText = (own?: Partial<ChatMessages>, ownErrors?: Partial<Err
   errors: usePart(chatErrors, ownErrors),
 });
 
+/** `<Chat/>`'s texts, its `messages` included, for the parts it renders. */
+export const ChatTextContext = createContext<ChatMessages | null>(null);
+
+export const useChatPartText = (): ChatMessages => {
+  const { text } = useChatText();
+  return useContext(ChatTextContext) ?? text;
+};
+
 export const useSignInText = (
   own?: Partial<SignInMessages>,
   ownErrors?: Partial<ErrorMessages>,

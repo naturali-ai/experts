@@ -33,6 +33,7 @@ export {
   type ViewParams,
 } from './ExpertsProvider.js';
 export type { ExpertsError } from './api.js';
+export type { MessageCitation } from '../shared/citations.js';
 export {
   useCase,
   useCases,

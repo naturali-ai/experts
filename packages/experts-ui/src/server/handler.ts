@@ -3,6 +3,7 @@ import { createAccountRoutes, validateAccountProviders, type AccountProvider } f
 import { createCases } from './cases.js';
 import { createServiceRoutes, validateServiceProviders, type ServiceProvider } from './services.js';
 import { createChat, type ChatSession } from './chat.js';
+import { createCitationNames } from './citations.js';
 import { createCreditRoutes } from './credits.js';
 import { MIN_SECRET_LENGTH } from './crypto.js';
 import { errorResponse, json } from './errors.js';
@@ -467,6 +468,8 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   const getSession = (request: Request): Promise<SessionResult> =>
     sessions.getSession(request);
 
+  const nameCitations = createCitationNames({ nameOf: naturali.getSourceName });
+
   type Chat = ReturnType<typeof createChat>;
   let chat: Chat | null = null;
 
@@ -532,7 +535,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
           if (session instanceof Response) return session;
           const history = await chat.history(actor, session);
           if (!history.ok) return relayChat(history.refusal);
-          return json({ status: 200, body: { messages: history.value } });
+          return json({ status: 200, body: { messages: await nameCitations(history.value) } });
         }),
       POST: async (request, params) => {
         const body = await readJson(request);

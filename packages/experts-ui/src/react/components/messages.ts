@@ -48,6 +48,11 @@ export type ChatMessages = {
   loading: string;
   /** The link beside the out-of-credits refusal, to the app's buy URL. */
   buyCredits: string;
+  /** The button after a cited statement; `source` is its name and pages. */
+  citation: (number: number, source: string) => string;
+  /** A source that has no name. */
+  citationSource: string;
+  citationPages: (page: number, pageEnd: number | null) => string;
 };
 
 

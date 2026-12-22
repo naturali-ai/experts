@@ -53,6 +53,10 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.chat.sending': 'Enviando…',
   'experts.chat.loading': 'Carregando…',
   'experts.chat.buyCredits': 'Comprar créditos',
+  'experts.chat.citation': 'Fonte {number}: {source}',
+  'experts.chat.citationSource': 'Fonte',
+  'experts.chat.citationPage': 'p. {page}',
+  'experts.chat.citationPageRange': 'p. {page}–{pageEnd}',
 
   'experts.chat.errors.UNAUTHENTICATED': 'Entre para conversar.',
   'experts.chat.errors.RESOURCE_NOT_FOUND': 'Esta conversa não está disponível. Comece outra.',

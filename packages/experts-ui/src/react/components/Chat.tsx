@@ -1,7 +1,10 @@
 'use client';
 
 import {
+  useCallback,
   useEffect,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ComponentType,
@@ -14,7 +17,8 @@ import { SendIcon } from './icons.js';
 import { MessageContent, type MessageContentProps } from './MessageContent.js';
 import type { ChatMessages, ErrorMessages } from './messages.js';
 import { useChatParts } from './parts.js';
-import { errorText, useChatText } from './strings.js';
+import { useStickToEnd } from '../useStickToEnd.js';
+import { ChatTextContext, errorText, useChatText } from './strings.js';
 
 export type ChatProps = Pick<UseChatOptions, 'basePath'> & {
   /** Overrides any of the default strings. */
@@ -22,8 +26,8 @@ export type ChatProps = Pick<UseChatOptions, 'basePath'> & {
   /** Overrides the text shown for an error code. */
   errorMessages?: Partial<ErrorMessages>;
   /**
-   * Renders one message's content; by default the text, `**bold**` in bold,
-   * and a chip for each URL of a view's page in the assistant's messages.
+   * Renders one message's content; by default the person's text, and the
+   * assistant's Markdown with its view links and citations.
    */
   MessageContent?: ComponentType<MessageContentProps>;
   /**
@@ -58,12 +62,22 @@ export const Chat = (props: ChatProps) => {
   const [draft, setDraft] = useState('');
   const end = useRef<HTMLLIElement>(null);
 
-  useEffect(() => {
-    end.current?.scrollIntoView?.({ block: 'end' });
-  }, [chat.messages, chat.reply]);
+  const scroller = useRef<HTMLDivElement>(null);
+  const { messages, reply, status } = chat;
+  const change = useMemo(() => ({ messages, reply, status }), [messages, reply, status]);
+  const { follow } = useStickToEnd({ scroller, end, change });
+  // Another conversation opens at its end.
+  useLayoutEffect(follow, [chat.sessionId, follow]);
 
   const fresh = chat.status === 'ready' && !chat.sessionId && !chat.pending;
-  const { send } = chat;
+  const { send: sendMessage } = chat;
+  const send = useCallback(
+    async (message: string) => {
+      follow();
+      return sendMessage(message);
+    },
+    [follow, sendMessage],
+  );
   useEffect(() => {
     if (!fresh || !experts) return;
     const asked = experts.takeAsked();
@@ -123,7 +137,7 @@ export const Chat = (props: ChatProps) => {
     const draftMessage = draft;
     if (!draftMessage.trim() || chat.pending) return;
     setDraft('');
-    if (!(await chat.send(draftMessage))) setDraft((current) => current || draftMessage);
+    if (!(await send(draftMessage))) setDraft((current) => current || draftMessage);
   };
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -141,76 +155,78 @@ export const Chat = (props: ChatProps) => {
   const empty = chat.messages.length === 0 && chat.reply === null;
 
   return (
-    <section className={className}>
-      {experts ? null : (
-        <header className="experts-chat__header">
-          <h2 className="experts-chat__title">{text.title}</h2>
-          {newButton}
-        </header>
-      )}
-      <div className="experts-chat__scroll">
-        {empty ? (
-          <p className="experts-chat__notice experts-chat__empty">{text.empty}</p>
-        ) : (
-          <ol className="experts-chat__messages" aria-live="polite">
-            {chat.messages.map((item) => (
-              <li
-                key={item.id}
-                className={`experts-chat__message experts-chat__message--${item.role}`}
-              >
-                <span className="experts-chat__author">
-                  {item.role === 'user' ? text.you : text.expert}
-                </span>
-                <div className="experts-chat__content">
-                  <Content message={item} />
-                </div>
-              </li>
-            ))}
-            {chat.reply !== null ? (
-              <li
-                className="experts-chat__message experts-chat__message--assistant"
-                aria-busy="true"
-              >
-                <span className="experts-chat__author">{text.expert}</span>
-                {chat.reply ? (
-                  <div className="experts-chat__content">
-                    <Content
-                      message={{ id: 'reply', role: 'assistant', content: chat.reply }}
-                      streaming
-                    />
-                  </div>
-                ) : (
-                  <p className="experts-chat__thinking">{text.thinking}</p>
-                )}
-              </li>
-            ) : null}
-            <li ref={end} className="experts-chat__end" aria-hidden="true" />
-          </ol>
+    <ChatTextContext.Provider value={text}>
+      <section className={className}>
+        {experts ? null : (
+          <header className="experts-chat__header">
+            <h2 className="experts-chat__title">{text.title}</h2>
+            {newButton}
+          </header>
         )}
-      </div>
-      {error}
-      <form className="experts-chat__form" onSubmit={onSubmit}>
-        <label className="experts-field">
-          <span className="experts-field__label">{text.messageLabel}</span>
-          <textarea
-            className="experts-input experts-chat__input"
-            name="message"
-            rows={2}
-            placeholder={text.messagePlaceholder}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={onKeyDown}
-          />
-        </label>
-        <button
-          type="submit"
-          className="experts-button experts-chat__send"
-          disabled={chat.pending}
-          aria-label={chat.pending ? text.sending : text.send}
-        >
-          <SendIcon />
-        </button>
-      </form>
-    </section>
+        <div ref={scroller} className="experts-chat__scroll">
+          {empty ? (
+            <p className="experts-chat__notice experts-chat__empty">{text.empty}</p>
+          ) : (
+            <ol className="experts-chat__messages" aria-live="polite">
+              {chat.messages.map((item) => (
+                <li
+                  key={item.id}
+                  className={`experts-chat__message experts-chat__message--${item.role}`}
+                >
+                  <span className="experts-chat__author">
+                    {item.role === 'user' ? text.you : text.expert}
+                  </span>
+                  <div className="experts-chat__content">
+                    <Content message={item} />
+                  </div>
+                </li>
+              ))}
+              {chat.reply !== null ? (
+                <li
+                  className="experts-chat__message experts-chat__message--assistant"
+                  aria-busy="true"
+                >
+                  <span className="experts-chat__author">{text.expert}</span>
+                  {chat.reply ? (
+                    <div className="experts-chat__content">
+                      <Content
+                        message={{ id: 'reply', role: 'assistant', content: chat.reply }}
+                        streaming
+                      />
+                    </div>
+                  ) : (
+                    <p className="experts-chat__thinking">{text.thinking}</p>
+                  )}
+                </li>
+              ) : null}
+              <li ref={end} className="experts-chat__end" aria-hidden="true" />
+            </ol>
+          )}
+        </div>
+        {error}
+        <form className="experts-chat__form" onSubmit={onSubmit}>
+          <label className="experts-field">
+            <span className="experts-field__label">{text.messageLabel}</span>
+            <textarea
+              className="experts-input experts-chat__input"
+              name="message"
+              rows={2}
+              placeholder={text.messagePlaceholder}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={onKeyDown}
+            />
+          </label>
+          <button
+            type="submit"
+            className="experts-button experts-chat__send"
+            disabled={chat.pending}
+            aria-label={chat.pending ? text.sending : text.send}
+          >
+            <SendIcon />
+          </button>
+        </form>
+      </section>
+    </ChatTextContext.Provider>
   );
 };
