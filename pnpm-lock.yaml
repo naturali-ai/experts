@@ -235,8 +235,8 @@ importers:
   packages/experts-ui:
     dependencies:
       '@naturali/sdk':
-        specifier: ^0.416.3
-        version: 0.416.3
+        specifier: ^0.419.0
+        version: 0.419.0
       '@ttoss/i18n-core':
         specifier: ^0.10.1
         version: 0.10.1
@@ -636,8 +636,8 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@naturali/sdk@0.416.3':
-    resolution: {integrity: sha512-KeJ2IBOpUgLp0Kl7GFLJJAEymAQsGY7gBuQ4IM0zpHxIaV8k9cYiB74nRXbcq1POufJ/0zcvqdlGA3FuP06plg==}
+  '@naturali/sdk@0.419.0':
+    resolution: {integrity: sha512-kTvkuVh3RZbsQQFlmwJhjGs8kObiuSuZ/cG75XTRVo1jQdNxiCZg1kmrSNGCHGde01FY+EWHbXCX2mbC7rKgXg==}
 
   '@next/env@16.5.3':
     resolution: {integrity: sha512-nbG6LWUHzmaOmclRdHMWDlSUXqnCcYGlnDjSWCWt5YeuKNsRec3GQaBuG6mdK1lDYPnGTm6eurl7qbI4rwadwA==}
@@ -2406,7 +2406,7 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@naturali/sdk@0.416.3': {}
+  '@naturali/sdk@0.419.0': {}
 
   '@next/env@16.5.3': {}
 
