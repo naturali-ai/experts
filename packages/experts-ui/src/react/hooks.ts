@@ -33,9 +33,7 @@ export {
   type ViewParams,
 } from './ExpertsProvider.js';
 export type { ExpertsError } from './api.js';
-export type { CarriedState, CarriedView, ExpertsScreen } from './screen.js';
 export type { MessageCitation } from '../shared/citations.js';
-export type { Screen, ScreenView } from '../shared/screen.js';
 export {
   useCase,
   useCases,

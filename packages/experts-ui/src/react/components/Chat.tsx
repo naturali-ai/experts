@@ -18,7 +18,6 @@ import { MessageContent, type MessageContentProps } from './MessageContent.js';
 import type { ChatMessages, ErrorMessages } from './messages.js';
 import { useChatParts } from './parts.js';
 import { useStickToEnd } from '../useStickToEnd.js';
-import { ScreenTray } from './ScreenTray.js';
 import { ChatTextContext, errorText, useChatText } from './strings.js';
 
 export type ChatProps = Pick<UseChatOptions, 'basePath'> & {
@@ -72,16 +71,12 @@ export const Chat = (props: ChatProps) => {
 
   const fresh = chat.status === 'ready' && !chat.sessionId && !chat.pending;
   const { send: sendMessage } = chat;
-  const screen = experts?.screen;
   const send = useCallback(
     async (message: string) => {
       follow();
-      const taken = screen?.take();
-      const sent = await sendMessage(message, taken ? { screen: taken.screen } : undefined);
-      if (!sent) taken?.restore();
-      return sent;
+      return sendMessage(message);
     },
-    [follow, screen, sendMessage],
+    [follow, sendMessage],
   );
   useEffect(() => {
     if (!fresh || !experts) return;
@@ -209,7 +204,6 @@ export const Chat = (props: ChatProps) => {
           )}
         </div>
         {error}
-        <ScreenTray />
         <form className="experts-chat__form" onSubmit={onSubmit}>
           <label className="experts-field">
             <span className="experts-field__label">{text.messageLabel}</span>

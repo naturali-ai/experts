@@ -3,9 +3,7 @@
 import { Fragment, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { useOptionalExperts } from '../hooks.js';
 import { matchViewUrl, splitMessage } from '../messageLinks.js';
-import { viewLabel, type CompiledView, type ViewMatch } from '../views.js';
-import { CheckIcon, PlusIcon } from './icons.js';
-import { useChatPartText } from './strings.js';
+import { viewLabel, type CompiledView } from '../views.js';
 
 const subscribeNothing = () => () => {};
 
@@ -36,36 +34,10 @@ export type ViewLinkProps = {
   fallback?: ReactNode;
 };
 
-// Adds the view to the next message, or takes it out.
-const CarryButton = (props: { match: ViewMatch; name: string }) => {
-  const screen = useOptionalExperts()?.screen;
-  const text = useChatPartText();
-  if (!screen) return null;
-  const { match, name } = props;
-  const state = screen.stateOf(match.view.id, match.params);
-  const carried = state === 'open' || state === 'attached';
-  return (
-    <button
-      type="button"
-      className="experts-view-chip__action"
-      aria-pressed={carried}
-      aria-label={state === 'open' ? text.viewSent(name) : text.attachView(name)}
-      disabled={state === 'open' || state === 'unavailable'}
-      onClick={() => {
-        if (carried) screen.detach(match.view.id, match.params);
-        else screen.attach(match.view.id, match.params, name);
-      }}
-    >
-      {carried ? <CheckIcon /> : <PlusIcon />}
-    </button>
-  );
-};
-
 /**
  * A URL in a message: a chip with the view's icon and name when it is a
  * view's page on the app's own origin, or `fallback` otherwise (and on the
- * server). With `shareScreen`, a button beside it adds the view to the next
- * message. A plain click opens the view in the side panel when it has a
+ * server). A plain click opens the view in the side panel when it has a
  * panel, or goes to its page; any other click is the browser's.
  */
 export const ViewLink = (props: ViewLinkProps) => {
@@ -80,7 +52,7 @@ export const ViewLink = (props: ViewLinkProps) => {
   const { view, params } = match;
   const href = experts.viewHref(view.id, params) ?? props.url;
   const name = props.label || viewLabel(view, params);
-  const link = (
+  return (
     <a
       href={href}
       className="experts-view-link"
@@ -99,13 +71,6 @@ export const ViewLink = (props: ViewLinkProps) => {
       ) : null}
       <span className="experts-view-link__title">{name}</span>
     </a>
-  );
-  if (!experts.screen) return link;
-  return (
-    <span className="experts-view-chip">
-      {link}
-      <CarryButton match={match} name={name} />
-    </span>
   );
 };
 

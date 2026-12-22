@@ -47,14 +47,6 @@ export type ChatMessages = {
   /** A source that has no name. */
   citationSource: string;
   citationPages: (page: number, pageEnd: number | null) => string;
-  /** The label of the views the next message carries. */
-  screen: string;
-  /** Says a carried view is the one open. */
-  viewOpen: string;
-  attachView: (name: string) => string;
-  detachView: (name: string) => string;
-  /** The open view's button: it goes with the message already. */
-  viewSent: (name: string) => string;
 };
 
 

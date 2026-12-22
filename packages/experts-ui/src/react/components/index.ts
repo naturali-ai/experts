@@ -9,7 +9,6 @@ export { ChatPage, type ChatPageProps } from './ChatPage.js';
 export { ChatHeader, type ChatHeaderProps } from './ChatHeader.js';
 export { MessageContent, type MessageContentProps } from './MessageContent.js';
 export { MessageMarkdown, type MessageMarkdownProps } from './MessageMarkdown.js';
-export { ScreenTray } from './ScreenTray.js';
 export { MessageText, ViewLink, type MessageTextProps, type ViewLinkProps } from './ViewLink.js';
 export { SidePanel, type SidePanelProps } from './SidePanel.js';
 export type { ChatPageComponents } from './parts.js';

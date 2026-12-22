@@ -88,7 +88,7 @@ export type ExpertsAppComponents = ChatPageComponents & {
 
 export type ExpertsAppProps = Pick<
   ExpertsProviderProps,
-  'basePath' | 'onSignedIn' | 'onSignedOut' | 'paths' | 'views' | 'buyCreditsUrl' | 'shareScreen'
+  'basePath' | 'onSignedIn' | 'onSignedOut' | 'paths' | 'views' | 'buyCreditsUrl'
 > &
   Pick<LocaleProviderProps, 'locale' | 'initialLocale' | 'onLocaleChange'> & {
   /**
@@ -248,7 +248,6 @@ export const ExpertsApp = (props: ExpertsAppProps) => {
         paths={props.paths}
         views={props.views}
         buyCreditsUrl={props.buyCreditsUrl}
-        shareScreen={props.shareScreen}
       >
           <Page className={className}>
             <Loading />

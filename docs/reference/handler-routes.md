@@ -36,17 +36,12 @@ Each called as the signed-in person.
 | `GET /chat/sessions`                | Their open sessions, newest first: `{ sessions, next_cursor }`; `?cursor=` for the next page |
 | `POST /chat/sessions`               | Opens a session, named by an optional `{ name }`: `{ session }`                              |
 | `GET /chat/sessions/{id}/messages`  | The history: `{ messages: [{ id, role, content, citations? }] }`                             |
-| `POST /chat/sessions/{id}/messages` | Posts `{ message, screen? }` and streams the answer (`text/event-stream`)                    |
+| `POST /chat/sessions/{id}/messages` | Posts `{ message }` and streams the answer (`text/event-stream`)                    |
 
 A session is `{ id, name, status, created_at, last_activity_at }`; a name is
 kept on one line and cut at 80 characters. The stream sends `text` events
 (`{ text }`, each step's text as it ends), then `done` (`{ status }`) or
 `error` (`{ error: { code, message } }`).
-
-`screen` is `{ open, attached }`, each view `{ view, params }`: the view open
-beside the conversation, or `null`, and up to 10 added ones
-([Screen context](../guides/screen-context.md)). A view over 512 characters of
-JSON, or any other shape, is `400 VALIDATION_FAILED`.
 
 `citations`, on an answer that quotes its sources, lists
 `{ start, end, quote, source_name, page, page_end }`: `start` and `end` are
