@@ -27,10 +27,11 @@ jobs:
         with:
           fetch-depth: 0
       - uses: pnpm/action-setup@v4
+      # No pnpm cache: a push that releases nothing installs nothing, and
+      # setup-node fails saving a store that does not exist.
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: pnpm
           registry-url: https://registry.npmjs.org
       - name: Pick the version
         id: version
