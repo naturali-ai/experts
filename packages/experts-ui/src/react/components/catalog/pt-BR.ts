@@ -57,11 +57,6 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.chat.citationSource': 'Fonte',
   'experts.chat.citationPage': 'p. {page}',
   'experts.chat.citationPageRange': 'p. {page}–{pageEnd}',
-  'experts.chat.screen': 'Vai com a mensagem',
-  'experts.chat.viewOpen': 'Aberto na sua tela',
-  'experts.chat.attachView': 'Adicionar {name} à mensagem',
-  'experts.chat.detachView': 'Remover {name} da mensagem',
-  'experts.chat.viewSent': '{name} vai com a mensagem',
 
   'experts.chat.errors.UNAUTHENTICATED': 'Entre para conversar.',
   'experts.chat.errors.RESOURCE_NOT_FOUND': 'Esta conversa não está disponível. Comece outra.',

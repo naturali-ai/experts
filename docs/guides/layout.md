@@ -231,8 +231,6 @@ name, a real link to the page.
   so the person stays in the conversation, or goes to its page otherwise
   (`openPanel` or `openView`). A click with a modifier, the middle button,
   "Open in new tab" and "Copy link" are the browser's.
-- **With [`shareScreen`](screen-context.md)**, a button beside the name adds
-  the view to the next message.
 - **While the answer streams**, a bare URL becomes a link once a space follows
   it or the turn ends.
 

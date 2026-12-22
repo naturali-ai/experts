@@ -64,11 +64,6 @@ export const chatText = ({ t }: Catalog): ChatMessages => ({
     pageEnd !== null && pageEnd !== page
       ? t('experts.chat.citationPageRange', { page: String(page), pageEnd: String(pageEnd) })
       : t('experts.chat.citationPage', { page: String(page) }),
-  screen: t('experts.chat.screen'),
-  viewOpen: t('experts.chat.viewOpen'),
-  attachView: (name) => t('experts.chat.attachView', { name }),
-  detachView: (name) => t('experts.chat.detachView', { name }),
-  viewSent: (name) => t('experts.chat.viewSent', { name }),
 });
 
 export const shellText = ({ t, locale }: Catalog): ShellMessages => {

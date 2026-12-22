@@ -715,41 +715,6 @@ describe('chat', () => {
     ]);
   });
 
-  it('hands the turn’s tools the screen the message names, in ASCII', async () => {
-    const { cookie, handler } = await signedIn();
-    replies.push(
-      reply(200, sessionRecord()),
-      reply(201, { role: 'user', content: 'Why?' }),
-      sse(['data: [DONE]\n\n']),
-    );
-    const screen = {
-      open: { view: 'runs', params: { project: 'p_1' } },
-      attached: [{ view: 'report', params: { month: 'março 📈' } }],
-    };
-    await handler.handler(
-      post('chat/sessions/sess_ana/messages', { message: 'Why?', screen }, cookie),
-    );
-    expect(calls[1]!.body).toEqual({ message: 'Why?' });
-    const sent = calls[2]!.body as { tool_context: { experts_screen: string } };
-    expect(sent.tool_context.experts_screen).toMatch(/^[\x20-\x7e]+$/);
-    expect(JSON.parse(sent.tool_context.experts_screen)).toEqual(screen);
-  });
-
-  it.each([
-    ['not an object', 'runs'],
-    ['no attached list', { open: null }],
-    ['a param that is not text', { open: { view: 'runs', params: { page: 1 } }, attached: [] }],
-    ['too many views', { open: null, attached: Array(11).fill({ view: 'runs', params: {} }) }],
-    ['a view too large', { open: { view: 'runs', params: { q: 'a'.repeat(600) } }, attached: [] }],
-  ])('refuses a screen with %s without calling naturali', async (_, screen) => {
-    const { cookie, handler } = await signedIn();
-    const response = await handler.handler(
-      post('chat/sessions/sess_ana/messages', { message: 'Hi', screen }, cookie),
-    );
-    expect(response.status).toBe(400);
-    expect(calls).toHaveLength(0);
-  });
-
   it('answers what a message cites, its sources named once with the project key', async () => {
     const { cookie, handler } = await signedIn();
     const citation = (over: Record<string, unknown>) => ({

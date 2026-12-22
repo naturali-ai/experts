@@ -1,6 +1,5 @@
 import { NaturaliClient } from '@naturali/sdk';
 import type { MessageCitation } from '../shared/citations.js';
-import { screenToolContext, type Screen } from '../shared/screen.js';
 import { readCitations, type StoredCitation } from './citations.js';
 import { call, type Outcome } from './sdk.js';
 
@@ -169,12 +168,12 @@ export const createChat = (args: { projectId: string; agentId: string }) => {
       read: () => true as const,
     });
 
-  const generate = (actor: { accessToken: string }, sessionId: string, screen: Screen | null) =>
+  const generate = (actor: { accessToken: string }, sessionId: string) =>
     call({
       run: () =>
         client(actor.accessToken).sessions.generateSessionResponse({
           path: { ...path, session_id: sessionId },
-          body: { stream: true, ...(screen ? { tool_context: screenToolContext(screen) } : {}) },
+          body: { stream: true },
           parseAs: 'stream',
         }),
       read: (data) => (data instanceof ReadableStream ? (data as ReadableStream<Uint8Array>) : null),

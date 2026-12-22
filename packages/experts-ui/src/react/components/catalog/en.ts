@@ -57,11 +57,6 @@ export const EN = {
   'experts.chat.citationSource': 'Source',
   'experts.chat.citationPage': 'p. {page}',
   'experts.chat.citationPageRange': 'pp. {page}–{pageEnd}',
-  'experts.chat.screen': 'Sent with the message',
-  'experts.chat.viewOpen': 'Open on your screen',
-  'experts.chat.attachView': 'Add {name} to the message',
-  'experts.chat.detachView': 'Remove {name} from the message',
-  'experts.chat.viewSent': '{name} goes with the message',
 
   'experts.chat.errors.UNAUTHENTICATED': 'Sign in to chat.',
   'experts.chat.errors.RESOURCE_NOT_FOUND': 'This conversation is not available. Start a new one.',

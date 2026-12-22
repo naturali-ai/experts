@@ -1,4 +1,3 @@
-import { readScreen } from '../shared/screen.js';
 import { PERSON_FACING_SIGN_IN_CODES } from '../shared/signInCodes.js';
 import { createAccountRoutes, validateAccountProviders, type AccountProvider } from './accounts.js';
 import { createCases } from './cases.js';
@@ -543,14 +542,12 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
         if (body instanceof Response) return body;
         const message = typeof body.message === 'string' ? body.message.trim() : '';
         if (!message) return invalid('Write a message.');
-        const screen = body.screen === undefined ? null : readScreen(body.screen);
-        if (body.screen !== undefined && !screen) return invalid('`screen` is not valid.');
         return withChat(request, async (chat, actor) => {
           const session = await chatSession(chat, actor, params.sessionId ?? '');
           if (session instanceof Response) return session;
           const added = await chat.addMessage(actor, session.id, message);
           if (!added.ok) return relayChat(added.refusal);
-          const turn = await chat.generate(actor, session.id, screen);
+          const turn = await chat.generate(actor, session.id);
           if (!turn.ok) return relayChat(turn.refusal);
           return new Response(eventStream(relayTurn(turn.value)), {
             status: 200,

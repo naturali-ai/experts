@@ -31,14 +31,12 @@ Everything `<ExpertsProvider>` holds; throws outside it
 | `viewHref(id, params?)`                 | The URL of a view's page, or `null`                                                           |
 | `openView(id, params?)`                 | Goes to a view's page inside the app                                                          |
 | `buyCreditsUrl`                         | Where the person buys credits, or `null`                                                      |
-| `screen`                                | What the next message tells the Expert about the screen: `open`, `leaveOpenOut()`, `attached`, `attach(id, params?, label?)`, `detach(id, params?)`, `stateOf(id, params?)`, `take()`; `null` without `shareScreen` ([Screen context](../guides/screen-context.md)) |
 | `turns`, `turnEnded()`                  | How many chat turns ended, and what the chat calls when one does                              |
 
 `<ExpertsProvider>` takes `basePath`, `sessionId` with `onSelectSession`,
 `onSignedIn`, `onSignedOut`, `views` ([views](../guides/layout.md#views)),
-`paths` ([paths](../guides/experts-app.md#paths)), `buyCreditsUrl`
-([Credits](../guides/credits.md)) and `shareScreen`
-([Screen context](../guides/screen-context.md)). With `sessionId`, a
+`paths` ([paths](../guides/experts-app.md#paths)) and `buyCreditsUrl`
+([Credits](../guides/credits.md)). With `sessionId`, a
 path no page has is `chat`, not `not-found`: your routes render the chat
 ([Compose your own page](../guides/compose.md)).
 

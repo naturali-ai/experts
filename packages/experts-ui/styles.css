@@ -1063,71 +1063,9 @@
   text-overflow: ellipsis;
 }
 
-.experts-view-chip {
-  display: inline-flex;
-  max-width: 100%;
-  vertical-align: baseline;
-}
-
-.experts-view-chip > .experts-view-link {
-  min-width: 0;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-.experts-view-chip__action {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  padding: 0 6px;
-  font-size: 0.875em;
-  color: var(--experts-color-text);
-  cursor: pointer;
-  background: var(--experts-color-hover);
-  border: 1px solid var(--experts-color-rule);
-  border-left: 0;
-  border-radius: 0 var(--experts-radius) var(--experts-radius) 0;
-}
-
-.experts-view-chip__action svg {
-  width: 1em;
-  height: 1em;
-}
-
-.experts-view-chip__action:hover:not(:disabled) {
-  border-color: var(--experts-color-border);
-}
-
-.experts-view-chip__action:disabled {
-  color: var(--experts-color-muted);
-  cursor: default;
-}
-
-.experts-view-chip__action:focus-visible,
 .experts-citation:focus-visible {
   outline: 2px solid var(--experts-color-accent);
   outline-offset: 1px;
-}
-
-.experts-screen-tray {
-  display: flex;
-  flex-shrink: 0;
-  flex-wrap: wrap;
-  gap: 8px;
-  max-height: 7rem;
-  margin: 0;
-  padding: 12px max(24px, calc((100% - 42rem) / 2)) 0;
-  overflow-y: auto;
-  list-style: none;
-  border-top: 1px solid var(--experts-color-border);
-}
-
-.experts-screen-tray + .experts-chat__form {
-  border-top: 0;
-}
-
-.experts-view-chip[data-open] > * {
-  border-style: dashed;
 }
 
 /* An answer's Markdown */
