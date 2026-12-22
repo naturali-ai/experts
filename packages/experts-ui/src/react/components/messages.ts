@@ -1,5 +1,7 @@
 import type { MessageId } from './catalog/en.js';
 import type {
+  DatasetColumn,
+  DatasetColumnType,
   DatasetTimeSeriesAggregation,
   DatasetTimeSeriesInterval,
 } from '../../shared/visualizations.js';
@@ -371,7 +373,33 @@ export type DatasetVisualizationMessages = {
   noNumberColumn: string;
   noValues: string;
   histogramSummary: (summary: { count: number; outside: number; min: number; max: number }) => string;
+  /** One line under each title: what the visualization shows. */
+  sampleHint: string;
+  timeSeriesHint: string;
+  histogramHint: string;
+  retry: string;
+  /** Said after a failure when an earlier answer is still drawn. */
+  stale: string;
+  reset: string;
+  download: string;
+  /** Names the sample's scrolling table. */
+  sampleTable: string;
+  filterColumns: string;
+  noColumns: string;
+  /** Where a cell has no value. */
+  emptyCell: string;
+  columnTypes: Record<DatasetColumnType, string>;
+  /** The columns read, after a visualization that has none to use. */
+  columnsFound: (columns: DatasetColumn[]) => string;
+  rangeInverted: string;
+  /** Opens a chart's values as a table. */
+  asTable: string;
+  binStart: string;
+  binEnd: string;
+  binCount: string;
   formatNumber: (value: number) => string;
+  /** An interval's first day (`YYYY-MM-DD`), as precise as the interval. */
+  formatTime: (time: string, interval: DatasetTimeSeriesInterval) => string;
 };
 
 /**

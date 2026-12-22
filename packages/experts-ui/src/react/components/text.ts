@@ -274,9 +274,25 @@ export const creditsText = ({ t, locale }: Catalog): CreditsMessages => ({
   buy: t('experts.credits.buy'),
 });
 
+/** How many of a dataset's columns a message names. */
+const MAX_COLUMNS_NAMED = 12;
+
 export const datasetText = ({ t, locale }: Catalog): DatasetVisualizationMessages => {
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 4 });
   const formatNumber = (value: number) => number.format(value);
+  // The server's dates have no time: in UTC, no time zone moves them a day.
+  const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+  const dates = {
+    day,
+    week: day,
+    month: new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric', timeZone: 'UTC' }),
+    year: new Intl.DateTimeFormat(locale, { year: 'numeric', timeZone: 'UTC' }),
+  };
+  const columnTypes = {
+    date: t('experts.dataset.columnTypes.date'),
+    number: t('experts.dataset.columnTypes.number'),
+    text: t('experts.dataset.columnTypes.text'),
+  };
   return {
     sample: t('experts.dataset.sample'),
     timeSeries: t('experts.dataset.timeSeries'),
@@ -319,7 +335,33 @@ export const datasetText = ({ t, locale }: Catalog): DatasetVisualizationMessage
       });
       return outside ? `${summary}; ${t('experts.dataset.outside', { outside: formatNumber(outside) })}` : summary;
     },
+    sampleHint: t('experts.dataset.sampleHint'),
+    timeSeriesHint: t('experts.dataset.timeSeriesHint'),
+    histogramHint: t('experts.dataset.histogramHint'),
+    retry: t('experts.dataset.retry'),
+    stale: t('experts.dataset.stale'),
+    reset: t('experts.dataset.reset'),
+    download: t('experts.dataset.download'),
+    sampleTable: t('experts.dataset.sampleTable'),
+    filterColumns: t('experts.dataset.filterColumns'),
+    noColumns: t('experts.dataset.noColumns'),
+    emptyCell: t('experts.dataset.emptyCell'),
+    columnTypes,
+    columnsFound: (columns) => {
+      const named = columns.slice(0, MAX_COLUMNS_NAMED).map(({ name, type }) => `${name} (${columnTypes[type]})`);
+      const rest = columns.length > MAX_COLUMNS_NAMED ? ', …' : '';
+      return t('experts.dataset.columnsFound', { columns: `${named.join(', ')}${rest}` });
+    },
+    rangeInverted: t('experts.dataset.rangeInverted'),
+    asTable: t('experts.dataset.asTable'),
+    binStart: t('experts.dataset.binStart'),
+    binEnd: t('experts.dataset.binEnd'),
+    binCount: t('experts.dataset.binCount'),
     formatNumber,
+    formatTime: (time, interval) => {
+      const date = new Date(time);
+      return Number.isNaN(date.getTime()) ? time : dates[interval].format(date);
+    },
   };
 };
 

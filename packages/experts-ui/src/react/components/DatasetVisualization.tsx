@@ -1,6 +1,14 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
 import {
   DATASET_TIME_SERIES_AGGREGATIONS,
   DATASET_TIME_SERIES_INTERVALS,
@@ -10,6 +18,7 @@ import {
   type DatasetSample,
   type DatasetTimeSeries,
 } from '../../shared/visualizations.js';
+import { downloadCsv } from './csv.js';
 import type { DatasetVisualizationMessages } from './messages.js';
 import { useDatasetText } from './strings.js';
 
@@ -81,6 +90,12 @@ type Part<Data, Settings> = {
 };
 
 type Shared = {
+  /** Why it failed, when `status` is `failed`; the generic text without it. */
+  error?: string;
+  /** Asks again after a failure; without it a failure has no "Try again". */
+  onRetry?: () => void;
+  /** Goes back to the starting settings; without it there is no such button. */
+  onReset?: () => void;
   messages?: Partial<DatasetVisualizationMessages>;
   className?: string;
 };
@@ -92,12 +107,41 @@ export type DatasetVisualizationProps = Shared &
     | ({ kind: 'histogram' } & Part<DatasetHistogram, HistogramSettings>)
   );
 
-type Body<Data, Settings> = Part<Data, Settings> & { text: DatasetVisualizationMessages };
+type Body<Data, Settings> = Part<Data, Settings> &
+  Pick<Shared, 'error' | 'onRetry'> & {
+    /** The id of the panel's heading, which names its controls. */
+    titleId: string;
+    text: DatasetVisualizationMessages;
+  };
 
 const clamp = (value: number, min: number, max: number) =>
   Number.isFinite(value) ? Math.min(max, Math.max(min, Math.trunc(value))) : min;
 
-/** A whole number from `min` to `max`; anything else typed becomes the nearest bound. */
+/** How long typing pauses before a field's text becomes a setting, so each key isn't a request. */
+const TYPING_PAUSE = 400;
+
+/** Runs `commit`, as last rendered, once `draft` stops changing; `null` has nothing to commit. */
+const useTypingPause = (draft: unknown, commit: () => void) => {
+  const latest = useRef(commit);
+  useEffect(() => {
+    latest.current = commit;
+  });
+  useEffect(() => {
+    if (draft === null) return;
+    const timer = setTimeout(() => latest.current(), TYPING_PAUSE);
+    return () => clearTimeout(timer);
+  }, [draft]);
+};
+
+const onEnter = (run: () => void) => (event: KeyboardEvent) => {
+  if (event.key === 'Enter') run();
+};
+
+/**
+ * A whole number from `min` to `max`: anything else typed becomes the nearest
+ * bound once typing pauses. An emptied field waits, and goes back to its value
+ * when left.
+ */
 const NumberField = (props: {
   label: string;
   value: number;
@@ -105,32 +149,84 @@ const NumberField = (props: {
   max: number;
   disabled?: boolean;
   onChange: (value: number) => void;
-}) => (
-  <label>
-    {props.label}
-    <input
-      type="number"
-      min={props.min}
-      max={props.max}
-      value={props.value}
-      disabled={props.disabled}
-      onChange={(event) => props.onChange(clamp(Number(event.target.value), props.min, props.max))}
-    />
-  </label>
-);
+}) => {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    const typed = draft === null ? null : numberOf(draft);
+    if (typed === null) return;
+    setDraft(null);
+    const value = clamp(typed, props.min, props.max);
+    if (value !== props.value) props.onChange(value);
+  };
+  useTypingPause(draft, commit);
+  return (
+    <label>
+      {props.label}
+      <input
+        type="number"
+        min={props.min}
+        max={props.max}
+        value={draft ?? props.value}
+        disabled={props.disabled}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={onEnter(commit)}
+        onBlur={() => {
+          commit();
+          setDraft(null);
+        }}
+      />
+    </label>
+  );
+};
 
-/** A range bound, kept as typed: empty is the column's own. */
-const BoundField = (props: { label: string; placeholder: string; value: string; onChange: (value: string) => void }) => (
-  <label>
-    {props.label}
-    <input
-      type="number"
-      placeholder={props.placeholder}
-      value={props.value}
-      onChange={(event) => props.onChange(event.target.value)}
-    />
-  </label>
-);
+type Range = Pick<HistogramSettings, 'min' | 'max'>;
+
+/**
+ * A range's two bounds, kept as typed: empty is the column's own. They become
+ * settings together, and only while the minimum is not above the maximum.
+ */
+const RangeFields = (props: { value: Range; text: DatasetVisualizationMessages; onChange: (range: Range) => void }) => {
+  const { value, text } = props;
+  const [draft, setDraft] = useState<Range | null>(null);
+  const problemId = useId();
+  const shown = draft ?? value;
+  const low = numberOf(shown.min);
+  const high = numberOf(shown.max);
+  const inverted = low !== null && high !== null && low > high;
+  const commit = () => {
+    if (!draft || inverted) return;
+    setDraft(null);
+    if (draft.min !== value.min || draft.max !== value.max) props.onChange(draft);
+  };
+  useTypingPause(draft, commit);
+  const field = (name: keyof Range, label: string, placeholder: string) => (
+    <label>
+      {label}
+      <input
+        type="number"
+        step="any"
+        placeholder={placeholder}
+        value={shown[name]}
+        aria-invalid={inverted || undefined}
+        aria-describedby={inverted ? problemId : undefined}
+        onChange={(event) => setDraft({ ...shown, [name]: event.target.value })}
+        onKeyDown={onEnter(commit)}
+        onBlur={commit}
+      />
+    </label>
+  );
+  return (
+    <>
+      {field('min', text.rangeMin, text.rangeMinPlaceholder)}
+      {field('max', text.rangeMax, text.rangeMaxPlaceholder)}
+      {inverted ? (
+        <p id={problemId} role="alert" className="experts-dataset__problem">
+          {text.rangeInverted}
+        </p>
+      ) : null}
+    </>
+  );
+};
 
 const Select = <T extends string>(props: {
   label: string;
@@ -155,46 +251,145 @@ const asOptions = (names: string[]) => names.map((name) => ({ value: name, label
 
 const Notice = ({ children }: { children: ReactNode }) => <p role="status">{children}</p>;
 
-/** Loading or a failure, under the controls; nothing once the answer is in. */
-const Status = ({ status, text }: { status: DatasetVisualizationStatus; text: DatasetVisualizationMessages }) =>
-  status === 'loading' ? <Notice>{text.loading}</Notice> : status === 'failed' ? <p role="alert">{text.failed}</p> : null;
+/**
+ * Loading or a failure, under the controls. The line is always there, so
+ * nothing below it moves and a screen reader hears it change.
+ */
+const Status = (props: Pick<Shared, 'error' | 'onRetry'> & {
+  status: DatasetVisualizationStatus;
+  /** Whether an earlier answer is still drawn below. */
+  stale: boolean;
+  text: DatasetVisualizationMessages;
+}) => {
+  const { status, text } = props;
+  return (
+    <div className="experts-dataset__status">
+      <p role="status">{status === 'loading' ? text.loading : ''}</p>
+      {status === 'failed' ? (
+        <div role="alert" className="experts-dataset__failure">
+          <p>
+            {props.error ?? text.failed}
+            {props.stale ? ` ${text.stale}` : ''}
+          </p>
+          {props.onRetry ? (
+            <button type="button" className="experts-link" onClick={props.onRetry}>
+              {text.retry}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+};
 
-const CHART = { width: 640, height: 240, pad: 32 };
-
-/** An SVG chart with its baseline; `children` draws in `CHART`'s coordinates. */
-const Chart = ({ label, children }: { label: string; children: ReactNode }) => (
-  <svg role="img" aria-label={label} viewBox={`0 0 ${CHART.width} ${CHART.height}`} width="100%">
-    <line
-      x1={CHART.pad}
-      y1={CHART.height - CHART.pad}
-      x2={CHART.width - CHART.pad}
-      y2={CHART.height - CHART.pad}
-      stroke="currentColor"
-    />
+/** A table that scrolls on its own, by keyboard too, under a header that stays. */
+const Scroll = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className="experts-dataset__scroll" role="region" aria-label={label} tabIndex={0}>
     {children}
-  </svg>
+  </div>
 );
 
+const Download = (props: { name: string; header: string[]; rows: DatasetCell[][]; text: DatasetVisualizationMessages }) => (
+  <button
+    type="button"
+    className="experts-link experts-dataset__download"
+    onClick={() => downloadCsv(props.name, [props.header, ...props.rows])}
+  >
+    {props.text.download}
+  </button>
+);
+
+/** The columns the server read and their types: why a visualization has none to use. */
+const ColumnsFound = ({ columns, text }: { columns: DatasetColumn[]; text: DatasetVisualizationMessages }) =>
+  columns.length ? <p className="experts-dataset__hint">{text.columnsFound(columns)}</p> : null;
+
 /** Rows numbered from `first`, their place in the file. */
-const Rows = ({ rows, first }: { rows: DatasetCell[][]; first: number }) => (
+const Rows = (props: { rows: DatasetCell[][]; first: number; columns: ShownColumn[]; text: DatasetVisualizationMessages }) => (
   <>
-    {rows.map((cells, index) => (
-      <tr key={first + index}>
-        <th scope="row">{first + index}</th>
-        {cells.map((cell, position) => (
-          <td key={position}>{cell}</td>
-        ))}
+    {props.rows.map((cells, index) => (
+      <tr key={props.first + index}>
+        <th scope="row">{props.text.formatNumber(props.first + index)}</th>
+        {props.columns.map(({ position, type }) => {
+          const cell = cells[position] ?? null;
+          return (
+            <td key={position} data-type={type}>
+              {cell === null || cell === '' ? (
+                <span className="experts-dataset__empty">{props.text.emptyCell}</span>
+              ) : (
+                <div className="experts-dataset__cell">{cell}</div>
+              )}
+            </td>
+          );
+        })}
       </tr>
     ))}
   </>
 );
 
-const SampleBody = ({ status, data, settings, onSettingsChange: change, text }: Omit<Body<DatasetSample, SampleSettings>, 'columns'>) => {
-  const shown = data ? data.rows.length + data.tail.length : 0;
+type ShownColumn = DatasetColumn & { position: number };
+
+/** From this many columns on, the table gets a field to find one by name. */
+const MANY_COLUMNS = 8;
+
+const SampleTable = ({ data, titleId, text }: { data: DatasetSample; titleId: string; text: DatasetVisualizationMessages }) => {
+  const [filter, setFilter] = useState('');
+  const wanted = filter.trim().toLowerCase();
+  const columns = data.columns
+    .map((column, position): ShownColumn => ({ ...column, position }))
+    .filter((column) => column.name.toLowerCase().includes(wanted));
+  const rows = { columns, text };
   return (
     <>
-      <fieldset>
-        <legend>{text.sample}</legend>
+      {data.columns.length >= MANY_COLUMNS ? (
+        <label className="experts-dataset__filter">
+          {text.filterColumns}
+          <input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} />
+        </label>
+      ) : null}
+      {columns.length ? (
+        <Scroll label={text.sampleTable}>
+          <table aria-labelledby={titleId}>
+            <caption>{text.rowsShown(data.rows.length + data.tail.length, data.total)}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{text.rowNumber}</th>
+                {columns.map((column) => (
+                  <th key={column.position} scope="col" data-type={column.type}>
+                    {column.name}
+                    <span className="experts-dataset__type">{text.columnTypes[column.type]}</span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <Rows rows={data.rows} first={1} {...rows} />
+              {data.rows.length && data.tail.length ? (
+                <tr>
+                  <td colSpan={columns.length + 1}>…</td>
+                </tr>
+              ) : null}
+              <Rows rows={data.tail} first={data.total - data.tail.length + 1} {...rows} />
+            </tbody>
+          </table>
+        </Scroll>
+      ) : (
+        <Notice>{text.noColumns}</Notice>
+      )}
+      <Download
+        name={text.sample}
+        header={data.columns.map((column) => column.name)}
+        rows={[...data.rows, ...data.tail]}
+        text={text}
+      />
+    </>
+  );
+};
+
+const SampleBody = (props: Omit<Body<DatasetSample, SampleSettings>, 'columns'>) => {
+  const { status, data, settings, onSettingsChange: change, titleId, text } = props;
+  return (
+    <>
+      <fieldset aria-labelledby={titleId}>
         <NumberField
           label={text.headRows}
           value={settings.head}
@@ -210,44 +405,179 @@ const SampleBody = ({ status, data, settings, onSettingsChange: change, text }: 
           />
           {text.showTail}
         </label>
-        <NumberField
-          label={text.tailRows}
-          value={settings.tail}
-          min={0}
-          max={MAX_ROWS}
-          disabled={!settings.showTail}
-          onChange={(tail) => change({ ...settings, tail })}
-        />
+        {settings.showTail ? (
+          <NumberField
+            label={text.tailRows}
+            value={settings.tail}
+            min={0}
+            max={MAX_ROWS}
+            onChange={(tail) => change({ ...settings, tail })}
+          />
+        ) : null}
       </fieldset>
-      <Status status={status} text={text} />
-      {data && shown === 0 ? <Notice>{text.noRows}</Notice> : null}
-      {data && shown > 0 ? (
+      <Status status={status} error={props.error} onRetry={props.onRetry} stale={data !== null} text={text} />
+      {data ? (
+        data.rows.length + data.tail.length ? (
+          <SampleTable data={data} titleId={titleId} text={text} />
+        ) : (
+          <Notice>{text.noRows}</Notice>
+        )
+      ) : null}
+    </>
+  );
+};
+
+/** The space around the plot: the value axis at the left, the other below. */
+const PLOT = { left: 64, right: 12, top: 12, bottom: 28 };
+
+/** Taller as it gets wider, so a wide chart isn't flattened. */
+const heightFor = (width: number) => Math.round(Math.min(360, Math.max(240, width * 0.36)));
+
+/** Round values from `low` to `high` or just past them, three to six; `whole` keeps them whole. */
+export const ticksOf = (low: number, high: number, whole = false): number[] => {
+  const [from, to] = low === high ? (low === 0 ? [0, 1] : [Math.min(0, low), Math.max(0, low)]) : [low, high];
+  const rough = (to - from) / 3;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const round = [1, 2, 5, 10].map((times) => times * power).find((step) => step >= rough) ?? 10 * power;
+  const step = whole ? Math.max(1, round) : round;
+  const first = Math.floor(from / step);
+  const last = Math.ceil(to / step);
+  // `toPrecision` drops the float noise of `3 * 0.1`.
+  return Array.from({ length: last - first + 1 }, (_, index) => Number(((first + index) * step).toPrecision(12)));
+};
+
+/** The element's own width, so a chart is drawn in real pixels and its text never shrinks. */
+const useWidth = () => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(640);
+  useEffect(() => {
+    if (!ref.current || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setWidth(Math.max(240, Math.round(entry.contentRect.width)));
+    });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, width };
+};
+
+type AxisLabel = { x: number; label: string };
+
+/**
+ * A chart over a value axis: `draw` gets the scale and draws the marks. The
+ * line above it reads `summary`, or the mark under the pointer; every value is
+ * in the table below too, for the keyboard and screen readers.
+ */
+const Chart = (props: {
+  label: string;
+  ticks: number[];
+  summary: string;
+  /** Each mark's centre, from 0 to 1 along the plot, and what it reads. */
+  marks: Array<{ at: number; reads: string }>;
+  labels: AxisLabel[];
+  text: DatasetVisualizationMessages;
+  draw: (scale: { x: (at: number) => number; y: (value: number) => number; active: number | null }) => ReactNode;
+}) => {
+  const { ref, width } = useWidth();
+  // The mark read, of the answer it was read in: another answer starts over.
+  const [read, setRead] = useState<{ index: number; marks: string } | null>(null);
+  const drawn = `${props.summary}|${props.marks.length}`;
+  const active = read?.marks === drawn ? read.index : null;
+  const { left, right, top, bottom } = PLOT;
+  const height = heightFor(width);
+  const low = props.ticks[0] ?? 0;
+  const high = props.ticks[props.ticks.length - 1] ?? 1;
+  const x = (at: number) => left + at * (width - left - right);
+  const y = (value: number) => height - bottom - ((value - low) / (high - low)) * (height - top - bottom);
+  const point = (event: PointerEvent<SVGSVGElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    if (!box.width) return;
+    const at = (((event.clientX - box.left) / box.width) * width - left) / (width - left - right);
+    let nearest: number | null = null;
+    props.marks.forEach((mark, index) => {
+      const best = nearest === null ? undefined : props.marks[nearest];
+      if (!best || Math.abs(mark.at - at) < Math.abs(best.at - at)) nearest = index;
+    });
+    setRead(nearest === null ? null : { index: nearest, marks: drawn });
+  };
+  const reading = active === null ? undefined : props.marks[active];
+  return (
+    <div className="experts-dataset__chart" ref={ref}>
+      <p className="experts-dataset__reading">{reading?.reads ?? props.summary}</p>
+      <svg
+        role="img"
+        aria-label={props.label}
+        viewBox={`0 0 ${width} ${height}`}
+        width="100%"
+        onPointerMove={point}
+        onPointerDown={point}
+        // A finger that lifts leaves too: what it read stays until the next tap.
+        onPointerLeave={(event) => event.pointerType === 'mouse' && setRead(null)}
+      >
+        {props.ticks.map((tick) => (
+          <g key={tick}>
+            <line x1={left} x2={width - right} y1={y(tick)} y2={y(tick)} stroke="currentColor" />
+            <text x={left - 8} y={y(tick)} textAnchor="end" dominantBaseline="middle">
+              {props.text.formatNumber(tick)}
+            </text>
+          </g>
+        ))}
+        {props.draw({ x, y, active: reading ? active : null })}
+        {props.labels.map((label, index) => (
+          <text
+            key={index}
+            x={x(label.x)}
+            y={height - 8}
+            textAnchor={label.x < 0.1 ? 'start' : label.x > 0.9 ? 'end' : 'middle'}
+          >
+            {label.label}
+          </text>
+        ))}
+      </svg>
+    </div>
+  );
+};
+
+/** A chart's values as a table, closed until asked for, and as a file. */
+const ChartValues = (props: {
+  name: string;
+  header: string[];
+  /** Each row as shown, and as the file has it. */
+  rows: Array<{ shown: string[]; raw: DatasetCell[] }>;
+  text: DatasetVisualizationMessages;
+}) => (
+  <div className="experts-dataset__values">
+    <details>
+      <summary>{props.text.asTable}</summary>
+      <Scroll label={props.name}>
         <table>
-          <caption>{text.rowsShown(shown, data.total)}</caption>
           <thead>
             <tr>
-              <th scope="col">{text.rowNumber}</th>
-              {data.columns.map((column) => (
-                <th key={column.name} scope="col">
-                  {column.name}
+              {props.header.map((name, index) => (
+                <th key={name} scope="col" data-type={index ? 'number' : undefined}>
+                  {name}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            <Rows rows={data.rows} first={1} />
-            {data.rows.length && data.tail.length ? (
-              <tr aria-hidden="true">
-                <td colSpan={data.columns.length + 1}>…</td>
+            {props.rows.map(({ shown: [first, ...rest] }, index) => (
+              <tr key={index}>
+                <th scope="row">{first}</th>
+                {rest.map((value, position) => (
+                  <td key={position} data-type="number">
+                    {value}
+                  </td>
+                ))}
               </tr>
-            ) : null}
-            <Rows rows={data.tail} first={data.total - data.tail.length + 1} />
+            ))}
           </tbody>
         </table>
-      ) : null}
-    </>
-  );
-};
+      </Scroll>
+    </details>
+    <Download name={props.name} header={props.header} rows={props.rows.map((row) => row.raw)} text={props.text} />
+  </div>
+);
 
 const extent = (values: number[]) =>
   values.reduce<[number, number]>(
@@ -255,49 +585,98 @@ const extent = (values: number[]) =>
     [Infinity, -Infinity],
   );
 
+/** Up to this many points, each has its dot; past it they would hide the line. */
+const MAX_DOTS = 60;
+
 const Line = ({ data, text }: { data: DatasetTimeSeries; text: DatasetVisualizationMessages }) => {
-  const { width, height, pad } = CHART;
   const { points } = data;
   const [low, high] = extent(points.map((point) => point.value));
-  const x = (index: number) => (points.length === 1 ? width / 2 : pad + (index * (width - 2 * pad)) / (points.length - 1));
-  const y = (value: number) => (high === low ? height / 2 : height - pad - ((value - low) / (high - low)) * (height - 2 * pad));
-  const first = points[0];
-  const last = points[points.length - 1];
+  // A count or a sum reads against zero; a mean, a minimum or a maximum has no such base.
+  const additive = data.aggregation === 'count' || data.aggregation === 'sum';
+  const ticks = ticksOf(additive ? Math.min(0, low) : low, additive ? Math.max(0, high) : high, data.aggregation === 'count');
+  const formatTime = (time: string) => text.formatTime(time, data.interval);
+  // An interval without rows has no point: each one goes at its date, so the gap shows.
+  const times = points.map((point) => Date.parse(point.time));
+  const [start, end] = extent(times);
+  const at = (index: number) => {
+    if (points.length === 1) return 0.5;
+    return end > start ? (times[index]! - start) / (end - start) : index / (points.length - 1);
+  };
+  const first = points[0]!;
+  const last = points[points.length - 1]!;
+  const middle = Math.floor((points.length - 1) / 2);
+  const value = data.value_column ? `${data.value_column} (${text.aggregations[data.aggregation]})` : text.countRows;
+  const name = `${text.timeSeries}: ${value}`;
   return (
-    <Chart label={`${text.timeSeries}: ${data.value_column ?? text.countRows}`}>
-      <path
-        d={points.map((point, index) => `${index ? 'L' : 'M'}${x(index)},${y(point.value)}`).join(' ')}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={2}
+    <>
+      <Chart
+        label={name}
+        ticks={ticks}
+        summary={points.length > 1 ? `${value}: ${formatTime(first.time)} – ${formatTime(last.time)}` : `${value}: ${formatTime(first.time)}`}
+        marks={points.map((point, index) => ({
+          at: at(index),
+          reads: `${formatTime(point.time)}: ${text.formatNumber(point.value)}`,
+        }))}
+        labels={
+          points.length === 1
+            ? [{ x: 0.5, label: formatTime(first.time) }]
+            : [
+                { x: 0, label: formatTime(first.time) },
+                ...(points.length > 4 && at(middle) > 0.35 && at(middle) < 0.65
+                  ? [{ x: at(middle), label: formatTime(points[middle]!.time) }]
+                  : []),
+                { x: 1, label: formatTime(last.time) },
+              ]
+        }
+        text={text}
+        draw={({ x, y, active }) => (
+          <>
+            <path
+              d={points.map((point, index) => `${index ? 'L' : 'M'}${x(at(index))},${y(point.value)}`).join(' ')}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinejoin="round"
+            />
+            {points.map((point, index) =>
+              points.length <= MAX_DOTS || index === active ? (
+                <circle key={point.time} cx={x(at(index))} cy={y(point.value)} r={index === active ? 5 : 3} fill="currentColor" />
+              ) : null,
+            )}
+          </>
+        )}
       />
-      {points.map((point, index) => (
-        <circle key={point.time} cx={x(index)} cy={y(point.value)} r={3}>
-          <title>{`${point.time}: ${text.formatNumber(point.value)}`}</title>
-        </circle>
-      ))}
-      {first && last ? (
-        <>
-          <text x={pad} y={height - 8}>
-            {first.time}
-          </text>
-          <text x={width - pad} y={height - 8} textAnchor="end">
-            {last.time}
-          </text>
-        </>
-      ) : null}
-    </Chart>
+      <ChartValues
+        name={name}
+        header={[text.intervals[data.interval], value]}
+        rows={points.map((point) => ({
+          shown: [formatTime(point.time), text.formatNumber(point.value)],
+          raw: [point.time, point.value],
+        }))}
+        text={text}
+      />
+    </>
   );
 };
 
-const TimeSeriesBody = ({ status, data, columns, settings, onSettingsChange: change, text }: Body<DatasetTimeSeries, TimeSeriesSettings>) => {
+const TimeSeriesBody = (props: Body<DatasetTimeSeries, TimeSeriesSettings>) => {
+  const { status, data, columns, settings, onSettingsChange: change, titleId, text } = props;
   const dates = namesOf(columns, 'date');
-  if (dates.length === 0) return <Notice>{text.noDateColumn}</Notice>;
+  const state = <Status status={status} error={props.error} onRetry={props.onRetry} stale={data !== null} text={text} />;
+  if (dates.length === 0) {
+    // Without an answer the columns are not known to be missing yet.
+    if (status !== 'ready') return state;
+    return (
+      <>
+        <Notice>{text.noDateColumn}</Notice>
+        <ColumnsFound columns={columns} text={text} />
+      </>
+    );
+  }
   const counting = settings.valueColumn === null;
   return (
     <>
-      <fieldset>
-        <legend>{text.timeSeries}</legend>
+      <fieldset aria-labelledby={titleId}>
         <Select
           label={text.dateColumn}
           value={settings.timeColumn}
@@ -309,7 +688,12 @@ const TimeSeriesBody = ({ status, data, columns, settings, onSettingsChange: cha
           value={settings.valueColumn ?? ''}
           options={[{ value: '', label: text.countRows }, ...asOptions(namesOf(columns, 'number'))]}
           onChange={(value) =>
-            change({ ...settings, valueColumn: value || null, aggregation: value ? settings.aggregation : 'count' })
+            change({
+              ...settings,
+              valueColumn: value || null,
+              // Counting a column draws what counting rows did: a value just chosen starts as its mean.
+              aggregation: !value ? 'count' : counting ? 'mean' : settings.aggregation,
+            })
           }
         />
         <Select
@@ -326,44 +710,82 @@ const TimeSeriesBody = ({ status, data, columns, settings, onSettingsChange: cha
           onChange={(aggregation) => change({ ...settings, aggregation })}
         />
       </fieldset>
-      <Status status={status} text={text} />
+      {state}
       {data ? data.points.length ? <Line data={data} text={text} /> : <Notice>{text.noPoints}</Notice> : null}
     </>
   );
 };
 
 const Bars = ({ data, text }: { data: DatasetHistogram; text: DatasetVisualizationMessages }) => {
-  const { width, height, pad } = CHART;
-  const peak = Math.max(0, ...data.bins.map((bin) => bin.count));
-  const barWidth = (width - 2 * pad) / data.bins.length;
+  const { bins } = data;
+  const first = bins[0]!;
+  const last = bins[bins.length - 1]!;
+  const range = (bin: { start: number; end: number }) => `${text.formatNumber(bin.start)} – ${text.formatNumber(bin.end)}`;
+  const name = `${text.histogram}: ${data.column}`;
   return (
-    <Chart label={`${text.histogram}: ${data.column}`}>
-      {data.bins.map((bin, index) => {
-        const barHeight = peak ? (bin.count / peak) * (height - 2 * pad) : 0;
-        return (
-          <rect
-            key={index}
-            x={pad + index * barWidth + 1}
-            y={height - pad - barHeight}
-            width={Math.max(0, barWidth - 2)}
-            height={barHeight}
-            fill="currentColor"
-          >
-            <title>{`${text.formatNumber(bin.start)} – ${text.formatNumber(bin.end)}: ${text.formatNumber(bin.count)}`}</title>
-          </rect>
-        );
-      })}
-    </Chart>
+    <>
+      <Chart
+        label={name}
+        ticks={ticksOf(0, Math.max(...bins.map((bin) => bin.count)), true)}
+        summary={text.histogramSummary({
+          count: data.count,
+          outside: data.outside,
+          min: data.min ?? first.start,
+          max: data.max ?? last.end,
+        })}
+        marks={bins.map((bin, index) => ({
+          at: (index + 0.5) / bins.length,
+          reads: `${range(bin)}: ${text.formatNumber(bin.count)}`,
+        }))}
+        labels={[
+          { x: 0, label: text.formatNumber(first.start) },
+          { x: 0.5, label: text.formatNumber((first.start + last.end) / 2) },
+          { x: 1, label: text.formatNumber(last.end) },
+        ]}
+        text={text}
+        draw={({ x, y, active }) =>
+          bins.map((bin, index) => (
+            <rect
+              key={index}
+              x={x(index / bins.length) + 1}
+              y={y(bin.count)}
+              width={Math.max(1, x((index + 1) / bins.length) - x(index / bins.length) - 2)}
+              height={y(0) - y(bin.count)}
+              fill="currentColor"
+              opacity={active === null || active === index ? 1 : 0.45}
+            />
+          ))
+        }
+      />
+      <ChartValues
+        name={name}
+        header={[text.binStart, text.binEnd, text.binCount]}
+        rows={bins.map((bin) => ({
+          shown: [bin.start, bin.end, bin.count].map(text.formatNumber),
+          raw: [bin.start, bin.end, bin.count],
+        }))}
+        text={text}
+      />
+    </>
   );
 };
 
-const HistogramBody = ({ status, data, columns, settings, onSettingsChange: change, text }: Body<DatasetHistogram, HistogramSettings>) => {
+const HistogramBody = (props: Body<DatasetHistogram, HistogramSettings>) => {
+  const { status, data, columns, settings, onSettingsChange: change, titleId, text } = props;
   const numbers = namesOf(columns, 'number');
-  if (numbers.length === 0) return <Notice>{text.noNumberColumn}</Notice>;
+  const state = <Status status={status} error={props.error} onRetry={props.onRetry} stale={data !== null} text={text} />;
+  if (numbers.length === 0) {
+    if (status !== 'ready') return state;
+    return (
+      <>
+        <Notice>{text.noNumberColumn}</Notice>
+        <ColumnsFound columns={columns} text={text} />
+      </>
+    );
+  }
   return (
     <>
-      <fieldset>
-        <legend>{text.histogram}</legend>
+      <fieldset aria-labelledby={titleId}>
         <Select
           label={text.column}
           value={settings.column}
@@ -377,24 +799,10 @@ const HistogramBody = ({ status, data, columns, settings, onSettingsChange: chan
           max={MAX_BINS}
           onChange={(bins) => change({ ...settings, bins })}
         />
-        <BoundField
-          label={text.rangeMin}
-          placeholder={text.rangeMinPlaceholder}
-          value={settings.min}
-          onChange={(min) => change({ ...settings, min })}
-        />
-        <BoundField
-          label={text.rangeMax}
-          placeholder={text.rangeMaxPlaceholder}
-          value={settings.max}
-          onChange={(max) => change({ ...settings, max })}
-        />
+        <RangeFields value={settings} text={text} onChange={(range) => change({ ...settings, ...range })} />
       </fieldset>
-      <Status status={status} text={text} />
-      {data && data.min !== null && data.max !== null ? (
-        <p>{text.histogramSummary({ count: data.count, outside: data.outside, min: data.min, max: data.max })}</p>
-      ) : null}
-      {data ? data.bins.length ? <Bars data={data} text={text} /> : <Notice>{text.noValues}</Notice> : null}
+      {state}
+      {data ? data.bins.length && data.count ? <Bars data={data} text={text} /> : <Notice>{text.noValues}</Notice> : null}
     </>
   );
 };
@@ -404,20 +812,49 @@ const HistogramBody = ({ status, data, columns, settings, onSettingsChange: chan
  * with its own controls: `kind` picks the sample (first and last rows), the
  * time series or the histogram. It is controlled: the parent fetches the
  * answer for `settings` and hands it back as `data`, and each change of a
- * control comes out through `onSettingsChange`, within the server's bounds.
+ * control comes out through `onSettingsChange`, within the server's bounds and
+ * once typing pauses. A failure says `error` and offers `onRetry`, over the
+ * last `data` if the parent keeps it. While the columns aren't known, pass none
+ * with `status` `loading`: only a `ready` answer says that a column is missing.
  * The words follow the locale (`experts.dataset.*`); `messages` replaces them.
  */
 export const DatasetVisualization = (props: DatasetVisualizationProps) => {
   const text = useDatasetText(props.messages);
+  const titleId = useId();
+  // A reset remounts the controls, so text typed and not yet a setting goes too.
+  const [resets, setResets] = useState(0);
+  const { onReset } = props;
   const className = ['experts-dataset', props.className].filter(Boolean).join(' ');
+  const [title, hint] =
+    props.kind === 'sample'
+      ? [text.sample, text.sampleHint]
+      : props.kind === 'time_series'
+        ? [text.timeSeries, text.timeSeriesHint]
+        : [text.histogram, text.histogramHint];
   return (
-    <section className={className}>
+    <section className={className} aria-labelledby={titleId} aria-busy={props.status === 'loading'}>
+      <header className="experts-dataset__head">
+        <h3 id={titleId}>{title}</h3>
+        {onReset ? (
+          <button
+            type="button"
+            className="experts-link"
+            onClick={() => {
+              setResets((count) => count + 1);
+              onReset();
+            }}
+          >
+            {text.reset}
+          </button>
+        ) : null}
+        <p className="experts-dataset__hint">{hint}</p>
+      </header>
       {props.kind === 'sample' ? (
-        <SampleBody {...props} text={text} />
+        <SampleBody key={resets} {...props} titleId={titleId} text={text} />
       ) : props.kind === 'time_series' ? (
-        <TimeSeriesBody {...props} text={text} />
+        <TimeSeriesBody key={resets} {...props} titleId={titleId} text={text} />
       ) : (
-        <HistogramBody {...props} text={text} />
+        <HistogramBody key={resets} {...props} titleId={titleId} text={text} />
       )}
     </section>
   );
