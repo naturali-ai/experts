@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { useScreen, type ExpertsScreen } from './screen.js';
 import { useSessions, type SessionSummary, type UseSessions } from './sessions.js';
 import { useSignIn, type SignedInActor, type UseSignIn } from './useSignIn.js';
 import {
@@ -56,6 +57,11 @@ export type ExpertsProviderProps = {
    * credits and the out-of-credits refusal link to it. Default: no link.
    */
   buyCreditsUrl?: string;
+  /**
+   * Sends the open view, and the views the person adds, with each message.
+   * Turn it on once the Expert has a tool that reads them. Default `false`.
+   */
+  shareScreen?: boolean;
   children?: ReactNode;
 };
 
@@ -154,6 +160,8 @@ export type ExpertsContextValue = {
   openView: (id: string, params?: ViewParams) => void;
   /** Where the person buys credits; `null` without one. */
   buyCreditsUrl: string | null;
+  /** What the next message tells the Expert about the screen; `null` without `shareScreen`. */
+  screen: ExpertsScreen | null;
   /** How many chat turns ended; a part showing what a turn spends reads again when it moves. */
   turns: number;
   /** Tells the provider a chat turn ended, refused or not. */
@@ -311,6 +319,8 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
     [compiled],
   );
   const closePanel = useCallback(() => setSidePanel(null), []);
+  const carried = useScreen({ views: compiled, sidePanel });
+  const screen = props.shareScreen ? carried : null;
   const viewHref = useCallback(
     (id: string, params?: ViewParams) => {
       const view = compiled.find((item) => item.id === id);
@@ -427,6 +437,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       viewHref,
       openView,
       buyCreditsUrl,
+      screen,
       turns,
       turnEnded,
     }),
@@ -448,6 +459,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       page,
       paths,
       query,
+      screen,
       selectSession,
       session,
       sessionId,

@@ -175,18 +175,19 @@ renders no header; the page has `ChatHeader`.
 ### `MessageContent`
 
 The content of one message in `Chat`, and of the answer while it streams in.
-It **takes the message as a prop**: `{ message: { id, role, content },
-streaming }`, `streaming` `true` only for the answer still streaming in. It is
-the place where a message becomes more than text: a chart, a link to a case,
+It **takes the message as a prop**: `{ message: { id, role, content,
+citations? }, streaming }`, `streaming` `true` only for the answer still
+streaming in. It is the place where a message becomes more than text: a chart, a link to a case,
 or a button that opens a [view](#views).
 
-- **Default:** the text, with `**bold**` runs in bold; in the assistant's
-  messages, each URL of a view's page is a [view link](#view-links). The
-  person's own messages stay text.
+- **Default:** the assistant's [Markdown](#markdown), with its
+  [view links](#view-links) and [citations](#citations). The person's own
+  messages stay text, with `**bold**` runs in bold.
 - **Use it** to recognize something in a message and render it, or open a
   view in the side panel with `openPanel(id, params)`. To keep the default's
-  view links, render `<MessageText text={message.content} streaming={streaming} />`
-  for the text, or `<ViewLink url={url} />` for one URL you found.
+  Markdown, view links and citations, render `<MessageMarkdown/>` with the
+  message's `text`, `streaming` and `citations`, or `<ViewLink url={url} />`
+  for one URL you found.
 
 ```tsx
 const Content = ({ message }: { message: ChatMessage }) => {
@@ -207,36 +208,52 @@ const Content = ({ message }: { message: ChatMessage }) => {
 <ExpertsApp components={{ MessageContent: Content }} views={[runsView]} />;
 ```
 
+#### Markdown
+
+An answer is GitHub-flavored Markdown: headings, lists, tables, code, links.
+A single line break stays one. Raw HTML shows as text, and an image as a link,
+so an answer loads nothing by itself. The parser loads with the first answer;
+until then, and on the server, the text shows with its bold and its view links.
+
 #### View links
 
-An Expert points at a view by writing the bare URL of the view's page in its
-answer. The default `MessageContent` renders that URL as a chip with the
-view's icon and title, a real link to the page.
+An Expert points at a view by writing a link to the view's page in its answer.
+The default `MessageContent` renders it as a chip with the view's icon and a
+name, a real link to the page.
 
-- **What becomes a chip:** an absolute `http(s)://` URL on the app's own
-  origin whose path and query a view's page matches, `parse` included (the
+- **What becomes a chip:** a URL on the app's own origin, or a path from its
+  root in a Markdown link, that a view's page matches, `parse` included (the
   [view pages](experts-app.md#view-pages) rules). Only views with a `page` can
-  be pointed at. A URL of another site, of no view or whose params `parse`
-  rejects stays text, exactly as written.
-- **Where:** anywhere in the text, bold runs included. A trailing `.,;:!?`, a
-  `)` with no `(` in the URL and a closing `**` are not part of it.
+  be pointed at. Any other link opens in a new tab.
+- **Its name:** a Markdown link's text; for a bare URL, the view's `label`,
+  else its `title`.
 - **A plain click** opens the view in the side panel when it has a `panel`,
   so the person stays in the conversation, or goes to its page otherwise
   (`openPanel` or `openView`). A click with a modifier, the middle button,
   "Open in new tab" and "Copy link" are the browser's.
-- **While the answer streams**, a URL becomes a chip once a space follows it
-  or the turn ends.
-- **On the server**, and in the render that hydrates it, the URL is text; it
-  becomes a chip once on the client.
+- **With [`shareScreen`](screen-context.md)**, a button beside the name adds
+  the view to the next message.
+- **While the answer streams**, a bare URL becomes a link once a space follows
+  it or the turn ends.
 
 Tell the Expert in its instructions which URLs to give, built the way
 `viewHref` builds them, on the app's origin, for example:
 
 ```text
-When the person asks about a project's runs, end your answer with the link
-https://app.example.com/projects/<project id>/runs, adding ?status=failed for
-the failed ones only. Write the bare URL, never a Markdown link.
+When the person asks about a project's runs, end your answer with a Markdown
+link whose text is the project's name:
+[Sandbox 2](https://app.example.com/projects/<project id>/runs), adding
+?status=failed for the failed ones only.
 ```
+
+#### Citations
+
+When the Expert's agent cites its sources, each statement it supports is
+underlined and followed by a numbered button that shows the source's name,
+its pages and the words quoted. They appear when the turn ends. A source's
+name needs a project key that may read it
+([the history route](../reference/handler-routes.md#chat)); without it the
+button says "Source".
 
 ### `SessionDetails`
 
@@ -330,6 +347,7 @@ const runsView: ExpertsView = {
 | ------- | ---------------------------------------------------------------------------------------------------- |
 | `id`    | Names the view for `openPanel`, `openView` and `viewHref`                                            |
 | `title` | In the side panel's bar, the list of views and a [view link](#view-links); translate it yourself     |
+| `label` | Optional: names what the view shows with its params, such as a project's name, in the chat's chips   |
 | `icon`  | Optional, in the list of views and a [view link](#view-links)                                        |
 | `path`  | The page's URL from the site's root; required with `page`. `:name` segments are required params      |
 | `panel` | Renders the view in the side panel; gets `{ params }`                                                |

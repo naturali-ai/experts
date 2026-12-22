@@ -1,4 +1,5 @@
 import { NaturaliClient } from '@naturali/sdk';
+import type { CitedSource } from './citations.js';
 import { isRecord, readDefinition, readPlaybook } from './definitions.js';
 import { call } from './sdk.js';
 
@@ -275,6 +276,15 @@ export const createNaturali = (args: { apiKey: string; projectId: string }) => {
           }),
         read: (data) =>
           isRecord(data) && isRecord(data.config) ? readDefinition(data.config.definition) : null,
+      }),
+    getSourceName: (source: CitedSource) =>
+      call({
+        run: () =>
+          source.kind === 'document'
+            ? client.documents.getDocument({ path: { ...path, document_id: source.id } })
+            : client.files.getFile({ path: { ...path, file_id: source.id } }),
+        read: (data) =>
+          isRecord(data) ? { name: text(data.title) ?? text(data.filename) } : null,
       }),
     getMcpServer: (mcpServerId: string) =>
       call({

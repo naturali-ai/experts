@@ -1,12 +1,20 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { MessageCitation } from '../shared/citations.js';
+import type { Screen } from '../shared/screen.js';
 import { callExperts, streamExperts, type ExpertsError } from './api.js';
 import type { SessionSummary } from './sessions.js';
 
 export type ChatStatus = 'loading' | 'ready' | 'unavailable';
 
-export type ChatMessage = { id: string; role: 'user' | 'assistant'; content: string };
+export type ChatMessage = {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  /** What an answer quotes from its sources. */
+  citations?: MessageCitation[];
+};
 
 export type UseChatOptions = {
   /** Where `createExpertsHandler` is mounted. Default `/api/experts`. */
@@ -30,7 +38,8 @@ export type UseChat = {
   reply: string | null;
   pending: boolean;
   error: ExpertsError | null;
-  send: (message: string) => Promise<boolean>;
+  /** Sends `message`, with what it tells the Expert about the screen. */
+  send: (message: string, options?: { screen?: Screen }) => Promise<boolean>;
   newConversation: () => Promise<boolean>;
 };
 
@@ -195,7 +204,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
   }, [adopt, open, patch, view.key]);
 
   const send = useCallback(
-    async (message: string) => {
+    async (message: string, options?: { screen?: Screen }) => {
       const text = message.trim();
       if (!text) return false;
       let at = view.key;
@@ -219,7 +228,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
       const result = await streamExperts({
         basePath,
         path: `chat/sessions/${encodeURIComponent(id)}/messages`,
-        body: { message: text },
+        body: { message: text, ...(options?.screen ? { screen: options.screen } : {}) },
         onEvent: (event, data) => {
           if (event === 'text' && typeof data === 'object' && data !== null && 'text' in data) {
             const chunk = typeof data.text === 'string' ? data.text : '';
