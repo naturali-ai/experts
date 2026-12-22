@@ -34,6 +34,8 @@ the handler and renders `<ExpertsApp/>`.
   a service the Expert's tools reach as them.
 - [Profiles](guides/profiles.md): one person working as one of several
   actors, such as one per brand.
+- [Screen context](guides/screen-context.md): the Expert knows the view open
+  beside the conversation, and the ones the person adds to a message.
 - [Credits](guides/credits.md): each person's balance, and the refusal once
   they run out, with your link to buy more.
 - [`<ExpertsApp/>`](guides/experts-app.md): the whole app.

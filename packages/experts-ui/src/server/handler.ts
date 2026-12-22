@@ -1,8 +1,10 @@
+import { readScreen } from '../shared/screen.js';
 import { PERSON_FACING_SIGN_IN_CODES } from '../shared/signInCodes.js';
 import { createAccountRoutes, validateAccountProviders, type AccountProvider } from './accounts.js';
 import { createCases } from './cases.js';
 import { createServiceRoutes, validateServiceProviders, type ServiceProvider } from './services.js';
 import { createChat, type ChatSession } from './chat.js';
+import { createCitationNames } from './citations.js';
 import { createCreditRoutes } from './credits.js';
 import { MIN_SECRET_LENGTH } from './crypto.js';
 import { errorResponse, json } from './errors.js';
@@ -467,6 +469,8 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   const getSession = (request: Request): Promise<SessionResult> =>
     sessions.getSession(request);
 
+  const nameCitations = createCitationNames({ nameOf: naturali.getSourceName });
+
   type Chat = ReturnType<typeof createChat>;
   let chat: Chat | null = null;
 
@@ -532,19 +536,21 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
           if (session instanceof Response) return session;
           const history = await chat.history(actor, session);
           if (!history.ok) return relayChat(history.refusal);
-          return json({ status: 200, body: { messages: history.value } });
+          return json({ status: 200, body: { messages: await nameCitations(history.value) } });
         }),
       POST: async (request, params) => {
         const body = await readJson(request);
         if (body instanceof Response) return body;
         const message = typeof body.message === 'string' ? body.message.trim() : '';
         if (!message) return invalid('Write a message.');
+        const screen = body.screen === undefined ? null : readScreen(body.screen);
+        if (body.screen !== undefined && !screen) return invalid('`screen` is not valid.');
         return withChat(request, async (chat, actor) => {
           const session = await chatSession(chat, actor, params.sessionId ?? '');
           if (session instanceof Response) return session;
           const added = await chat.addMessage(actor, session.id, message);
           if (!added.ok) return relayChat(added.refusal);
-          const turn = await chat.generate(actor, session.id);
+          const turn = await chat.generate(actor, session.id, screen);
           if (!turn.ok) return relayChat(turn.refusal);
           return new Response(eventStream(relayTurn(turn.value)), {
             status: 200,

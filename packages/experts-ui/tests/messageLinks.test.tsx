@@ -143,10 +143,13 @@ describe('<MessageContent/> with view links', () => {
     ['an unknown path', `${ORIGIN}/projects/p_1/costs`],
     ['params parse rejects', `${ORIGIN}/projects/x/runs`],
     ['a library page', `${ORIGIN}/data`],
-  ])('keeps %s as text', async (_, url) => {
+  ])('links %s in a tab of its own, not as a chip', async (_, url) => {
     show(assistant(`Look: ${url} now`));
-    await screen.findByTestId('content');
-    expect(screen.queryByRole('link')).toBeNull();
+    const link = await screen.findByRole('link', { name: url });
+    expect(link.className).toBe('experts-link');
+    expect(link.getAttribute('href')).toBe(url);
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
     expect(content().textContent).toBe(`Look: ${url} now`);
   });
 
@@ -164,10 +167,27 @@ describe('<MessageContent/> with view links', () => {
     expect(chip.closest('strong')?.textContent).toBe('Here: Report');
   });
 
-  it('does not break a markdown link', async () => {
-    show(assistant(`[the runs](${ORIGIN}/projects/p_1/runs)`));
-    await screen.findByRole('link', { name: 'Runs' });
-    expect(content().textContent).toBe('[the runs](Runs)');
+  it.each([ORIGIN, ''])('names the chip by a markdown link’s text (origin "%s")', async (origin) => {
+    show(assistant(`See [Sandbox 2](${origin}/projects/p_1/runs).`));
+    const chip = await screen.findByRole('link', { name: 'Sandbox 2' });
+    expect(chip.getAttribute('href')).toBe('/projects/p_1/runs');
+    expect(content().textContent).toBe('See Sandbox 2.');
+  });
+
+  it('names a bare URL’s chip by the view’s label, or its title without one', async () => {
+    const named: ExpertsView = {
+      ...runs,
+      label: ({ project }) => (project === 'p_1' ? 'Runs of Sandbox 2' : undefined),
+    };
+    render(
+      <ExpertsProvider views={[named]}>
+        <MessageContent
+          message={assistant(`${ORIGIN}/projects/p_1/runs ${ORIGIN}/projects/p_2/runs`)}
+        />
+      </ExpertsProvider>,
+    );
+    const names = (await screen.findAllByRole('link')).map((chip) => chip.textContent);
+    expect(names).toEqual(['Runs of Sandbox 2', 'Runs']);
   });
 
   it('keeps a view’s URL in the person’s own message as text', async () => {
