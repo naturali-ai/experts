@@ -1,8 +1,13 @@
+import {
+  DATASET_TIME_SERIES_AGGREGATIONS,
+  DATASET_TIME_SERIES_INTERVALS,
+} from '../../shared/visualizations.js';
 import type { Catalog } from './catalog/index.js';
 import type {
   ChatMessages,
   ConnectionsMessages,
   DataMessages,
+  DatasetVisualizationMessages,
   DeleteAccountMessages,
   LinkedAccountsMessages,
   ConnectedServicesMessages,
@@ -268,6 +273,55 @@ export const creditsText = ({ t, locale }: Catalog): CreditsMessages => ({
   none: t('experts.credits.none'),
   buy: t('experts.credits.buy'),
 });
+
+export const datasetText = ({ t, locale }: Catalog): DatasetVisualizationMessages => {
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 4 });
+  const formatNumber = (value: number) => number.format(value);
+  return {
+    sample: t('experts.dataset.sample'),
+    timeSeries: t('experts.dataset.timeSeries'),
+    histogram: t('experts.dataset.histogram'),
+    loading: t('experts.dataset.loading'),
+    failed: t('experts.dataset.failed'),
+    rowNumber: t('experts.dataset.rowNumber'),
+    headRows: t('experts.dataset.headRows'),
+    showTail: t('experts.dataset.showTail'),
+    tailRows: t('experts.dataset.tailRows'),
+    rowsShown: (shown, total) =>
+      t('experts.dataset.rowsShown', { shown: formatNumber(shown), total: formatNumber(total) }),
+    noRows: t('experts.dataset.noRows'),
+    dateColumn: t('experts.dataset.dateColumn'),
+    valueColumn: t('experts.dataset.valueColumn'),
+    countRows: t('experts.dataset.countRows'),
+    interval: t('experts.dataset.interval'),
+    aggregation: t('experts.dataset.aggregation'),
+    intervals: Object.fromEntries(
+      DATASET_TIME_SERIES_INTERVALS.map((name) => [name, t(`experts.dataset.intervals.${name}`)]),
+    ) as DatasetVisualizationMessages['intervals'],
+    aggregations: Object.fromEntries(
+      DATASET_TIME_SERIES_AGGREGATIONS.map((name) => [name, t(`experts.dataset.aggregations.${name}`)]),
+    ) as DatasetVisualizationMessages['aggregations'],
+    noDateColumn: t('experts.dataset.noDateColumn'),
+    noPoints: t('experts.dataset.noPoints'),
+    column: t('experts.dataset.column'),
+    bins: t('experts.dataset.bins'),
+    rangeMin: t('experts.dataset.rangeMin'),
+    rangeMax: t('experts.dataset.rangeMax'),
+    rangeMinPlaceholder: t('experts.dataset.rangeMinPlaceholder'),
+    rangeMaxPlaceholder: t('experts.dataset.rangeMaxPlaceholder'),
+    noNumberColumn: t('experts.dataset.noNumberColumn'),
+    noValues: t('experts.dataset.noValues'),
+    histogramSummary: ({ count, outside, min, max }) => {
+      const summary = t('experts.dataset.histogramSummary', {
+        count: formatNumber(count),
+        min: formatNumber(min),
+        max: formatNumber(max),
+      });
+      return outside ? `${summary}; ${t('experts.dataset.outside', { outside: formatNumber(outside) })}` : summary;
+    },
+    formatNumber,
+  };
+};
 
 export const profilesText = ({ t }: Catalog): ProfilesMessages => ({
   title: t('experts.profiles.title'),

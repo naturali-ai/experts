@@ -7,6 +7,7 @@ import {
   consentText,
   creditsText,
   dataText,
+  datasetText,
   deleteAccountText,
   linkedAccountsText,
   mcpText,
@@ -25,6 +26,7 @@ export const DEFAULT_CHAT_MESSAGES = chatText(en);
 export const DEFAULT_CHAT_ERROR_MESSAGES = chatErrors(en);
 export const DEFAULT_SHELL_MESSAGES = shellText(en);
 export const DEFAULT_DATA_MESSAGES = dataText(en);
+export const DEFAULT_DATASET_VISUALIZATION_MESSAGES = datasetText(en);
 export const DEFAULT_MCP_MESSAGES = mcpText(en);
 export const DEFAULT_MCP_CONSENT_MESSAGES = consentText(en);
 export const DEFAULT_DELETE_ACCOUNT_MESSAGES = deleteAccountText(en);

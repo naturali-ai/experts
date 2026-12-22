@@ -32,6 +32,18 @@ export {
   type PageTabsProps,
 } from './PageLayout.js';
 export { Presentation, type PresentationProps } from './Presentation.js';
+export {
+  DatasetVisualization,
+  histogramDefaults,
+  numberOf,
+  sampleDefaults,
+  timeSeriesDefaults,
+  type DatasetVisualizationProps,
+  type DatasetVisualizationStatus,
+  type HistogramSettings,
+  type SampleSettings,
+  type TimeSeriesSettings,
+} from './DatasetVisualization.js';
 export { SignIn, type SignInProps } from './SignIn.js';
 export { LocaleMenu, type LocaleMenuProps } from './LocaleMenu.js';
 export { ProfileMenu, type ProfileMenuProps } from './ProfileMenu.js';
@@ -49,6 +61,7 @@ export {
   DEFAULT_CONNECTIONS_MESSAGES,
   DEFAULT_CREDITS_MESSAGES,
   DEFAULT_DATA_MESSAGES,
+  DEFAULT_DATASET_VISUALIZATION_MESSAGES,
   DEFAULT_DELETE_ACCOUNT_MESSAGES,
   DEFAULT_ERROR_MESSAGES,
   DEFAULT_LINKED_ACCOUNTS_MESSAGES,
@@ -66,6 +79,7 @@ export {
   type ConnectionsMessages,
   type CreditsMessages,
   type DataMessages,
+  type DatasetVisualizationMessages,
   type DeleteAccountMessages,
   type ErrorMessages,
   type LinkedAccountsMessages,

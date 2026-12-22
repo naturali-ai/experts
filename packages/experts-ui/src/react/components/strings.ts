@@ -9,6 +9,7 @@ import type {
   ConnectionsMessages,
   CreditsMessages,
   DataMessages,
+  DatasetVisualizationMessages,
   DeleteAccountMessages,
   LinkedAccountsMessages,
   ErrorMessages,
@@ -27,6 +28,7 @@ import {
   consentText,
   creditsText,
   dataText,
+  datasetText,
   deleteAccountText,
   linkedAccountsText,
   mcpText,
@@ -54,6 +56,7 @@ const usePart = <T extends object>(build: (catalog: Catalog) => T, own?: Partial
 
 export const useShellText = (own?: Partial<ShellMessages>) => usePart(shellText, own);
 export const useDataText = (own?: Partial<DataMessages>) => usePart(dataText, own);
+export const useDatasetText = (own?: Partial<DatasetVisualizationMessages>) => usePart(datasetText, own);
 export const useConnectionsText = (own?: Partial<ConnectionsMessages>) =>
   usePart(connectionsText, own);
 export const useMcpText = (own?: Partial<McpMessages>) => usePart(mcpText, own);

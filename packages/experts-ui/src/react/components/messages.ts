@@ -1,4 +1,8 @@
 import type { MessageId } from './catalog/en.js';
+import type {
+  DatasetTimeSeriesAggregation,
+  DatasetTimeSeriesInterval,
+} from '../../shared/visualizations.js';
 
 export type SignInMessages = {
   title: string;
@@ -334,6 +338,40 @@ export type McpConsentMessages = {
   failed: string;
   /** The heading of the profiles the client may connect to, with profiles on. */
   profile: string;
+};
+
+/** The words of `<DatasetVisualization/>`, and how it writes a number. */
+export type DatasetVisualizationMessages = {
+  sample: string;
+  timeSeries: string;
+  histogram: string;
+  loading: string;
+  failed: string;
+  rowNumber: string;
+  headRows: string;
+  showTail: string;
+  tailRows: string;
+  rowsShown: (shown: number, total: number) => string;
+  noRows: string;
+  dateColumn: string;
+  valueColumn: string;
+  countRows: string;
+  interval: string;
+  aggregation: string;
+  intervals: Record<DatasetTimeSeriesInterval, string>;
+  aggregations: Record<DatasetTimeSeriesAggregation, string>;
+  noDateColumn: string;
+  noPoints: string;
+  column: string;
+  bins: string;
+  rangeMin: string;
+  rangeMax: string;
+  rangeMinPlaceholder: string;
+  rangeMaxPlaceholder: string;
+  noNumberColumn: string;
+  noValues: string;
+  histogramSummary: (summary: { count: number; outside: number; min: number; max: number }) => string;
+  formatNumber: (value: number) => string;
 };
 
 /**

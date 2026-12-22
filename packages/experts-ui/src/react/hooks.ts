@@ -83,6 +83,18 @@ export type {
   PresentationItem,
   PresentationRow,
 } from '../shared/cases.js';
+export type {
+  DatasetColumn,
+  DatasetColumnType,
+  DatasetCell,
+  DatasetHistogram,
+  DatasetHistogramBin,
+  DatasetSample,
+  DatasetTimeSeries,
+  DatasetTimeSeriesAggregation,
+  DatasetTimeSeriesInterval,
+  DatasetTimeSeriesPoint,
+} from '../shared/visualizations.js';
 export {
   LocaleProvider,
   useLocale,
