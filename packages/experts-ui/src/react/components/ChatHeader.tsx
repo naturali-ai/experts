@@ -1,7 +1,7 @@
 'use client';
 
 import { useExperts } from '../hooks.js';
-import { DetailsIcon, PanelIcon } from './icons.js';
+import { DetailsIcon } from './icons.js';
 import type { ChatMessages, ShellMessages } from './messages.js';
 import { useChatParts } from './parts.js';
 import { useChatText, useShellText } from './strings.js';
@@ -13,8 +13,8 @@ export type ChatHeaderProps = {
 };
 
 /**
- * The chat page's header: the open conversation's name, "New conversation",
- * and the buttons that show the details and open the side panel.
+ * The chat page's header: the open conversation's name, "New conversation"
+ * and the button that shows the details.
  */
 export const ChatHeader = (props: ChatHeaderProps) => {
   const experts = useExperts();
@@ -25,7 +25,6 @@ export const ChatHeader = (props: ChatHeaderProps) => {
   const title = sessionId ? (session?.name ?? text.title) : text.newTitle;
   const details = parts.SessionDetails !== null;
   const detailsShown = experts.detailsOpen && !sidePanel;
-  const panels = parts.SidePanel !== null && experts.views.some((view) => view.panel);
   const className = ['experts-chat__header', props.className].filter(Boolean).join(' ');
 
   return (
@@ -49,19 +48,6 @@ export const ChatHeader = (props: ChatHeaderProps) => {
             }}
           >
             <DetailsIcon />
-          </button>
-        ) : null}
-        {panels ? (
-          // Hidden, not removed, while the side panel is open: closing it
-          // gives focus back to this button.
-          <button
-            type="button"
-            className="experts-icon-button"
-            hidden={sidePanel !== null}
-            aria-label={shell.openPanels}
-            onClick={() => experts.openPanel()}
-          >
-            <PanelIcon />
           </button>
         ) : null}
       </div>

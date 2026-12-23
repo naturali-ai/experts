@@ -42,12 +42,19 @@ const notesPanel: ExpertsView = {
   panel: () => <p>Your notes.</p>,
 };
 
-// A view with a page only: never in the side panel.
-const reportPage: ExpertsView = {
-  id: 'report',
-  title: 'Report',
-  path: '/reports/:report',
-  page: () => <p>A report.</p>,
+// The app's own buttons, in a part that stays while the side panel is open.
+const Shortcuts = () => {
+  const { openPanel } = useExperts();
+  return (
+    <>
+      <button type="button" onClick={() => openPanel('chart')}>
+        Show chart
+      </button>
+      <button type="button" onClick={() => openPanel('notes')}>
+        Show notes
+      </button>
+    </>
+  );
 };
 
 beforeEach(() => {
@@ -95,38 +102,64 @@ describe('the chat page', () => {
     expect(screen.getByRole('region', { name: 'Details' })).toBeTruthy();
   });
 
-  it('has no side panel without views', async () => {
-    openSession([]);
-    render(<ExpertsApp />);
-    expect(await screen.findByText('Ask anything to start.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Open a panel' })).toBeNull();
-  });
-
-  it('opens the side panel on the list of panels, shows one and closes, hiding the details', async () => {
+  it('opens the side panel on one view, shows another and closes, hiding the details', async () => {
     const user = userEvent.setup();
     openSession([]);
-    render(<ExpertsApp views={[chartPanel, notesPanel, reportPage]} />);
+    render(
+      <ExpertsApp views={[chartPanel, notesPanel]} components={{ SessionActions: Shortcuts }} />,
+    );
     await screen.findByText('Ask anything to start.');
 
-    await user.click(screen.getByRole('button', { name: 'Open a panel' }));
-    const list = screen.getByRole('complementary', { name: 'Panels' });
-    const items = within(within(list).getByRole('list')).getAllByRole('button');
-    expect(items.map((item) => item.textContent)).toEqual(['Chart', 'Notes']);
+    await user.click(screen.getByRole('button', { name: 'Show chart' }));
+    const chart = screen.getByRole('complementary', { name: 'Chart' });
+    expect(within(chart).getByText('No chart yet.')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Details' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Details' }).getAttribute('aria-pressed')).toBe(
       'false',
     );
-    expect(screen.queryByRole('button', { name: 'Open a panel' })).toBeNull();
 
-    await user.click(within(list).getByRole('button', { name: 'Notes' }));
+    await user.click(screen.getByRole('button', { name: 'Show notes' }));
     const notes = screen.getByRole('complementary', { name: 'Notes' });
     expect(within(notes).getByText('Your notes.')).toBeTruthy();
-
-    await user.click(within(notes).getByRole('button', { name: 'Open a panel' }));
-    expect(screen.getByRole('complementary', { name: 'Panels' })).toBeTruthy();
+    expect(screen.queryByRole('complementary', { name: 'Chart' })).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Close the panel' }));
-    expect(screen.queryByRole('complementary', { name: 'Panels' })).toBeNull();
+    expect(screen.queryByRole('complementary', { name: 'Notes' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Details' })).toBeTruthy();
+  });
+
+  it('offers no list of the views', async () => {
+    const user = userEvent.setup();
+    openSession([]);
+    render(
+      <ExpertsApp views={[chartPanel, notesPanel]} components={{ SessionActions: Shortcuts }} />,
+    );
+    await screen.findByText('Ask anything to start.');
+    const header = document.querySelector<HTMLElement>('.experts-chat__header')!;
+    const names = (element: HTMLElement) =>
+      within(element)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label') ?? button.textContent);
+    expect(names(header)).toEqual(['New conversation', 'Details']);
+
+    await user.click(screen.getByRole('button', { name: 'Show chart' }));
+    expect(names(screen.getByRole('complementary', { name: 'Chart' }))).toEqual([
+      'Close the panel',
+    ]);
+  });
+
+  it('closes the side panel when the app drops the view it shows', async () => {
+    const user = userEvent.setup();
+    openSession([]);
+    const components = { SessionActions: Shortcuts };
+    const { rerender } = render(
+      <ExpertsApp views={[chartPanel, notesPanel]} components={components} />,
+    );
+    await screen.findByText('Ask anything to start.');
+    await user.click(screen.getByRole('button', { name: 'Show chart' }));
+
+    rerender(<ExpertsApp views={[notesPanel]} components={components} />);
+    expect(screen.queryByRole('complementary', { name: 'Chart' })).toBeNull();
     expect(screen.getByRole('region', { name: 'Details' })).toBeTruthy();
   });
 
@@ -154,36 +187,35 @@ describe('the chat page', () => {
   it('resizes the side panel from its edge and keeps the width', async () => {
     const user = userEvent.setup();
     openSession([]);
-    render(<ExpertsApp views={[chartPanel]} />);
+    render(<ExpertsApp views={[chartPanel]} components={{ SessionActions: Shortcuts }} />);
     await screen.findByText('Ask anything to start.');
 
-    await user.click(screen.getByRole('button', { name: 'Open a panel' }));
+    await user.click(screen.getByRole('button', { name: 'Show chart' }));
     const edge = screen.getByRole('separator', { name: 'Resize the panel' });
     edge.focus();
     await user.keyboard('{ArrowLeft}');
     const width = Number(edge.getAttribute('aria-valuenow'));
     expect(width).toBeGreaterThan(0);
-    expect(screen.getByRole('complementary', { name: 'Panels' }).style.width).toBe(`${width}px`);
+    expect(screen.getByRole('complementary', { name: 'Chart' }).style.width).toBe(`${width}px`);
     expect(window.localStorage.getItem('experts:side-panel-width')).toBe(String(width));
   });
 
   it('leaves out the header and the side panel when they are removed', async () => {
+    const user = userEvent.setup();
     openSession([]);
     render(
-      <ExpertsApp views={[chartPanel]} components={{ ChatHeader: null, SidePanel: null }} />,
+      <ExpertsApp
+        views={[chartPanel]}
+        components={{ ChatHeader: null, SidePanel: null, SessionActions: Shortcuts }}
+      />,
     );
     await screen.findByText('Ask anything to start.');
     expect(document.querySelector('.experts-chat__header')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Open a panel' })).toBeNull();
-  });
-  it('has no side panel when no view has a panel', async () => {
-    openSession([]);
-    render(<ExpertsApp views={[reportPage]} />);
-    expect(await screen.findByText('Ask anything to start.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Open a panel' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Show chart' }));
+    expect(screen.queryByRole('complementary', { name: 'Chart' })).toBeNull();
   });
 
-  it('opens the list for a view whose parse rejects the params', async () => {
+  it('does not open a view whose parse rejects the params', async () => {
     const user = userEvent.setup();
     openSession([]);
     const checked: ExpertsView = {
@@ -212,7 +244,7 @@ describe('the chat page', () => {
     await user.click(screen.getByRole('button', { name: 'Close the panel' }));
 
     await user.click(screen.getByRole('button', { name: 'Bad' }));
-    expect(screen.getByRole('complementary', { name: 'Panels' })).toBeTruthy();
+    expect(screen.queryByRole('complementary', { name: 'Chart' })).toBeNull();
   });
 
   describe('the full-page link', () => {
@@ -254,9 +286,6 @@ describe('the chat page', () => {
       await user.click(screen.getByRole('button', { name: 'Chart' }));
       const chart = screen.getByRole('complementary', { name: 'Chart' });
       expect(within(chart).queryByRole('link', { name: 'Open full page' })).toBeNull();
-
-      await user.click(within(chart).getByRole('button', { name: 'Open a panel' }));
-      expect(screen.queryByRole('link', { name: 'Open full page' })).toBeNull();
     });
 
     it('opens the page in the app on a plain click and closes the side panel', async () => {
@@ -304,15 +333,17 @@ describe('the chat page', () => {
   it('moves focus into the side panel as it opens and back to the opener as it closes', async () => {
     const user = userEvent.setup();
     openSession([]);
-    render(<ExpertsApp views={[chartPanel, notesPanel]} />);
+    render(
+      <ExpertsApp views={[chartPanel, notesPanel]} components={{ SessionActions: Shortcuts }} />,
+    );
     await screen.findByText('Ask anything to start.');
 
-    const opener = screen.getByRole('button', { name: 'Open a panel' });
+    const opener = screen.getByRole('button', { name: 'Show chart' });
     await user.click(opener);
-    const list = screen.getByRole('complementary', { name: 'Panels' });
-    expect(document.activeElement).toBe(within(list).getByRole('heading', { name: 'Panels' }));
+    const chart = screen.getByRole('complementary', { name: 'Chart' });
+    expect(document.activeElement).toBe(within(chart).getByRole('heading', { name: 'Chart' }));
 
-    await user.click(within(list).getByRole('button', { name: 'Notes' }));
+    await user.click(screen.getByRole('button', { name: 'Show notes' }));
     const notes = screen.getByRole('complementary', { name: 'Notes' });
     expect(document.activeElement).toBe(within(notes).getByRole('heading', { name: 'Notes' }));
 
@@ -324,13 +355,13 @@ describe('the chat page', () => {
   it('leaves focus where the person moved it when the side panel closes', async () => {
     const user = userEvent.setup();
     openSession([]);
-    render(<ExpertsApp views={[chartPanel]} />);
+    render(<ExpertsApp views={[chartPanel]} components={{ SessionActions: Shortcuts }} />);
     await screen.findByText('Ask anything to start.');
 
-    await user.click(screen.getByRole('button', { name: 'Open a panel' }));
+    await user.click(screen.getByRole('button', { name: 'Show chart' }));
     const details = screen.getByRole('button', { name: 'Details' });
     await user.click(details);
-    expect(screen.queryByRole('complementary', { name: 'Panels' })).toBeNull();
+    expect(screen.queryByRole('complementary', { name: 'Chart' })).toBeNull();
     expect(document.activeElement).toBe(details);
   });
 });

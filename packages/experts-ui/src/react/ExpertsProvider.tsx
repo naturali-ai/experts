@@ -75,8 +75,8 @@ export type ExpertsPaths = {
   deleteAccount: string;
 };
 
-/** The open side panel: a view and its parameters, or the list of views (`viewId: null`). */
-export type ExpertsSidePanel = { viewId: string | null; params: ViewParams };
+/** The open side panel: a view and its parameters. */
+export type ExpertsSidePanel = { viewId: string; params: ViewParams };
 
 /**
  * What the page shows, by the URL's path (`paths`): the chat, the person's
@@ -139,11 +139,10 @@ export type ExpertsContextValue = {
   /** What the side panel shows; `null` when it is closed. */
   sidePanel: ExpertsSidePanel | null;
   /**
-   * Opens the side panel on view `id` with `params`, or on the list of views
-   * without `id`. A view without a panel, or whose `parse` rejects `params`,
-   * opens the list.
+   * Opens the side panel on view `id` with `params`; nothing when the view has
+   * no panel or its `parse` rejects them.
    */
-  openPanel: (id?: string | null, params?: ViewParams) => void;
+  openPanel: (id: string, params?: ViewParams) => void;
   closePanel: () => void;
   /**
    * The URL of view `id`'s page with `params`; `null` when it has no page,
@@ -301,16 +300,19 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
   const wide = useSyncExternalStore(subscribeWide, readWide, () => true);
   const [detailsChoice, setDetailsOpen] = useState<boolean | null>(null);
   const detailsOpen = detailsChoice ?? wide;
-  const [sidePanel, setSidePanel] = useState<ExpertsSidePanel | null>(null);
+  const [panel, setPanel] = useState<ExpertsSidePanel | null>(null);
+  // Closed once the app's views no longer have the one it shows.
+  const sidePanel =
+    panel && compiled.some((view) => view.id === panel.viewId && view.panel) ? panel : null;
   const openPanel = useCallback(
-    (id?: string | null, params?: ViewParams) => {
-      const view = id ? compiled.find((item) => item.id === id && item.panel) : undefined;
+    (id: string, params?: ViewParams) => {
+      const view = compiled.find((item) => item.id === id && item.panel);
       const parsed = view ? parseViewParams(view, params ?? {}) : null;
-      setSidePanel(view && parsed ? { viewId: view.id, params: parsed } : { viewId: null, params: {} });
+      if (view && parsed) setPanel({ viewId: view.id, params: parsed });
     },
     [compiled],
   );
-  const closePanel = useCallback(() => setSidePanel(null), []);
+  const closePanel = useCallback(() => setPanel(null), []);
   const viewHref = useCallback(
     (id: string, params?: ViewParams) => {
       const view = compiled.find((item) => item.id === id);

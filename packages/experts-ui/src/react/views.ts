@@ -10,14 +10,14 @@ export type ViewParams = Record<string, string>;
 export type ExpertsView = {
   /** Names the view for `openPanel(id)`, `openView(id)` and `viewHref(id)`. */
   id: string;
-  /** In the side panel's bar and the list of views. */
+  /** In the side panel's bar and the chat's chips. */
   title: string;
   /**
    * Names what the view shows with `params`, such as a project's name, in the
    * chat's chips; the title when it answers nothing.
    */
   label?: (params: ViewParams) => string | null | undefined;
-  /** In the list of views. */
+  /** In the chat's chips. */
   icon?: ReactNode;
   /**
    * The page's path from the site's root, such as `/projects/:project/runs`:

@@ -54,13 +54,6 @@ export const MenuIcon = () => (
   </svg>
 );
 
-export const PanelIcon = () => (
-  <svg {...base}>
-    <rect x="3" y="4" width="18" height="16" />
-    <path d="M15 4v16" />
-  </svg>
-);
-
 export const ExpandIcon = () => (
   <svg {...base}>
     <path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5" />

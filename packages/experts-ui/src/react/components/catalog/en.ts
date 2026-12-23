@@ -91,8 +91,6 @@ export const EN = {
   'experts.shell.language': 'Language',
   'experts.shell.details': 'Details',
   'experts.shell.detailsEmpty': 'Start a conversation to see it here.',
-  'experts.shell.panels': 'Panels',
-  'experts.shell.openPanels': 'Open a panel',
   'experts.shell.closePanel': 'Close the panel',
   'experts.shell.openFullPage': 'Open full page',
   'experts.shell.resizePanel': 'Resize the panel',

@@ -10,3 +10,9 @@ if (typeof window !== 'undefined') {
       removeListener: () => {},
     });
 }
+
+// `MessageMarkdown` loads this lazily, and a first load among parallel files can
+// take longer than `findBy*` waits: load it before the tests of a DOM file.
+if (typeof window !== 'undefined') {
+  await import('../src/react/components/MarkdownBody.js');
+}

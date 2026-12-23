@@ -26,8 +26,8 @@ Everything `<ExpertsProvider>` holds; throws outside it
 | `query`, `setQuery`                     | The session search                                                                            |
 | `detailsOpen`, `setDetailsOpen(open)`   | Whether the chat page shows the session's details                                             |
 | `views`                                 | The app's views, checked ([views](../guides/layout.md#views))                                 |
-| `sidePanel`                             | `{ viewId, params }` while the side panel is open (`viewId` `null` for the list), else `null` |
-| `openPanel(id?, params?)`, `closePanel()` | Opens the side panel on a view's panel, or on the list without `id`; closes it              |
+| `sidePanel`                             | `{ viewId, params }` while the side panel is open, else `null` |
+| `openPanel(id, params?)`, `closePanel()` | Opens the side panel on a view's panel; closes it              |
 | `viewHref(id, params?)`                 | The URL of a view's page, or `null`                                                           |
 | `openView(id, params?)`                 | Goes to a view's page inside the app                                                          |
 | `buyCreditsUrl`                         | Where the person buys credits, or `null`                                                      |
