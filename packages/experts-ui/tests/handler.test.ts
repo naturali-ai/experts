@@ -631,7 +631,7 @@ describe('chat', () => {
     replies.push(reply(201, sessionRecord({ id: 'sess_new', name: 'stored' })));
     const response = await handler.handler(post('chat/sessions', { name: long }, cookie));
     expect(response.status).toBe(201);
-    const name = (calls[0]?.body as { name: string }).name;
+    const name = (calls[0]!.body as { name: string }).name;
     expect(name.startsWith('Minha cliente saiu da empresa x')).toBe(true);
     expect(name).toHaveLength(80);
     expect(name.endsWith('…')).toBe(true);
@@ -1934,7 +1934,7 @@ describe('sign-in through a provider', () => {
       new Request('http://0.0.0.0:3000/api/experts/sign-in/oauth/x?next=%2Fapp'),
     );
     expect(response.status).toBe(303);
-    const returnUrl = new URL((calls.at(-1)?.body as { return_url: string }).return_url);
+    const returnUrl = new URL((calls.at(-1)!.body as { return_url: string }).return_url);
     expect(returnUrl.origin + returnUrl.pathname).toBe(
       `${ORIGIN}/api/experts/sign-in/oauth/x/callback`,
     );
@@ -1943,7 +1943,7 @@ describe('sign-in through a provider', () => {
   it('returns the browser to the request\'s origin without publicUrl', async () => {
     replies.push(reply(201, { id: 'oauthc_1', status: 'pending', authorize_url: AUTHORIZE_URL }));
     await withX().handler(new Request('http://0.0.0.0:3000/api/experts/sign-in/oauth/x'));
-    const returnUrl = new URL((calls.at(-1)?.body as { return_url: string }).return_url);
+    const returnUrl = new URL((calls.at(-1)!.body as { return_url: string }).return_url);
     expect(returnUrl.origin).toBe('http://0.0.0.0:3000');
   });
 
@@ -2322,7 +2322,7 @@ describe('linked accounts', () => {
     expect(await started.json()).toEqual({ authorize_url: AUTHORIZE_URL });
     expect(calls[0]?.body).toMatchObject({ oauth_client_id: OAUTH_CLIENT_ID, actor_id: 'actor_ana', link: true });
     const flowCookie = (started.headers.getSetCookie()[0] ?? '').split(';')[0] ?? '';
-    const returnUrl = new URL((calls[0]?.body as { return_url: string }).return_url);
+    const returnUrl = new URL((calls[0]!.body as { return_url: string }).return_url);
     calls = [];
     replies.push(
       identities('discord:1290'),
@@ -2498,7 +2498,7 @@ describe('linked accounts', () => {
     replies.push(reply(201, { id: 'oauthc_2', status: 'pending', authorize_url: AUTHORIZE_URL }));
     const started = await handler.handler(get('sign-in/oauth/discord?next=%2F'));
     const flowCookie = (started.headers.getSetCookie()[0] ?? '').split(';')[0] ?? '';
-    const returnUrl = new URL((calls.at(-1)?.body as { return_url: string }).return_url);
+    const returnUrl = new URL((calls.at(-1)!.body as { return_url: string }).return_url);
     calls = [];
     replies.push(
       reply(200, expert()),
