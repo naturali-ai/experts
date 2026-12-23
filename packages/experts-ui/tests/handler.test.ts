@@ -2181,7 +2181,16 @@ describe('account deletion', () => {
 describe('linked accounts', () => {
   const OAUTH_CLIENT_ID = 'oac_discord';
   const AUTHORIZE_URL = 'https://discord.com/oauth2/authorize?state=abc';
-  const ADDRESS = `${NATURALI}/addresses/discord%3Adm%3A1290`;
+  const ADDRESSES = `${NATURALI}/addresses`;
+  const FIND_ADDRESS = `${ADDRESSES}?identifier=discord%3Adm%3A1290`;
+  const ADDRESS = `${ADDRESSES}/addr_1`;
+  const address = (actorId: string | null) => ({
+    id: 'addr_1',
+    identifier: 'discord:dm:1290',
+    actor_id: actorId,
+  });
+  const addresses = (...items: ReturnType<typeof address>[]) =>
+    reply(200, { data: items, next_cursor: null });
   const discord = {
     id: 'discord',
     name: 'Discord',
@@ -2326,7 +2335,7 @@ describe('linked accounts', () => {
     calls = [];
     replies.push(
       identities('discord:1290'),
-      reply(200, { identifier: 'discord:dm:1290', actor_id: 'actor_ana' }),
+      addresses(address('actor_ana')),
     );
     const response = await handler.handler(
       back(returnUrl, { status: 'connected', oauth_connection_id: 'oauthc_1' }, `${cookie}; ${flowCookie}`),
@@ -2382,8 +2391,8 @@ describe('linked accounts', () => {
     calls = [];
     replies.push(
       identities('email:ana@example.com', 'discord:1290'),
-      refusal(404, 'RESOURCE_NOT_FOUND'),
-      reply(200, { identifier: 'discord:dm:1290', actor_id: 'actor_ana' }),
+      addresses(),
+      reply(201, address('actor_ana')),
     );
     const response = await handler.handler(
       back(returnUrl, { status: 'connected', oauth_connection_id: 'oauthc_1' }, `${cookie}; ${flowCookie}`),
@@ -2391,12 +2400,12 @@ describe('linked accounts', () => {
     expect(response.status).toBe(303);
     expect(response.headers.get('location')).toBe('/accounts?account_linked=discord');
     expect(calls.slice(1)).toEqual([
-      { url: ADDRESS, method: 'GET', authorization: `Bearer ${API_KEY}`, body: undefined },
+      { url: FIND_ADDRESS, method: 'GET', authorization: `Bearer ${API_KEY}`, body: undefined },
       {
-        url: ADDRESS,
-        method: 'PUT',
+        url: ADDRESSES,
+        method: 'POST',
         authorization: `Bearer ${API_KEY}`,
-        body: { actor_id: 'actor_ana' },
+        body: { identifier: 'discord:dm:1290', actor_id: 'actor_ana' },
       },
     ]);
     expect(response.headers.getSetCookie()[0]).toContain('Max-Age=0');
@@ -2408,13 +2417,32 @@ describe('linked accounts', () => {
     calls = [];
     replies.push(
       identities('email:ana@example.com', 'discord:1290'),
-      reply(200, { identifier: 'discord:dm:1290', actor_id: 'actor_ana' }),
+      addresses(address('actor_ana')),
     );
     const response = await handler.handler(
       back(returnUrl, { status: 'connected' }, `${cookie}; ${flowCookie}`),
     );
     expect(response.headers.get('location')).toBe('/accounts?account_linked=discord');
     expect(calls.map((call) => call.method)).toEqual(['GET', 'GET']);
+  });
+
+  it.each([
+    ['one another actor speaks as', [addresses(address('actor_other'))]],
+    ['one created since it was looked up', [addresses(), reply(200, address('actor_other'))]],
+  ])('rebinds an address: %s', async (_name, read) => {
+    const { cookie, handler } = await signedIn();
+    const { flowCookie, returnUrl } = await start(handler, cookie);
+    calls = [];
+    replies.push(identities('discord:1290'), ...read, reply(200, address('actor_ana')));
+    const response = await handler.handler(
+      back(returnUrl, { status: 'connected' }, `${cookie}; ${flowCookie}`),
+    );
+    expect(response.headers.get('location')).toBe('/accounts?account_linked=discord');
+    expect(calls.at(-1)).toMatchObject({
+      url: ADDRESS,
+      method: 'PATCH',
+      body: { actor_id: 'actor_ana' },
+    });
   });
 
   it('returns an account another person linked, or a denial, as the error code', async () => {
@@ -2446,8 +2474,8 @@ describe('linked accounts', () => {
     const { cookie, handler } = await signedIn();
     replies.push(
       identities('email:ana@example.com', 'discord:1290'),
-      reply(200, { identifier: 'discord:dm:1290', actor_id: 'actor_ana' }),
-      reply(200, { identifier: 'discord:dm:1290', actor_id: null }),
+      addresses(address('actor_ana')),
+      reply(200, address(null)),
       reply(204),
       reply(200, { data: [{ id: 'oauthc_1' }], next_cursor: null }),
       reply(204),
@@ -2455,8 +2483,8 @@ describe('linked accounts', () => {
     const response = await handler.handler(post('accounts/discord/unlink', {}, cookie));
     expect(response.status).toBe(204);
     expect(calls.slice(1).map((call) => [call.method, call.url, call.body])).toEqual([
-      ['GET', ADDRESS, undefined],
-      ['PUT', ADDRESS, { actor_id: null }],
+      ['GET', FIND_ADDRESS, undefined],
+      ['PATCH', ADDRESS, { actor_id: null }],
       ['DELETE', `${NATURALI}/actors/actor_ana/identities/discord%3A1290`, undefined],
       [
         'GET',
@@ -2471,13 +2499,13 @@ describe('linked accounts', () => {
     const { cookie, handler } = await signedIn();
     replies.push(
       identities('email:ana@example.com', 'discord:1290'),
-      reply(200, { identifier: 'discord:dm:1290', actor_id: 'actor_other' }),
+      addresses(address('actor_other')),
       reply(204),
       reply(200, { data: [], next_cursor: null }),
     );
     const response = await handler.handler(post('accounts/discord/unlink', {}, cookie));
     expect(response.status).toBe(204);
-    expect(calls.some((call) => call.method === 'PUT')).toBe(false);
+    expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
   });
 
   it('refuses to unlink the account the person signs in with', async () => {
@@ -2503,18 +2531,18 @@ describe('linked accounts', () => {
     replies.push(
       reply(200, expert()),
       reply(200, { ...signIn(1), profile: { id: '1290', name: 'Ana', username: 'ana' } }),
-      refusal(404, 'RESOURCE_NOT_FOUND'),
-      reply(200, { identifier: 'discord:dm:1290', actor_id: 'actor_ana' }),
+      addresses(),
+      reply(201, address('actor_ana')),
     );
     const response = await handler.handler(
       back(returnUrl, { status: 'connected', sign_in_code: 'sic_1' }, flowCookie),
     );
     expect(response.headers.get('location')).toBe('/');
     expect(calls.at(-1)).toEqual({
-      url: ADDRESS,
-      method: 'PUT',
+      url: ADDRESSES,
+      method: 'POST',
       authorization: `Bearer ${API_KEY}`,
-      body: { actor_id: 'actor_ana' },
+      body: { identifier: 'discord:dm:1290', actor_id: 'actor_ana' },
     });
   });
 });

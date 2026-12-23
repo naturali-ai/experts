@@ -126,6 +126,20 @@ export const createAccountRoutes = (args: {
       return accountId ? [{ account_id: accountId, linked_at: identity.createdAt }] : [];
     });
 
+  const bindAddress = async (identifier: string, actorId: string): Promise<Outcome<true>> => {
+    const found = await naturali.findAddress(identifier);
+    if (!found.ok) return found;
+    let { address } = found.value;
+    if (!address) {
+      // Someone's first message may have created it since: its actor says.
+      const created = await naturali.createAddress({ identifier, actorId });
+      if (!created.ok) return created;
+      address = created.value;
+    }
+    if (address.actorId === actorId) return { ok: true, value: true };
+    return naturali.setAddressActor({ addressId: address.id, actorId });
+  };
+
   /**
    * Binds the account's addresses to the actor, leaving alone one already
    * bound to it. `false` when naturali refused one; the refusal is logged.
@@ -136,15 +150,7 @@ export const createAccountRoutes = (args: {
     accountId: string,
   ): Promise<boolean> => {
     for (const identifier of provider.addresses?.(accountId) ?? []) {
-      const found = await naturali.getAddressActor(identifier);
-      if (found.ok && found.value.actorId === actorId) continue;
-      if (!found.ok && found.refusal.status !== 404) {
-        console.error(
-          `experts-ui: a ${provider.id} address could not be read (${found.refusal.status} ${found.refusal.code})`,
-        );
-        return false;
-      }
-      const bound = await naturali.setAddressActor({ identifier, actorId });
+      const bound = await bindAddress(identifier, actorId);
       if (!bound.ok) {
         console.error(
           `experts-ui: a ${provider.id} address could not be bound (${bound.refusal.status} ${bound.refusal.code})`,
@@ -162,13 +168,11 @@ export const createAccountRoutes = (args: {
     accountId: string,
   ): Promise<Outcome<true>> => {
     for (const identifier of provider.addresses?.(accountId) ?? []) {
-      const found = await naturali.getAddressActor(identifier);
-      if (!found.ok) {
-        if (found.refusal.status === 404) continue;
-        return found;
-      }
-      if (found.value.actorId !== actorId) continue;
-      const released = await naturali.setAddressActor({ identifier, actorId: null });
+      const found = await naturali.findAddress(identifier);
+      if (!found.ok) return found;
+      const { address } = found.value;
+      if (address?.actorId !== actorId) continue;
+      const released = await naturali.setAddressActor({ addressId: address.id, actorId: null });
       if (!released.ok) return released;
     }
     return { ok: true, value: true };
