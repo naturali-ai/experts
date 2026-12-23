@@ -9,7 +9,7 @@ import {
   type PointerEvent,
 } from 'react';
 import { useExperts } from '../hooks.js';
-import { CloseIcon, ExpandIcon, PlusIcon } from './icons.js';
+import { CloseIcon, ExpandIcon } from './icons.js';
 import type { ShellMessages } from './messages.js';
 import { useShellText } from './strings.js';
 
@@ -44,15 +44,14 @@ const keepWidth = (width: number) => {
 
 /**
  * The column beside the chat page that shows one of the app's views in its
- * panel, with its parameters, or the list of views that have one. The person
- * resizes it by dragging its edge, and the width is kept in the browser. A
- * view that also has a page gets a link to it. Focus moves into the panel when
- * it opens or shows another view, and back to where it was when it closes.
- * Renders nothing while closed.
+ * panel, with its parameters. The person resizes it by dragging its edge, and
+ * the width is kept in the browser. A view that also has a page gets a link to
+ * it. Focus moves into the panel when it opens or shows another view, and back
+ * to where it was when it closes. Renders nothing while closed.
  */
 export const SidePanel = (props: SidePanelProps) => {
-  const { sidePanel, views } = useExperts();
-  if (!sidePanel || !views.some((view) => view.panel)) return null;
+  const { sidePanel } = useExperts();
+  if (!sidePanel) return null;
   return <OpenSidePanel {...props} />;
 };
 
@@ -82,7 +81,7 @@ const OpenSidePanel = (props: SidePanelProps) => {
   const [resizing, setResizing] = useState(false);
   const sidePanel = experts.sidePanel;
 
-  // Each opening, of the list or of a view, takes focus to its heading.
+  // Each opening takes focus to its heading.
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, [sidePanel]);
@@ -100,10 +99,10 @@ const OpenSidePanel = (props: SidePanelProps) => {
     };
   }, [opener]);
 
-  if (!sidePanel) return null;
-  const views = experts.views.filter((view) => view.panel);
-  const view = views.find((item) => item.id === sidePanel.viewId) ?? null;
-  const page = view ? experts.viewHref(view.id, sidePanel.params) : null;
+  const view = experts.views.find((item) => item.id === sidePanel?.viewId);
+  const Content = view?.panel;
+  if (!sidePanel || !view || !Content) return null;
+  const page = experts.viewHref(view.id, sidePanel.params);
 
   const current = () => width ?? aside.current?.getBoundingClientRect().width ?? MIN_WIDTH;
   const resize = (next: number) => {
@@ -141,14 +140,12 @@ const OpenSidePanel = (props: SidePanelProps) => {
   };
 
   const className = ['experts-side-panel', props.className].filter(Boolean).join(' ');
-  const title = view ? view.title : text.panels;
-  const Content = view?.panel;
 
   return (
     <aside
       ref={aside}
       className={className}
-      aria-label={title}
+      aria-label={view.title}
       data-resizing={resizing || undefined}
       style={width ? { width } : undefined}
     >
@@ -165,9 +162,9 @@ const OpenSidePanel = (props: SidePanelProps) => {
       />
       <header className="experts-side-panel__bar">
         <h2 ref={heading} className="experts-side-panel__title" tabIndex={-1}>
-          {title}
+          {view.title}
         </h2>
-        {view && page ? (
+        {page ? (
           <a
             href={page}
             className="experts-icon-button"
@@ -184,16 +181,6 @@ const OpenSidePanel = (props: SidePanelProps) => {
             <ExpandIcon />
           </a>
         ) : null}
-        {view ? (
-          <button
-            type="button"
-            className="experts-icon-button"
-            aria-label={text.openPanels}
-            onClick={() => experts.openPanel()}
-          >
-            <PlusIcon />
-          </button>
-        ) : null}
         <button
           type="button"
           className="experts-icon-button"
@@ -204,24 +191,7 @@ const OpenSidePanel = (props: SidePanelProps) => {
         </button>
       </header>
       <div className="experts-side-panel__body">
-        {Content ? (
-          <Content params={sidePanel.params} />
-        ) : (
-          <ul className="experts-side-panel__list">
-            {views.map((item) => (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  className="experts-nav-item"
-                  onClick={() => experts.openPanel(item.id)}
-                >
-                  {item.icon}
-                  {item.title}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <Content params={sidePanel.params} />
       </div>
     </aside>
   );

@@ -25,7 +25,7 @@ part of yours works wherever the default did.
 │ Brand         │ ChatHeader                      │ SidePanel        │
 ├───────────────┼──────────────────────┬──────────┤                  │
 │ SessionActions│                      │          │  a view's panel, │
-│ DataLink      │ Chat                 │ Session- │  or the list     │
+│ DataLink      │ Chat                 │ Session- │  opened by a chip│
 │               │   MessageContent     │ Details  │                  │
 │ SessionList   │                      │          │                  │
 │ Credits       │                      │          │                  │
@@ -153,15 +153,13 @@ The header of the chat page, across the conversation and the details. It
 names the conversation and holds the actions on the page itself.
 
 - **Default:** the open conversation's name ("New conversation" before the
-  first message); "New conversation" while one is open; the details button;
-  and, while the side panel is closed and a view has a panel, the button that
-  opens it (hidden, not removed, while it is open, so focus can come back to
-  it).
+  first message); "New conversation" while one is open; and the details
+  button.
 - **Use it** to add actions on the open conversation. Read `session` for its
   name, `detailsOpen` and `setDetailsOpen` for the details, `openPanel` for
-  the side panel.
-- **`null`** leaves the header out. Without it nothing opens the details or
-  the side panel unless your parts call `setDetailsOpen` or `openPanel`.
+  a button of yours that opens a view.
+- **`null`** leaves the header out. Without it nothing opens the details
+  unless your parts call `setDetailsOpen`.
 
 ### `Chat`
 
@@ -278,14 +276,14 @@ describes, a document, a form. It is a column of its own, the full height of
 the page, outside the chat's header, and the person resizes it by dragging
 its edge. It hides `SessionDetails` while open.
 
-What it shows is the `panel` of one of the app's [views](#views). Open
-without a view, it lists the views that have a panel so the person picks
-one. Closed, it takes no space. When no view has a panel, there is no side
-panel.
+What it shows is the `panel` of one of the app's [views](#views). It opens on
+one view, from its [view link](#view-links) in an answer or from a button of
+yours that calls `openPanel(id, params)`: the library has no list of views,
+as it can't tell which ones the conversation is about. Closed, it takes no
+space.
 
 - **Default:** a bar with the view's title; "Open full page" when the view
-  also has a page; the button that lists the views and the one that closes
-  it; below it, the view's panel.
+  also has a page; the button that closes it; below it, the view's panel.
 - **Use it** to change the side panel's frame. To add content, add a view.
 - **`null`** leaves the side panel out, whatever `views` holds.
 - **Width:** starts at `--experts-side-panel-width`. The person drags the
@@ -344,17 +342,17 @@ const runsView: ExpertsView = {
 | Key     | Is                                                                                                   |
 | ------- | ---------------------------------------------------------------------------------------------------- |
 | `id`    | Names the view for `openPanel`, `openView` and `viewHref`                                            |
-| `title` | In the side panel's bar, the list of views and a [view link](#view-links); translate it yourself     |
+| `title` | In the side panel's bar and a [view link](#view-links); translate it yourself                        |
 | `label` | Optional: names what the view shows with its params, such as a project's name, in the chat's chips   |
-| `icon`  | Optional, in the list of views and a [view link](#view-links)                                        |
+| `icon`  | Optional, in a [view link](#view-links)                                                              |
 | `path`  | The page's URL from the site's root; required with `page`. `:name` segments are required params      |
 | `panel` | Renders the view in the side panel; gets `{ params }`                                                |
 | `page`  | Renders the view as a page of its own; gets `{ params }`                                             |
 | `parse` | Optional: checks the params and returns them, normalized if you like, or `null` to reject them      |
 
 A view has a `panel`, a `page` or both, as two components: the side panel
-renders `panel`, the page renders `page`. Only views with a `panel` are in the
-side panel's list.
+renders `panel`, the page renders `page`. A view with only a `panel` has no URL
+for the Expert to write: open it with `openPanel`.
 
 **Params, not data.** A view's components get only `params`, a
 `Record<string, string>`: what names the resource, such as a project's id,
@@ -381,17 +379,16 @@ matching any segment; or two paths have the same shape, every `:param` alike
 **Opening one**, from anything inside the provider, with `useExperts()`:
 
 - `openPanel(id, params?)` shows view `id`'s panel with `params`, after its
-  `parse`. A view without a panel, or params `parse` rejects, open the list.
-  `openPanel()` shows the list; `closePanel()` closes the side panel.
+  `parse`. It does nothing when the view has no panel or `parse` rejects the
+  params. `closePanel()` closes the side panel.
 - `viewHref(id, params?)` is the URL of the view's page: path segments filled
   and encoded, the other params in the query sorted by name, after `parse`.
   It is `null` when the view has no page, a required param is missing or
   empty, or `parse` rejects the params.
 - `openView(id, params?)` goes to that URL inside the app, without reloading.
 
-The open view is `sidePanel`: `{ viewId, params }`, `viewId` `null` for the
-list, or `null` when the side panel is closed. It stays open when the person
-changes conversation.
+The open view is `sidePanel`: `{ viewId, params }`, or `null` when the side
+panel is closed. It stays open when the person changes conversation.
 
 ## Main: the other pages
 

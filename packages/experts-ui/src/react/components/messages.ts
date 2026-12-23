@@ -74,9 +74,6 @@ export type ShellMessages = {
   /** The session's details: their label, and the header button's name. */
   details: string;
   detailsEmpty: string;
-  /** The list of panels: its title, and the button's name that shows it. */
-  panels: string;
-  openPanels: string;
   closePanel: string;
   /** The side panel's link to the open view's own page. */
   openFullPage: string;

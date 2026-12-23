@@ -399,12 +399,11 @@ describe('the provider', () => {
     });
     act(() => result.current.openPanel('runs', { project: ' p_1 ' }));
     expect(result.current.sidePanel).toEqual({ viewId: 'runs', params: { project: 'p_1' } });
+    // Nothing to show: what is open stays.
     act(() => result.current.openPanel('runs', {}));
-    expect(result.current.sidePanel).toEqual({ viewId: null, params: {} });
     act(() => result.current.openPanel('page-only', { a: '1' }));
-    expect(result.current.sidePanel).toEqual({ viewId: null, params: {} });
-    act(() => result.current.openPanel());
-    expect(result.current.sidePanel).toEqual({ viewId: null, params: {} });
+    act(() => result.current.openPanel('unknown'));
+    expect(result.current.sidePanel).toEqual({ viewId: 'runs', params: { project: 'p_1' } });
     act(() => result.current.closePanel());
     expect(result.current.sidePanel).toBeNull();
   });
