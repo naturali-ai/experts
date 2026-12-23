@@ -331,6 +331,12 @@ type ShownColumn = DatasetColumn & { position: number };
 /** From this many columns on, the table gets a field to find one by name. */
 const MANY_COLUMNS = 8;
 
+/** The rows to draw: the last part only while `showTail` is on, and no row the first part already has. */
+const visibleSample = (data: DatasetSample, showTail: boolean): DatasetSample => {
+  const overlap = Math.max(0, data.rows.length - (data.total - data.tail.length));
+  return { ...data, tail: showTail ? data.tail.slice(overlap) : [] };
+};
+
 const SampleTable = ({ data, titleId, text }: { data: DatasetSample; titleId: string; text: DatasetVisualizationMessages }) => {
   const [filter, setFilter] = useState('');
   const wanted = filter.trim().toLowerCase();
@@ -363,7 +369,7 @@ const SampleTable = ({ data, titleId, text }: { data: DatasetSample; titleId: st
             </thead>
             <tbody>
               <Rows rows={data.rows} first={1} {...rows} />
-              {data.rows.length && data.tail.length ? (
+              {data.rows.length && data.tail.length && data.total - data.tail.length > data.rows.length ? (
                 <tr>
                   <td colSpan={columns.length + 1}>…</td>
                 </tr>
@@ -387,6 +393,7 @@ const SampleTable = ({ data, titleId, text }: { data: DatasetSample; titleId: st
 
 const SampleBody = (props: Omit<Body<DatasetSample, SampleSettings>, 'columns'>) => {
   const { status, data, settings, onSettingsChange: change, titleId, text } = props;
+  const shown = data ? visibleSample(data, settings.showTail) : null;
   return (
     <>
       <fieldset aria-labelledby={titleId}>
@@ -416,9 +423,9 @@ const SampleBody = (props: Omit<Body<DatasetSample, SampleSettings>, 'columns'>)
         ) : null}
       </fieldset>
       <Status status={status} error={props.error} onRetry={props.onRetry} stale={data !== null} text={text} />
-      {data ? (
-        data.rows.length + data.tail.length ? (
-          <SampleTable data={data} titleId={titleId} text={text} />
+      {shown ? (
+        shown.rows.length + shown.tail.length ? (
+          <SampleTable data={shown} titleId={titleId} text={text} />
         ) : (
           <Notice>{text.noRows}</Notice>
         )

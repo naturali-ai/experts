@@ -54,6 +54,49 @@ describe('DatasetVisualization', () => {
     expect(screen.getByText('3 of 365 rows')).toBeTruthy();
   });
 
+  it('leaves the last rows out while the tail is off, even when the parent passes them', () => {
+    render(
+      <DatasetVisualization kind="sample" status="ready" data={sample} settings={sampleDefaults} onSettingsChange={vi.fn()} />,
+    );
+    const rows = within(screen.getByRole('table')).getAllByRole('row');
+    // Header and the two first rows only: no gap, no last row.
+    expect(rows).toHaveLength(3);
+    expect(screen.queryByText('…')).toBeNull();
+    expect(screen.getByText('2 of 365 rows')).toBeTruthy();
+  });
+
+  it('never draws a row twice when the first and last rows overlap', () => {
+    const overlapping: DatasetSample = {
+      columns,
+      rows: [
+        ['2025-01-01', 'Norte', 6.1],
+        ['2025-01-02', 'Sul', 7.2],
+        ['2025-01-03', 'Leste', 4.4],
+      ],
+      tail: [
+        ['2025-01-03', 'Leste', 4.4],
+        ['2025-01-04', 'Oeste', 2.2],
+      ],
+      total: 4,
+    };
+    render(
+      <DatasetVisualization
+        kind="sample"
+        status="ready"
+        data={overlapping}
+        settings={{ ...sampleDefaults, showTail: true, tail: 2 }}
+        onSettingsChange={vi.fn()}
+      />,
+    );
+    const rows = within(screen.getByRole('table')).getAllByRole('row');
+    // Header, rows 1 to 3 and row 4 once; no gap between them.
+    expect(rows).toHaveLength(5);
+    expect(within(rows[4]!).getByRole('rowheader').textContent).toBe('4');
+    expect(within(rows[4]!).getByText('Oeste')).toBeTruthy();
+    expect(screen.queryByText('…')).toBeNull();
+    expect(screen.getByText('4 of 4 rows')).toBeTruthy();
+  });
+
   it('reports a change of the tail checkbox to the parent', async () => {
     const onSettingsChange = vi.fn();
     render(
