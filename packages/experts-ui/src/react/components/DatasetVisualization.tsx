@@ -464,6 +464,21 @@ const useWidth = () => {
 type AxisLabel = { x: number; label: string };
 
 /**
+ * The labels that fit along `plot` pixels: always the two ends, and one between
+ * them only where it touches neither. A character counts as 7px, the axis' 12px text.
+ */
+const fitting = (labels: AxisLabel[], plot: number) => {
+  const ends = [labels[0], labels[labels.length - 1]];
+  return labels.filter(
+    (label) =>
+      ends.includes(label) ||
+      ends.every(
+        (end) => Math.abs(label.x - end!.x) * plot >= (end!.label.length + label.label.length / 2) * 7 + 8,
+      ),
+  );
+};
+
+/**
  * A chart over a value axis: `draw` gets the scale and draws the marks. The
  * line above it reads `summary`, or the mark under the pointer; every value is
  * in the table below too, for the keyboard and screen readers.
@@ -523,7 +538,7 @@ const Chart = (props: {
           </g>
         ))}
         {props.draw({ x, y, active: reading ? active : null })}
-        {props.labels.map((label, index) => (
+        {fitting(props.labels, width - left - right).map((label, index) => (
           <text
             key={index}
             x={x(label.x)}

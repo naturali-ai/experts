@@ -36,6 +36,42 @@ const sample: DatasetSample = {
 };
 
 describe('DatasetVisualization', () => {
+  it.each([
+    [600, ['Jan 2025', 'Mar 2025', 'May 2025']],
+    [240, ['Jan 2025', 'May 2025']],
+  ])('names the middle of the axis only where it fits: %ipx wide', (width, names) => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly seen: (entries: unknown[]) => void) {}
+        observe() {
+          this.seen([{ contentRect: { width } }]);
+        }
+        disconnect() {}
+      },
+    );
+    const series: DatasetTimeSeries = {
+      time_column: 'date',
+      value_column: null,
+      interval: 'month',
+      aggregation: 'count',
+      points: [1, 2, 3, 4, 5].map((month) => ({ time: `2025-0${month}-01`, value: month })),
+    };
+    const { container } = render(
+      <DatasetVisualization
+        kind="time_series"
+        status="ready"
+        data={series}
+        columns={columns}
+        settings={timeSeriesDefaults(columns)}
+        onSettingsChange={vi.fn()}
+      />,
+    );
+    const labels = [...container.querySelectorAll('svg > text')].map((label) => label.textContent);
+    vi.unstubAllGlobals();
+    expect(labels).toEqual(names);
+  });
+
   it('draws the first rows, a gap and the last rows, numbered from the file end', () => {
     const onSettingsChange = vi.fn();
     render(
