@@ -1,3 +1,12 @@
+import type {
+  Address,
+  AddressCreate,
+  AddressUpdate,
+  CreateAddressData,
+  ListAddressesData,
+  ListAddressesResponse,
+  UpdateAddressData,
+} from '@naturali/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createExpertsHandler, type ExpertsConfig } from '../src/server/index.js';
 
@@ -2181,16 +2190,38 @@ describe('account deletion', () => {
 describe('linked accounts', () => {
   const OAUTH_CLIENT_ID = 'oac_discord';
   const AUTHORIZE_URL = 'https://discord.com/oauth2/authorize?state=abc';
-  const ADDRESSES = `${NATURALI}/addresses`;
+  // Paths and bodies are typed by naturali's published spec, through the SDK.
+  const projectUrl = (url: ListAddressesData['url'] | CreateAddressData['url'] | UpdateAddressData['url']) =>
+    `https://api.naturali.ai${url.replace('{project_id}', PROJECT_ID)}`;
+  const ADDRESSES = projectUrl('/v1/projects/{project_id}/addresses');
   const FIND_ADDRESS = `${ADDRESSES}?identifier=discord%3Adm%3A1290`;
-  const ADDRESS = `${ADDRESSES}/addr_1`;
-  const address = (actorId: string | null) => ({
+  const ADDRESS = projectUrl('/v1/projects/{project_id}/addresses/{address_id}').replace(
+    '{address_id}',
+    'addr_1',
+  );
+  const address = (actorId: string | null): Address => ({
     id: 'addr_1',
+    srn: 'srn:naturali:proj_test:address/addr_1',
+    project_id: PROJECT_ID,
+    kind: 'discord',
     identifier: 'discord:dm:1290',
+    display_name: null,
     actor_id: actorId,
+    action: null,
+    agent_id: null,
+    text: null,
+    repeat: null,
+    language: null,
+    config: null,
+    warnings: [],
+    last_message_at: null,
+    created_at: new Date('2026-12-18T10:00:00.000Z'),
+    updated_at: new Date('2026-12-18T10:00:00.000Z'),
   });
-  const addresses = (...items: ReturnType<typeof address>[]) =>
-    reply(200, { data: items, next_cursor: null });
+  const addresses = (...items: Address[]) =>
+    reply(200, { data: items, next_cursor: null } satisfies ListAddressesResponse);
+  const createBody = { identifier: 'discord:dm:1290', actor_id: 'actor_ana' } satisfies AddressCreate;
+  const bindBody = (actorId: string | null) => ({ actor_id: actorId }) satisfies AddressUpdate;
   const discord = {
     id: 'discord',
     name: 'Discord',
@@ -2405,7 +2436,7 @@ describe('linked accounts', () => {
         url: ADDRESSES,
         method: 'POST',
         authorization: `Bearer ${API_KEY}`,
-        body: { identifier: 'discord:dm:1290', actor_id: 'actor_ana' },
+        body: createBody,
       },
     ]);
     expect(response.headers.getSetCookie()[0]).toContain('Max-Age=0');
@@ -2441,7 +2472,7 @@ describe('linked accounts', () => {
     expect(calls.at(-1)).toMatchObject({
       url: ADDRESS,
       method: 'PATCH',
-      body: { actor_id: 'actor_ana' },
+      body: bindBody('actor_ana'),
     });
   });
 
@@ -2484,7 +2515,7 @@ describe('linked accounts', () => {
     expect(response.status).toBe(204);
     expect(calls.slice(1).map((call) => [call.method, call.url, call.body])).toEqual([
       ['GET', FIND_ADDRESS, undefined],
-      ['PATCH', ADDRESS, { actor_id: null }],
+      ['PATCH', ADDRESS, bindBody(null)],
       ['DELETE', `${NATURALI}/actors/actor_ana/identities/discord%3A1290`, undefined],
       [
         'GET',
@@ -2506,6 +2537,23 @@ describe('linked accounts', () => {
     const response = await handler.handler(post('accounts/discord/unlink', {}, cookie));
     expect(response.status).toBe(204);
     expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
+  });
+
+  it('never reads a 404 from the address lookup as no address', async () => {
+    const { cookie, handler } = await signedIn();
+    const { flowCookie, returnUrl } = await start(handler, cookie);
+    calls = [];
+    replies.push(identities('discord:1290'), refusal(404, 'NOT_FOUND'));
+    const linked = await handler.handler(
+      back(returnUrl, { status: 'connected' }, `${cookie}; ${flowCookie}`),
+    );
+    expect(linked.headers.get('location')).toBe('/accounts?account_error=ACCOUNT_LINK_UNAVAILABLE');
+    expect(calls.map((call) => call.method)).toEqual(['GET', 'GET']);
+    calls = [];
+    replies.push(identities('email:ana@example.com', 'discord:1290'), refusal(404, 'NOT_FOUND'));
+    const unlinked = await handler.handler(post('accounts/discord/unlink', {}, cookie));
+    expect(unlinked.ok).toBe(false);
+    expect(calls.map((call) => call.method)).toEqual(['GET', 'GET']);
   });
 
   it('refuses to unlink the account the person signs in with', async () => {
@@ -2542,7 +2590,7 @@ describe('linked accounts', () => {
       url: ADDRESSES,
       method: 'POST',
       authorization: `Bearer ${API_KEY}`,
-      body: { identifier: 'discord:dm:1290', actor_id: 'actor_ana' },
+      body: createBody,
     });
   });
 });
