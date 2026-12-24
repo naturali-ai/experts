@@ -126,6 +126,13 @@ const FAST_POLLS = 30;
 const SLOW_POLL_MS = 10_000;
 const WORKING = new Set(['running', 'waiting']);
 
+// naturali starts a ready executor, and opens the decision a ready decision
+// node is answered through, a moment after the write that made them ready.
+const isWorking = (node: CaseView['nodes'][number]) =>
+  WORKING.has(node.state) ||
+  (node.state === 'ready' &&
+    (node.kind === 'execute' || (node.kind === 'decision' && !node.decision_id)));
+
 /**
  * One of the person's cases, laid out by its playbook version. It is read
  * again while a node is working, so a result shows once it is ready.
@@ -167,7 +174,7 @@ export const useCase = (args: { playbookId: string; caseId: string }): UseCase =
   }, [key, load]);
 
   const shown = state.key === key && key ? state : null;
-  const working = !!shown?.case?.nodes.some((node) => WORKING.has(node.state));
+  const working = !!shown?.case?.nodes.some(isWorking);
   useEffect(() => {
     if (!key || !working) return;
     const timer = setTimeout(() => {
