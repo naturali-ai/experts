@@ -61,6 +61,7 @@ export const createConsent = (args: { projectId: string }) => {
         run: () =>
           client(accessToken).mcpServers.approveMcpServerConsentRequest({
             path: pathOf(mcpServerId, requestId),
+            // @ts-expect-error `all_actors` is newer than the pinned SDK's types, which send it as is.
             ...(reach.allActors ? { body: { all_actors: true } } : {}),
             ...(reach.actorTokens ? { body: { actor_tokens: reach.actorTokens } } : {}),
           }),
