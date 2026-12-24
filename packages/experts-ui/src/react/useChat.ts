@@ -247,13 +247,14 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
         },
       });
       if (!result.ok) failure = result.error;
-      // The stored conversation is the record: it replaces the streamed text.
-      const reloaded = await loadHistory(at, id);
+      // The stored conversation is the record: it replaces the streamed text
+      // once it holds the answer, which may be stored after the stream ends.
+      await loadHistory(at, id);
       const answer = streamed;
       const ended = failure;
       patch(at, (current) => ({
         messages:
-          !reloaded && answer
+          answer && current.messages.at(-1)?.role !== 'assistant'
             ? [...current.messages, { id: `reply-${Date.now()}`, role: 'assistant', content: answer }]
             : current.messages,
         reply: null,
