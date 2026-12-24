@@ -121,7 +121,9 @@ type CaseState = {
 };
 
 const POLL_MS = 2000;
-const POLLS_MAX = 30;
+// After a minute the node is a slow one, such as an agent writing a document.
+const FAST_POLLS = 30;
+const SLOW_POLL_MS = 10_000;
 const WORKING = new Set(['running', 'waiting']);
 
 /**
@@ -167,11 +169,11 @@ export const useCase = (args: { playbookId: string; caseId: string }): UseCase =
   const shown = state.key === key && key ? state : null;
   const working = !!shown?.case?.nodes.some((node) => WORKING.has(node.state));
   useEffect(() => {
-    if (!key || !working || polls >= POLLS_MAX) return;
+    if (!key || !working) return;
     const timer = setTimeout(() => {
       setPolled({ key, count: polls + 1 });
       void load(key);
-    }, POLL_MS);
+    }, polls < FAST_POLLS ? POLL_MS : SLOW_POLL_MS);
     return () => clearTimeout(timer);
   }, [key, load, polls, working, shown?.case]);
 
