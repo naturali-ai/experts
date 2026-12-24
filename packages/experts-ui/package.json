@@ -33,7 +33,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@naturali/sdk": "^0.425.6",
+    "@naturali/sdk": "^0.444.0",
     "@ttoss/i18n-core": "^0.10.1",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1"
