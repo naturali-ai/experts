@@ -114,6 +114,28 @@ describe('<Chat/>', () => {
     expect(requests[2]?.body).toEqual({ message: 'What next?' });
   });
 
+  it('keeps the answer on screen while the stored history does not hold it yet', async () => {
+    const user = userEvent.setup();
+    routes['GET chat/session'] = [{ status: 200, body: { session: { id: 'sess_ana' } } }];
+    routes['GET chat/sessions/sess_ana/messages'] = [
+      history([]),
+      history([{ id: 'doc_1', role: 'user', content: 'What next?' }]),
+    ];
+    routes['POST chat/sessions/sess_ana/messages'] = [
+      finished(frame('text', { text: 'Open your case.' }), frame('done', { status: 'completed' })),
+    ];
+    const Content = (props: { message: ChatMessage; streaming?: boolean }) => (
+      <span>{`${props.message.content}${props.streaming ? ' (streaming)' : ''}`}</span>
+    );
+    render(<Chat MessageContent={Content} />);
+
+    await screen.findByText('Ask anything to start.');
+    await user.type(screen.getByLabelText('Message'), 'What next?{Enter}');
+
+    expect(await screen.findByText('Open your case.')).toBeTruthy();
+    expect(screen.getByText('What next?')).toBeTruthy();
+  });
+
   it('tells MessageContent the answer is streaming until the turn ends', async () => {
     const user = userEvent.setup();
     const turn = controlledStream();

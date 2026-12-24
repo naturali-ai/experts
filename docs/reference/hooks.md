@@ -75,8 +75,9 @@ message; left out, the latest open session), `onSessionOpened` and
 | `useCase({ playbookId, caseId })` | `{ status, case, write, confirm, pending, error, actionError }` |
 | `useOpenCase()`                   | `{ open({ playbookId, subject? }), pending, error }`            |
 
-`useCase` reads the case again while a node is working, every 2 seconds in the
-first minute and every 10 after it, so a result shows once it is ready.
+`useCase` reads the case again while a node is working, is about to run or waits
+for its decision to open, every 2 seconds in the first minute and every 10 after
+it, so a result shows once it is ready.
 `write(inputs)` writes on the revisions read, and a conflict reads the case
 again; `confirm({ nodeId, decision, reason? })` approves or rejects a decision
 node. Both answer `null` once done, or the error.
