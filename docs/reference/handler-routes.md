@@ -117,9 +117,9 @@ without.
 the person's connection was not granted; `POST /accounts/{provider}/link` on a
 linked account reconnects it.
 
-A provider the handler does not serve is `404`. Unlinking the account the
-person signs in with is `409 ACCOUNT_SIGN_IN_ONLY`; a refused naturali call
-is `502 ACCOUNT_LINK_UNAVAILABLE`.
+A provider the handler does not serve is `404`. Unlinking the last
+account of the person's own actor is `409 ACCOUNT_SIGN_IN_ONLY`; a refused
+naturali call is `502 ACCOUNT_LINK_UNAVAILABLE`.
 
 ## Connected services
 
