@@ -4,3 +4,6 @@ packages:
 
 # Minutes a version must have been public before pnpm resolves it.
 minimumReleaseAge: 1440
+# Published by naturali itself, so a release is used at once.
+minimumReleaseAgeExclude:
+  - '@naturali/sdk'
