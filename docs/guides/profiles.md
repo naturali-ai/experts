@@ -44,6 +44,11 @@ export const { GET, POST, PATCH } = experts;
   profile. A client of one profile works as before; one of several names
   the profile each call acts in (`actor`, listed by `list_actors`,
   [MCP servers](https://naturali.ai/docs/modules/mcp-servers#connect-several-actors-at-once)).
+- With `mcp.auth.owner_tag: owner_actor_id` in the Expert, the page also
+  offers every profile, unticked: the client then reaches those created later
+  without connecting again
+  ([MCP servers](https://naturali.ai/docs/modules/mcp-servers#connect-every-actor-a-person-owns)).
+  Such a client is listed, and disconnected, in every profile.
 - An OAuth client connects once per actor: X and LinkedIn both connect on one
   profile, and X connected in two profiles is two connections.
 
@@ -67,7 +72,7 @@ actor cannot be read is refused with `SIGN_IN_UNAVAILABLE`.
 ## Calling them something else
 
 The switch takes its words from `experts.profiles.*` and the consent's from
-`experts.consent.profile` ([Languages](languages.md)):
+`experts.consent.profile` and `experts.consent.allProfiles` ([Languages](languages.md)):
 
 ```tsx
 <ExpertsApp

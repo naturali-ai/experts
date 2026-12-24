@@ -260,6 +260,7 @@ export const EN = {
   'experts.consent.unavailable': 'The request could not be loaded. Try again.',
   'experts.consent.failed': 'The request could not be answered. Try again.',
   'experts.consent.profile': 'Connect to profiles',
+  'experts.consent.allProfiles': 'All profiles, including ones you create later',
   'experts.profiles.title': 'Profiles',
   'experts.profiles.untitled': 'Untitled profile',
   'experts.profiles.create': 'New profile',

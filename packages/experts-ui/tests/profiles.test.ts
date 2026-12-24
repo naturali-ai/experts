@@ -595,4 +595,94 @@ describe('the MCP consent with several profiles', () => {
     expect(response.status).toBe(400);
     expect(calls).toEqual([]);
   });
+
+  const readConsent = async (
+    handler: ReturnType<typeof experts>,
+    cookie: string,
+    auth: Record<string, unknown>,
+  ) => {
+    on(
+      'GET',
+      `/mcp-servers/${MCP_SERVER_ID}/consent-requests/mcpcr_1`,
+      reply(200, { id: 'mcpcr_1', redirect_uri: 'https://claude.ai/cb', expires_at: '2026-12-20T00:00:00.000Z' }),
+    );
+    on(
+      'GET',
+      `/mcp-servers/${MCP_SERVER_ID}`,
+      reply(200, { id: MCP_SERVER_ID, url: 'https://mcp.test/s', tools: [], auth }),
+    );
+    const response = await handler.handler(get('mcp/consent/mcpcr_1', cookie));
+    const { consent } = (await response.json()) as { consent: { all_profiles: boolean } };
+    return consent.all_profiles;
+  };
+
+  it('offers every profile only with profiles on and a server that reads their owner tag', async () => {
+    const reads = { type: 'oauth', mode: 'actors', owner_tag: 'owner_actor_id' };
+    for (const [config, auth, offered] of [
+      [{}, reads, true],
+      [{}, { ...reads, owner_tag: 'another' }, false],
+      [{}, { type: 'oauth', mode: 'actors' }, false],
+      [{ profiles: undefined }, reads, false],
+    ] as const) {
+      const { handler, cookie } = await signIn(experts(config));
+      expect(await readConsent(handler, cookie, auth)).toBe(offered);
+    }
+  });
+
+  it('approves every profile as the person, even from another profile', async () => {
+    const { handler, cookie } = await signIn();
+    const selected = await select(handler, cookie, BRAND);
+    on('POST', '/actor-tokens', reply(201, tokens(PERSON, 2)));
+    on('POST', APPROVE, reply(200, { grant_id: 'mcpag_1', resume_url: 'https://mcp.example/resume' }));
+    const response = await handler.handler(
+      post('mcp/consent/mcpcr_1/approve', { all_profiles: true }, selected),
+    );
+    expect(response.status).toBe(200);
+    expect(calls.find((call) => call.url.endsWith('/actor-tokens'))?.body).toMatchObject({
+      actor_id: PERSON,
+    });
+    expect(calls.find((call) => call.url.endsWith('/approve'))).toMatchObject({
+      authorization: `Bearer access_${PERSON}_2`,
+      body: { all_actors: true },
+    });
+  });
+
+  it('refuses `all_profiles` beside a list, not a boolean, or with profiles off', async () => {
+    const on1 = await signIn();
+    const off = await signIn(experts({ profiles: undefined }));
+    for (const [{ handler, cookie }, body] of [
+      [on1, { all_profiles: true, profile_ids: [PERSON] }],
+      [on1, { all_profiles: 'yes' }],
+      [off, { all_profiles: true }],
+    ] as const) {
+      const response = await handler.handler(post('mcp/consent/mcpcr_1/approve', body, cookie));
+      expect(response.status).toBe(400);
+    }
+    expect(calls).toEqual([]);
+  });
+
+  it('lists a client of every profile in each, and one of a single profile in that one', async () => {
+    const { handler, cookie } = await signIn();
+    const selected = await select(handler, cookie, BRAND);
+    const grant = (id: string, actorId: string, all: boolean) => ({
+      id,
+      actor_id: actorId,
+      all_actors: all,
+      client_name: id,
+      created_at: '2026-12-01T00:00:00.000Z',
+      last_used_at: null,
+    });
+    on('GET', `/mcp-servers/${MCP_SERVER_ID}`, reply(200, { id: MCP_SERVER_ID, url: 'https://mcp.test/s', tools: [] }));
+    on(
+      'GET',
+      `/mcp-servers/${MCP_SERVER_ID}/grants`,
+      reply(
+        200,
+        page(grant('every', PERSON, true), grant('persons', PERSON, false), grant('brands', BRAND, false)),
+      ),
+    );
+    const response = await handler.handler(get('mcp', selected));
+    const { mcp } = (await response.json()) as { mcp: { clients: { id: string }[] } };
+    expect(mcp.clients.map((client) => client.id)).toEqual(['every', 'brands']);
+  });
 });

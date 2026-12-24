@@ -127,6 +127,8 @@ export type McpServerRead = {
   title: string | null;
   /** Every tool it serves, the session operations included. */
   tools: { name: string; description: string | null }[];
+  /** The actor tag it reads an actor's owner from, `null` for none. */
+  ownerTag: string | null;
 };
 
 const readMcpServer = (data: unknown): McpServerRead | null => {
@@ -138,12 +140,16 @@ const readMcpServer = (data: unknown): McpServerRead | null => {
       typeof tool.description === 'string' && tool.description ? tool.description : null;
     return [{ name: tool.name, description }];
   });
-  return { url: data.url, title, tools };
+  const ownerTag =
+    isRecord(data.auth) && typeof data.auth.owner_tag === 'string' ? data.auth.owner_tag : null;
+  return { url: data.url, title, tools, ownerTag };
 };
 
 export type GrantRead = {
   id: string;
   actorId: string;
+  /** Whether it reaches every actor `actorId` owns. */
+  allActors: boolean;
   clientName: string | null;
   createdAt: string | null;
   lastUsedAt: string | null;
@@ -162,6 +168,7 @@ const readGrant = (value: unknown): GrantRead | null => {
   return {
     id: value.id,
     actorId: value.actor_id,
+    allActors: value.all_actors === true,
     clientName: typeof value.client_name === 'string' && value.client_name ? value.client_name : null,
     createdAt: isoOf(value.created_at),
     lastUsedAt: isoOf(value.last_used_at),

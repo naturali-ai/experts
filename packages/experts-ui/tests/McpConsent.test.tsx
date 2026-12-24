@@ -23,6 +23,7 @@ const consent = {
       redirect_host: 'claude.ai',
       actions: ['create-session', 'custom-thing'],
       tools: [{ name: 'get-profile', description: null }],
+      all_profiles: false,
       expires_at: '2026-12-12T11:00:00.000Z',
     },
   },
@@ -194,6 +195,39 @@ describe('with profiles', () => {
     renderConsent();
     await user.click(await screen.findByRole('checkbox', { name: 'Brand' }));
     expect(screen.getByRole('button', { name: 'Allow' })).toHaveProperty('disabled', true);
+  });
+
+  it('offers every profile, unticked, and connects them all when ticked', async () => {
+    const user = userEvent.setup();
+    routes['GET session'] = [signedIn];
+    routes['GET profiles'] = [profiles];
+    routes[`GET mcp/consent/${REQUEST_ID}`] = [
+      { status: 200, body: { consent: { ...consent.body.consent, all_profiles: true } } },
+    ];
+    routes[`POST mcp/consent/${REQUEST_ID}/approve`] = [
+      { status: 200, body: { redirect_url: 'https://mcp.example/resume' } },
+    ];
+    renderConsent();
+    const all = await screen.findByRole('checkbox', { name: EN['experts.consent.allProfiles'] });
+    const ana = screen.getByRole('checkbox', { name: 'Ana' });
+    expect(all).toHaveProperty('checked', false);
+    await user.click(all);
+    expect(ana).toHaveProperty('checked', true);
+    expect(ana).toHaveProperty('disabled', true);
+    await user.click(all);
+    expect(ana).toHaveProperty('checked', false);
+    await user.click(all);
+    await user.click(screen.getByRole('button', { name: 'Allow' }));
+    expect(bodies[`POST mcp/consent/${REQUEST_ID}/approve`]).toEqual({ all_profiles: true });
+  });
+
+  it('does not offer every profile when the server cannot follow them', async () => {
+    routes['GET session'] = [signedIn];
+    routes['GET profiles'] = [profiles];
+    routes[`GET mcp/consent/${REQUEST_ID}`] = [consent];
+    renderConsent();
+    await screen.findByRole('checkbox', { name: 'Brand' });
+    expect(screen.queryByRole('checkbox', { name: EN['experts.consent.allProfiles'] })).toBeNull();
   });
 
   it('without profiles, shows no checkbox and sends no list', async () => {

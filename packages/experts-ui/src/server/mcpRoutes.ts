@@ -2,6 +2,7 @@ import type { McpClientView, McpConsentView, McpToolView, McpView } from '../sha
 import type { Consent } from './consent.js';
 import { errorResponse, json } from './errors.js';
 import type { ExpertIds, GrantRead, McpServerRead, Naturali } from './naturali.js';
+import { OWNER_TAG } from './profiles.js';
 import type { Outcome, Refusal } from './sdk.js';
 
 type Actor = { actorId: string; accessToken: string; personActorId: string };
@@ -61,6 +62,7 @@ export const createMcpRoutes = (args: {
   withActor: (request: Request, run: (actor: Actor) => Promise<Response>) => Promise<Response>;
   /** `null` when the app has not turned profiles on. */
   profileTokens: TokensFor | null;
+  personToken: (actor: Actor) => Promise<Outcome<string>>;
   /** How many profiles one approval may name. */
   profilesMax: number;
   readJson: (request: Request) => Promise<Record<string, unknown> | Response>;
@@ -81,16 +83,26 @@ export const createMcpRoutes = (args: {
   const toolsOf = (server: McpServerRead, actions: string[]): McpToolView[] =>
     server.tools.filter((tool) => !actions.includes(tool.name));
 
+  /** Whether a client can follow the profiles the person owns: the server reads their tag. */
+  const followsProfiles = (server: McpServerRead): boolean =>
+    args.profileTokens !== null && server.ownerTag === OWNER_TAG;
+
+  /** The active profile's clients, and the person's connected to every profile. */
   const readGrants = async (
     mcpServerId: string,
-    actorId: string,
+    { actorId, personActorId }: Actor,
   ): Promise<Outcome<GrantRead[]>> => {
     const grants: GrantRead[] = [];
     let cursor: string | null = null;
     for (let page = 0; page < GRANT_PAGES_MAX; page += 1) {
       const read = await args.naturali.listGrants({ mcpServerId, actorId, cursor });
       if (!read.ok) return read;
-      grants.push(...read.value.grants.filter((grant) => grant.actorId === actorId));
+      grants.push(
+        ...read.value.grants.filter(
+          (grant) =>
+            grant.actorId === actorId || (grant.allActors && grant.actorId === personActorId),
+        ),
+      );
       cursor = read.value.nextCursor;
       if (!cursor) break;
     }
@@ -104,7 +116,7 @@ export const createMcpRoutes = (args: {
       if (!ids.mcp) return json({ status: 200, body: { mcp: null } });
       const [found, grants] = await Promise.all([
         readServer(ids.mcp.serverId),
-        readGrants(ids.mcp.serverId, actor.actorId),
+        readGrants(ids.mcp.serverId, actor),
       ]);
       if (!found.ok) return logged(found.refusal, 'the MCP server could not be read');
       if (!grants.ok) return logged(grants.refusal, 'the MCP clients could not be listed');
@@ -123,7 +135,7 @@ export const createMcpRoutes = (args: {
       const ids = await args.expert();
       if (!ids) return unavailable();
       if (!ids.mcp) return clientNotFound();
-      const grants = await readGrants(ids.mcp.serverId, actor.actorId);
+      const grants = await readGrants(ids.mcp.serverId, actor);
       if (!grants.ok) return logged(grants.refusal, 'the MCP clients could not be listed');
       if (!grants.value.some((grant) => grant.id === params.clientId)) return clientNotFound();
       const revoked = await args.naturali.revokeGrant({
@@ -172,10 +184,31 @@ export const createMcpRoutes = (args: {
         message: `Name 1 to ${args.profilesMax} profiles in \`profile_ids\`.`,
       });
     }
+    const all = body.all_profiles;
+    if (
+      (all !== undefined && typeof all !== 'boolean') ||
+      (all && (profileIds || !args.profileTokens))
+    ) {
+      return errorResponse({
+        status: 400,
+        code: 'VALIDATION_FAILED',
+        message: 'Send `all_profiles`, a boolean, or `profile_ids`, with profiles on.',
+      });
+    }
     return args.withActor(request, async (actor) => {
       const ids = await args.expert();
       if (!ids) return unavailable();
       if (!ids.mcp) return consentNotFound();
+      if (all) {
+        const token = await args.personToken(actor);
+        if (!token.ok) return logged(token.refusal, 'the person’s token could not be created');
+        return answered(
+          await args.consent.approve(token.value, ids.mcp.serverId, params.requestId ?? '', {
+            allActors: true,
+          }),
+          'approve',
+        );
+      }
       let actorTokens: string[] | undefined;
       if (profileIds && args.profileTokens) {
         const tokens = await args.profileTokens({ actor, ids: profileIds });
@@ -186,7 +219,7 @@ export const createMcpRoutes = (args: {
         actorTokens = tokens.value;
       }
       return answered(
-        await args.consent.approve(actor.accessToken, ids.mcp.serverId, params.requestId ?? '', actorTokens),
+        await args.consent.approve(actor.accessToken, ids.mcp.serverId, params.requestId ?? '', { actorTokens }),
         'approve',
       );
     });
@@ -222,6 +255,7 @@ export const createMcpRoutes = (args: {
         redirect_host: hostOf(found.value.redirectUri),
         actions: ids.mcp.actions,
         tools: toolsOf(server.value, ids.mcp.actions),
+        all_profiles: followsProfiles(server.value),
         expires_at: found.value.expiresAt,
       };
       return json({ status: 200, body: { consent } });
