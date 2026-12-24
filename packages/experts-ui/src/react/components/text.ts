@@ -254,6 +254,7 @@ export const consentText = ({ t }: Catalog): McpConsentMessages => ({
   unavailable: t('experts.consent.unavailable'),
   failed: t('experts.consent.failed'),
   profile: t('experts.consent.profile'),
+  allProfiles: t('experts.consent.allProfiles'),
 });
 
 // Every decimal the ledger's scale writes stays, grouped as the locale groups.

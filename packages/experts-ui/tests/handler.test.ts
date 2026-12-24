@@ -1808,6 +1808,7 @@ describe('mcp', () => {
           redirect_host: 'claude.ai',
           actions: SERVED,
           tools: [{ name: 'list-posts', description: 'The latest posts.' }],
+          all_profiles: false,
           expires_at: '2026-12-12T11:00:00.000Z',
         },
       });

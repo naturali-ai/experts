@@ -88,15 +88,16 @@ For an Expert declared with `mcp` ([Connect an AI](https://naturali.ai/experts/d
 | ----------------------------------- | ---------------------------------------------------------------------- |
 | `GET /mcp`                          | `{ mcp: { url, title, actions, tools, clients } }`, or `{ mcp: null }` |
 | `POST /mcp/clients/{id}/disconnect` | Disconnects one of the person's clients                                |
-| `GET /mcp/consent/{id}`             | `{ consent: { id, client_name, redirect_host, actions, tools, expires_at } }` |
-| `POST /mcp/consent/{id}/approve`    | Connects the client as the person, or with `{ profile_ids }` to each of those profiles: `{ redirect_url }` |
+| `GET /mcp/consent/{id}`             | `{ consent: { id, client_name, redirect_host, actions, tools, all_profiles, expires_at } }` |
+| `POST /mcp/consent/{id}/approve`    | Connects the client as the person, with `{ profile_ids }` to each of those profiles, or with `{ all_profiles: true }` to every one they own, later ones included: `{ redirect_url }` |
 | `POST /mcp/consent/{id}/deny`       | Refuses the client: `{ redirect_url }`                                 |
 
 `actions` are the session operations the Expert's `mcp` serves; `tools`, each
 `{ name, description }`, the project's tools its server serves beside them
 (the Expert's `mcp.tools`), `[]` for none. The consent reads the server too, so
 the person sees all a client may call: a server that cannot be read is `502`.
-A client is `{ id, name, connected_at, last_used_at }`; another person's is
+`all_profiles` says whether the person may choose every profile
+([Profiles](../guides/profiles.md#the-model)). A client is `{ id, name, connected_at, last_used_at }`; another person's is
 `404`. A consent request expired, answered or not the Expert's is
 `404 CONSENT_NOT_FOUND`.
 

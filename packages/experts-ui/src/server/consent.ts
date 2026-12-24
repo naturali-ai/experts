@@ -28,7 +28,7 @@ const readUrl = (key: string) => (data: unknown) =>
 /**
  * An MCP client's pending connection to the Expert's MCP server, answered with
  * the person's access token: naturali makes the grant the actor's own, or the
- * profiles' whose tokens the approval names.
+ * profiles' whose tokens the approval names, or every actor theirs owns.
  */
 export const createConsent = (args: { projectId: string }) => {
   const client = (accessToken: string) => new NaturaliClient({ token: accessToken });
@@ -47,13 +47,22 @@ export const createConsent = (args: { projectId: string }) => {
           }),
         read: readRequest,
       }),
-    /** With `actorTokens`, the client acts for each of those actors, each call naming one. */
-    approve: (accessToken: string, mcpServerId: string, requestId: string, actorTokens?: string[]) =>
+    /**
+     * With `actorTokens`, the client acts for each of those actors; with
+     * `allActors`, for the token's actor and every one it owns at each call.
+     */
+    approve: (
+      accessToken: string,
+      mcpServerId: string,
+      requestId: string,
+      reach: { actorTokens?: string[]; allActors?: boolean } = {},
+    ) =>
       call({
         run: () =>
           client(accessToken).mcpServers.approveMcpServerConsentRequest({
             path: pathOf(mcpServerId, requestId),
-            ...(actorTokens ? { body: { actor_tokens: actorTokens } } : {}),
+            ...(reach.allActors ? { body: { all_actors: true } } : {}),
+            ...(reach.actorTokens ? { body: { actor_tokens: reach.actorTokens } } : {}),
           }),
         read: readUrl('resume_url'),
       }),

@@ -316,6 +316,13 @@ export const createProfiles = (args: {
     return { ok: true, value: tokens };
   };
 
+  /** The person's own actor token, whichever profile is active. */
+  const personToken = async (actor: Actor): Promise<Outcome<string>> => {
+    if (actor.actorId === actor.personActorId) return { ok: true, value: actor.accessToken };
+    const minted = await mint(actor.personActorId);
+    return minted.ok ? { ok: true, value: minted.value.accessToken } : minted;
+  };
+
   /** The profile actors the person owns, without their own; `[]` when profiles are off. */
   const ownedIds = async (personActorId: string): Promise<Outcome<string[]>> => {
     if (args.max === null) return { ok: true, value: [] };
@@ -327,6 +334,7 @@ export const createProfiles = (args: {
     land,
     ownedIds,
     tokensFor: args.max === null ? null : tokensFor,
+    personToken,
     routes: (args.max === null
       ? {}
       : {

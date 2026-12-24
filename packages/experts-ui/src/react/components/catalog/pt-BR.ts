@@ -263,6 +263,7 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.consent.unavailable': 'Não foi possível carregar o pedido. Tente de novo.',
   'experts.consent.failed': 'Não foi possível responder ao pedido. Tente de novo.',
   'experts.consent.profile': 'Conectar aos perfis',
+  'experts.consent.allProfiles': 'Todos os perfis, inclusive os que você criar depois',
   'experts.profiles.title': 'Perfis',
   'experts.profiles.untitled': 'Perfil sem nome',
   'experts.profiles.create': 'Novo perfil',

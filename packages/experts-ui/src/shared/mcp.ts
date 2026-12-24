@@ -39,5 +39,7 @@ export type McpConsentView = {
   actions: string[];
   /** The project's tools the client may call beside them. */
   tools: McpToolView[];
+  /** Whether the person may connect it to every profile they own, later ones included. */
+  all_profiles: boolean;
   expires_at: string;
 };

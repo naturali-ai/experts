@@ -29,6 +29,7 @@ export const McpConsent = (props: McpConsentProps) => {
   const profiles = useProfiles();
   // `null` until the person changes it: the active profile alone.
   const [ticked, setTicked] = useState<string[] | null>(null);
+  const [all, setAll] = useState(false);
   const className = ['experts-sign-in', 'experts-consent', props.className].filter(Boolean).join(' ');
 
   if (consent.status === 'loading') {
@@ -54,6 +55,7 @@ export const McpConsent = (props: McpConsentProps) => {
   const busy = consent.answering !== null || profiles.pending !== null;
   const choosing = profiles.enabled && profiles.active !== null;
   const chosen = ticked ?? (profiles.active ? [profiles.active.id] : []);
+  const everyProfile = choosing && request.all_profiles && all;
   const toggle = (id: string, on: boolean) =>
     setTicked(
       profiles.profiles
@@ -71,13 +73,24 @@ export const McpConsent = (props: McpConsentProps) => {
             <label key={profile.id} className="experts-consent__profile-option">
               <input
                 type="checkbox"
-                checked={chosen.includes(profile.id)}
-                disabled={busy}
+                checked={everyProfile || chosen.includes(profile.id)}
+                disabled={busy || everyProfile}
                 onChange={(event) => toggle(profile.id, event.target.checked)}
               />
               <span>{profile.name ?? profileText.untitled}</span>
             </label>
           ))}
+          {request.all_profiles ? (
+            <label className="experts-consent__profile-option">
+              <input
+                type="checkbox"
+                checked={all}
+                disabled={busy}
+                onChange={(event) => setAll(event.target.checked)}
+              />
+              <span>{text.allProfiles}</span>
+            </label>
+          ) : null}
         </fieldset>
       ) : null}
       {request.actions.length + request.tools.length > 0 ? (
@@ -104,8 +117,8 @@ export const McpConsent = (props: McpConsentProps) => {
       <button
         type="button"
         className="experts-button"
-        disabled={busy || (choosing && chosen.length === 0)}
-        onClick={() => void consent.approve(choosing ? chosen : undefined)}
+        disabled={busy || (choosing && !everyProfile && chosen.length === 0)}
+        onClick={() => void consent.approve(everyProfile ? 'all' : choosing ? chosen : undefined)}
       >
         {consent.answering === 'approve' ? text.allowing : text.allow}
       </button>

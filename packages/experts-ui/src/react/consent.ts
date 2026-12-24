@@ -13,10 +13,11 @@ export type UseMcpConsent = {
   consent: McpConsentView | null;
   error: ExpertsError | null;
   /**
-   * Connects the client as the person, or to each of `profileIds`, then
-   * sends the browser back to it.
+   * Connects the client as the person, to each of `profileIds`, or with
+   * `'all'` (when `consent.all_profiles`) to every profile they own, later
+   * ones included; then sends the browser back to it.
    */
-  approve: (profileIds?: string[]) => Promise<void>;
+  approve: (profileIds?: string[] | 'all') => Promise<void>;
   /** Refuses the client, then sends the browser back to it. */
   deny: () => Promise<void>;
   answering: 'approve' | 'deny' | null;
@@ -93,8 +94,15 @@ export const useMcpConsent = (
   );
 
   const approve = useCallback(
-    (profileIds?: string[]) =>
-      answer('approve', profileIds ? { profile_ids: profileIds } : undefined),
+    (profileIds?: string[] | 'all') =>
+      answer(
+        'approve',
+        profileIds === 'all'
+          ? { all_profiles: true }
+          : profileIds
+            ? { profile_ids: profileIds }
+            : undefined,
+      ),
     [answer],
   );
   const deny = useCallback(() => answer('deny'), [answer]);

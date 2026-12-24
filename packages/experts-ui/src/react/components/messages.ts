@@ -336,6 +336,8 @@ export type McpConsentMessages = {
   failed: string;
   /** The heading of the profiles the client may connect to, with profiles on. */
   profile: string;
+  /** The option that connects it to every profile, those created later included. */
+  allProfiles: string;
 };
 
 /**
