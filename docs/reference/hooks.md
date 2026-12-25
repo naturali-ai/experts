@@ -36,7 +36,7 @@ Everything `<ExpertsProvider>` holds; throws outside it
 | `say(message)`                          | Sends a message in the open session once no turn is running; without one, `ask`               |
 | `turns`, `turnRunning`                  | How many chat turns ended, and whether the Expert is answering in the open session            |
 | `turnStarted(id)`, `turnEnded(id)`      | What the chat calls when a session's turn starts and ends                                     |
-| `answered`, `keepAnswered(key, label)`  | The labels of what the person answered beside the chat since the last turn started            |
+| `answered`, `keepAnswered(key, label)`  | The labels of what the person answered beside the chat since the last turn started, kept through a reload |
 
 `<ExpertsProvider>` takes `basePath`, `sessionId` with `onSelectSession`,
 `onSignedIn`, `onSignedOut`, `views` ([views](../guides/layout.md#views)),

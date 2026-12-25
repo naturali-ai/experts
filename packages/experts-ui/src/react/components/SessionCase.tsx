@@ -365,26 +365,25 @@ export const SessionCase = (props: SessionCaseProps) => {
   const finished = rest.filter((node) => node.state === 'done');
   const next = rest.filter((node) => node.state !== 'done');
 
-  const answered = Object.values(kept);
   const { expertCase } = read;
   const away = expertCase && expertCase.id !== view.id ? expertCase : null;
+  const answered = Object.entries(kept).map(([key, label]) => {
+    const item = read.cases.find((other) => key.startsWith(`${other.id}/`));
+    return { label, caseId: item?.id ?? null, name: item ? caseName(item, text) || null : null };
+  });
+  const names = [...new Set(answered.map((item) => item.name).filter(Boolean))].join(', ');
+  const offScreen = answered.some((item) => item.name && item.caseId !== view.id);
   // Answers in a case the Expert is not on say which one it is.
   const prompt = () => {
-    const placed = Object.entries(kept).map(([key, label]) => {
-      const item = read.cases.find((other) => key.startsWith(`${other.id}/`));
-      return { label, name: item ? caseName(item, text) : null, elsewhere: item?.id !== expertCase?.id };
-    });
-    const elsewhere = placed.some((item) => item.elsewhere && item.name);
-    if (placed.length > NAMED_ANSWERS) {
-      const names = [...new Set(placed.map((item) => item.name).filter(Boolean))].join(', ');
-      return elsewhere
-        ? text.answeredPromptManyIn({ count: placed.length, names })
-        : text.answeredPromptMany(placed.length);
+    const elsewhere = (item: (typeof answered)[number]) =>
+      item.name !== null && item.caseId !== expertCase?.id;
+    if (answered.length > NAMED_ANSWERS) {
+      return answered.some(elsewhere)
+        ? text.answeredPromptManyIn({ count: answered.length, names })
+        : text.answeredPromptMany(answered.length);
     }
     return text.answeredPrompt(
-      placed
-        .map((item) => (item.elsewhere && item.name ? `${item.label} (${item.name})` : item.label))
-        .join(', '),
+      answered.map((item) => (elsewhere(item) ? `${item.label} (${item.name})` : item.label)).join(', '),
     );
   };
   const node = (item: CaseNodeView) => (
@@ -483,7 +482,11 @@ export const SessionCase = (props: SessionCaseProps) => {
       </div>
       {answered.length ? (
         <footer className="experts-case__footer">
-          <span role="status">{text.answersSaved(answered.length)}</span>
+          <span role="status">
+            {offScreen
+              ? text.answersSavedIn({ count: answered.length, names })
+              : text.answersSaved(answered.length)}
+          </span>
           <button
             type="button"
             className="experts-button"

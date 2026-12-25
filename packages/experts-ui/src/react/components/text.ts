@@ -178,6 +178,7 @@ export const dataText = ({ t, locale, prefixed }: Catalog): DataMessages => ({
   saving: t('experts.data.saving'),
   saved: t('experts.data.saved'),
   answersSaved: (count) => t('experts.data.answersSaved', { count }),
+  answersSavedIn: ({ count, names }) => t('experts.data.answersSavedIn', { count, names }),
   continueCase: t('experts.data.continueCase'),
   answeredPrompt: (fields) => t('experts.data.answeredPrompt', { fields }),
   answeredPromptMany: (count) => t('experts.data.answeredPromptMany', { count }),

@@ -389,7 +389,10 @@ fill the fields, and the Expert reads them on its next turn.
   the person sees the answer that counts now.
 - **"Continue"** shows from the first answer saved. It sends a message naming
   what was answered, and the case when the Expert is on another, so the Expert
-  goes on. Writing in the chat does the same.
+  goes on. Writing in the chat does the same. Until then the answers wait in
+  the tab, a reload included, and the count names their case when it is not the
+  one on screen. The browser keeps the fields' labels, never the answers, and
+  signing out clears them.
 - **Decisions, failed steps and final results** show open, above what is
   folded.
 
