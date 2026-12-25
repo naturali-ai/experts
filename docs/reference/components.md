@@ -65,6 +65,9 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<PageLayout/>`             | A page of main: `breadcrumbs`, `eyebrow`, `title`, `description`, `actions` and `children` ([a page of your own](../guides/layout.md#a-page-of-your-own)) |
 | `<PageSection/>`            | A part of a `<PageLayout/>`: `title`, `description` and `children`                                                                                        |
 | `<PageTabs/>`               | Tabs between views of one subject: `tabs`, `selected`, `onSelect`; nothing for fewer than two ([tabs](../guides/layout.md#tabs))                          |
+| `<Modal/>`                  | A short task over the page: `open`, `onClose`, `title`, `description`, `actions` and `children` ([a modal](../guides/navigation.md#a-modal)) |
+| `<ActionMenu/>`             | A "⋯" button with the actions on one thing: `label` and `items`, each `{ id, label, icon?, onSelect, danger?, disabled? }` ([an action menu](../guides/navigation.md#an-action-menu)) |
+| `<ToastProvider/>`          | Shows what [`useToast()`](hooks.md#usetoast) is given; `<ExpertsApp/>` has one                                                                         |
 | `<Presentation/>`           | A result drawn from its [`presentation`](https://naturali.ai/experts/docs/concepts/presentation)                                                          |
 | `<SignedIn>`, `<SignedOut>` | Render their children by the person's state                                                                                                               |
 

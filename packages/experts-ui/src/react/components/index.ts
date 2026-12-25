@@ -34,6 +34,9 @@ export {
   type PageTab,
   type PageTabsProps,
 } from './PageLayout.js';
+export { Modal, type ModalProps } from './Modal.js';
+export { ToastProvider, useToast, type ToastOptions, type ToastProviderProps } from './Toast.js';
+export { ActionMenu, type ActionMenuItem, type ActionMenuProps } from './ActionMenu.js';
 export { Presentation, type PresentationProps } from './Presentation.js';
 export { SignIn, type SignInProps } from './SignIn.js';
 export { LocaleMenu, type LocaleMenuProps } from './LocaleMenu.js';
