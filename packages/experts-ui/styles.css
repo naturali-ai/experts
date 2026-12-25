@@ -750,6 +750,39 @@ a.experts-nav-item {
   overflow-y: auto;
 }
 
+/* Empty state */
+
+.experts-empty {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  padding: 48px 24px;
+  text-align: center;
+}
+
+.experts-empty__icon {
+  display: inline-flex;
+  margin-bottom: 4px;
+  color: var(--experts-color-muted);
+}
+
+.experts-empty__title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+.experts-empty__description {
+  max-width: 44ch;
+  margin: 0;
+  color: var(--experts-color-muted);
+  text-wrap: balance;
+}
+
+.experts-empty__action {
+  margin-top: 16px;
+}
+
 /* Modal */
 
 .experts-modal {
