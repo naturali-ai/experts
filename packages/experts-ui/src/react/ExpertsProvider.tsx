@@ -11,6 +11,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { readAnswered, storeAnswered, type Answered } from './answered.js';
 import { useSessions, type SessionSummary, type UseSessions } from './sessions.js';
 import {
   compileSidebars,
@@ -150,7 +151,7 @@ export type ExpertsContextValue = {
   takeSaid: (sessionId: string) => string | null;
   /**
    * What the person answered beside the open session's chat since its last
-   * turn started: each answer's label by its key.
+   * turn started: each answer's label by its key. A reload of the tab keeps them.
    */
   answered: Readonly<Record<string, string>>;
   keepAnswered: (key: string, label: string) => void;
@@ -431,10 +432,17 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
   );
   const [turns, setTurns] = useState(0);
   const [running, setRunning] = useState<readonly string[]>([]);
-  const [answers, setAnswers] = useState<{
-    sessionId: string;
-    labels: Readonly<Record<string, string>>;
-  } | null>(null);
+  const [answers, setAnswers] = useState<Answered | null>(null);
+  // Per person: the next one to sign in never hands over another's.
+  const [answersOf, setAnswersOf] = useState<string | null>(null);
+  if (answersOf !== actorId) {
+    setAnswersOf(actorId);
+    setAnswers(actorId ? readAnswered(actorId) : null);
+  }
+  const signInLoading = auth.status === 'loading';
+  useEffect(() => {
+    if (!signInLoading) storeAnswered(actorId, answers);
+  }, [actorId, answers, signInLoading]);
   const answered = answers && answers.sessionId === sessionId ? answers.labels : NO_ANSWERS;
   const keepAnswered = useCallback(
     (key: string, label: string) => {

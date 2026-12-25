@@ -46,6 +46,7 @@ const caseOf = (id: string, playbook: string, nodes: CaseView['nodes']): CaseVie
   nodes,
 });
 
+let actor: string;
 let cases: Record<string, CaseView>;
 let at: string | null;
 /** The cases changed since the conversation started. */
@@ -88,6 +89,7 @@ const playbook = (id: string, name: string, entry: boolean) => ({
 beforeEach(() => {
   window.history.replaceState(null, '', '/?session=sess_1');
   window.localStorage.clear();
+  window.sessionStorage.clear();
   const many = Array.from({ length: 30 }, (_, index) => field(`field_${index + 1}`));
   cases = {
     case_1: caseOf('case_1', 'pbk_1', [
@@ -96,6 +98,7 @@ beforeEach(() => {
     ]),
     case_2: caseOf('case_2', 'pbk_2', [collect('period', [field('first_day')])]),
   };
+  actor = 'actor_ana';
   at = 'case_1';
   moved = ['case_1'];
   sent = [];
@@ -115,7 +118,7 @@ beforeEach(() => {
     vi.fn(async (input: string, init?: RequestInit) => {
       const path = input.replace('/api/experts/', '');
       const body = init?.body ? JSON.parse(init.body as string) : null;
-      if (path === 'session') return Response.json({ actor: { id: 'actor_ana', email: null } });
+      if (path === 'session') return Response.json({ actor: { id: actor, email: null } });
       if (path === 'chat/sessions') return Response.json({ sessions: [session], next_cursor: null });
       if (path === 'data/playbooks') {
         return Response.json({
@@ -227,6 +230,42 @@ describe('the case beside the chat', () => {
     expect(await screen.findByText('1 answer saved')).toBeTruthy();
   });
 
+  it('keeps the answers to hand over when the page reloads, until they are handed over', async () => {
+    const user = userEvent.setup();
+    const first = render(<ExpertsApp />);
+    await user.type(within(await panel()).getByLabelText('Field 1'), 'one{Enter}');
+    await screen.findByText('1 answer saved');
+    first.unmount();
+
+    const again = render(<ExpertsApp />);
+    await user.type(within(await panel()).getByLabelText('Field 2'), 'two{Enter}');
+    await user.click(await screen.findByRole('button', { name: 'Continue' }));
+    await waitFor(() =>
+      expect(sent).toEqual(['I answered beside the chat: Field 1, Field 2. Let’s continue.']),
+    );
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull());
+    again.unmount();
+
+    render(<ExpertsApp />);
+    await panel();
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+  });
+
+  it('never hands over the answers of the person signed in before', async () => {
+    const user = userEvent.setup();
+    const first = render(<ExpertsApp />);
+    await user.type(within(await panel()).getByLabelText('Field 1'), 'one{Enter}');
+    await screen.findByText('1 answer saved');
+    first.unmount();
+    expect(Object.values(window.sessionStorage).join()).not.toContain('one');
+
+    actor = 'actor_bia';
+    render(<ExpertsApp />);
+    await panel();
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+    expect(window.sessionStorage).toHaveLength(0);
+  });
+
   it('shows what the Expert writes and follows it into another playbook', async () => {
     const user = userEvent.setup();
     render(<ExpertsApp />);
@@ -275,6 +314,7 @@ describe('the case beside the chat', () => {
     ]);
     expect(cases.case_1!.nodes[0]!.fields[0]!.value).toBe('half');
     expect(screen.queryByText('The expert is on Vacation now.')).toBeNull();
+    expect(await screen.findByText('1 answer saved in Severance')).toBeTruthy();
 
     await user.click(await screen.findByRole('button', { name: 'Continue' }));
     await waitFor(() =>

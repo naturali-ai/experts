@@ -169,6 +169,8 @@ export type DataMessages = {
   saving: string;
   saved: string;
   answersSaved: (count: number) => string;
+  /** The same, when some are in a case not on screen; `names` is the cases'. */
+  answersSavedIn: (args: { count: number; names: string }) => string;
   /** Hands the answers saved beside the chat to the Expert. */
   continueCase: string;
   /** The message that does; `fields` is their labels. */

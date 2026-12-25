@@ -167,6 +167,8 @@ export const EN = {
   'experts.data.saving': 'Saving…',
   'experts.data.saved': 'Saved',
   'experts.data.answersSaved': '{count, plural, one {# answer saved} other {# answers saved}}',
+  'experts.data.answersSavedIn':
+    '{count, plural, one {# answer saved in {names}} other {# answers saved in {names}}}',
   'experts.data.continueCase': 'Continue',
   'experts.data.answeredPrompt': 'I answered beside the chat: {fields}. Let’s continue.',
   'experts.data.answeredPromptMany': 'I answered {count} items beside the chat. Let’s continue.',

@@ -169,6 +169,8 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.data.saving': 'Salvando…',
   'experts.data.saved': 'Salvo',
   'experts.data.answersSaved': '{count, plural, one {# resposta salva} other {# respostas salvas}}',
+  'experts.data.answersSavedIn':
+    '{count, plural, one {# resposta salva em {names}} other {# respostas salvas em {names}}}',
   'experts.data.continueCase': 'Continuar',
   'experts.data.answeredPrompt': 'Respondi na tela ao lado: {fields}. Vamos continuar.',
   'experts.data.answeredPromptMany': 'Respondi {count} itens na tela ao lado. Vamos continuar.',
