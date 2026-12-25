@@ -1142,10 +1142,12 @@ describe('data', () => {
                 title: 'Revenue',
                 description: 'What was sold',
                 type: 'number',
+                format: null,
                 options: null,
                 minimum: 0,
                 maximum: null,
                 pattern: null,
+                required: false,
                 editable: true,
                 value: 30000,
                 revision: 1,
@@ -1155,10 +1157,12 @@ describe('data', () => {
                 title: null,
                 description: null,
                 type: 'number',
+                format: null,
                 options: null,
                 minimum: null,
                 maximum: null,
                 pattern: null,
+                required: true,
                 editable: true,
                 value: 0,
                 revision: 2,
@@ -1168,10 +1172,12 @@ describe('data', () => {
                 title: null,
                 description: null,
                 type: 'array',
+                format: null,
                 options: { store: 'Physical store', online: null },
                 minimum: null,
                 maximum: null,
                 pattern: null,
+                required: false,
                 editable: true,
                 value: null,
                 revision: null,
@@ -1181,10 +1187,12 @@ describe('data', () => {
                 title: null,
                 description: null,
                 type: 'string',
+                format: null,
                 options: { simple: null, presumed: null },
                 minimum: null,
                 maximum: null,
                 pattern: null,
+                required: false,
                 editable: true,
                 value: null,
                 revision: null,
@@ -1194,10 +1202,12 @@ describe('data', () => {
                 title: null,
                 description: null,
                 type: 'string',
+                format: null,
                 options: null,
                 minimum: null,
                 maximum: null,
                 pattern: '^[0-9]{4}-[0-9]{2}$',
+                required: false,
                 editable: false,
                 value: '2026-10',
                 revision: 1,
@@ -1247,6 +1257,70 @@ describe('data', () => {
     const again = await handler.handler(get('data/playbooks/pbk_month/cases/pbk_case_oct', cookie));
     expect(again.status).toBe(200);
     expect(calls).toHaveLength(5);
+  });
+
+  describe('the case a conversation works on', () => {
+    const playbooks = () => [
+      reply(200, playbookRecord('pbk_entry')),
+      reply(200, playbookRecord('pbk_month')),
+    ];
+    const ask = async (cookie: string, handler: Awaited<ReturnType<typeof signedIn>>['handler']) => {
+      const response = await handler.handler(get('chat/sessions/sess_ana/case', cookie));
+      return { status: response.status, body: await response.json() };
+    };
+
+    it('is the one naturali names on the session', async () => {
+      const { cookie, handler } = await signedIn();
+      replies.push(
+        reply(200, sessionRecord({ playbook_case_id: 'pbk_case_oct' })),
+        ...playbooks(),
+        reply(200, caseRecord()),
+      );
+      expect(await ask(cookie, handler)).toEqual({
+        status: 200,
+        body: { case: { playbook_id: 'pbk_month', case_id: 'pbk_case_oct' } },
+      });
+      expect(calls.at(-1)?.authorization).toBe(ACTOR_TOKEN);
+    });
+
+    it('is none when naturali names none, or one that is gone or not the Expert’s', async () => {
+      const { cookie, handler } = await signedIn();
+      replies.push(reply(200, sessionRecord({ playbook_case_id: null })));
+      expect((await ask(cookie, handler)).body).toEqual({ case: null });
+      const named = reply(200, sessionRecord({ playbook_case_id: 'pbk_case_oct' }));
+      replies.push(named.clone(), ...playbooks(), refusal(404, 'RESOURCE_NOT_FOUND'));
+      expect((await ask(cookie, handler)).body).toEqual({ case: null });
+      replies.push(named, reply(200, caseRecord({ playbook_id: 'pbk_other' })));
+      expect((await ask(cookie, handler)).body).toEqual({ case: null });
+    });
+
+    it('is otherwise the one that moved last since the conversation started, else the entry case', async () => {
+      const { cookie, handler } = await signedIn();
+      const entry = caseRecord({
+        id: 'pbk_case_me',
+        playbook_id: 'pbk_entry',
+        updated_at: '2026-12-01T10:00:00.000Z',
+      });
+      const page = (...data: unknown[]) => reply(200, { data, next_cursor: null });
+      replies.push(reply(200, sessionRecord()), ...playbooks(), page(entry), page(caseRecord()));
+      expect((await ask(cookie, handler)).body).toEqual({
+        case: { playbook_id: 'pbk_month', case_id: 'pbk_case_oct' },
+      });
+      replies.push(
+        reply(200, sessionRecord()),
+        page(entry),
+        page(caseRecord({ updated_at: '2026-12-02T10:00:00.000Z' })),
+      );
+      expect((await ask(cookie, handler)).body).toEqual({
+        case: { playbook_id: 'pbk_entry', case_id: 'pbk_case_me' },
+      });
+    });
+
+    it('answers 404 for a session of another agent', async () => {
+      const { cookie, handler } = await signedIn();
+      replies.push(reply(200, sessionRecord({ agent_id: 'agent_other' })));
+      expect((await ask(cookie, handler)).status).toBe(404);
+    });
   });
 
   it('answers 404 for a case of another playbook', async () => {

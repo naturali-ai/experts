@@ -980,6 +980,143 @@ a.experts-nav-item {
   color: var(--experts-color-muted);
 }
 
+.experts-details__about {
+  border-top: 1px solid var(--experts-color-rule);
+}
+
+.experts-details__about summary,
+.experts-case__group summary {
+  padding: 14px 20px;
+  font-size: 0.875rem;
+  color: var(--experts-color-muted);
+  cursor: pointer;
+}
+
+.experts-details__name {
+  margin: 0;
+  padding: 0 20px 12px;
+}
+
+/* The conversation's case, beside the chat */
+
+.experts-case {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.experts-case__header {
+  display: grid;
+  gap: 8px;
+  padding: 20px;
+  border-bottom: 1px solid var(--experts-color-border);
+}
+
+.experts-case__header > *,
+.experts-case__field > * {
+  margin: 0;
+}
+
+.experts-case__progress {
+  width: 100%;
+  height: 4px;
+  appearance: none;
+  background: none;
+  border: 0;
+}
+
+.experts-case__progress::-webkit-progress-bar {
+  background: var(--experts-color-rule);
+}
+
+.experts-case__progress::-webkit-progress-value {
+  background: var(--experts-color-accent);
+  transition: width 200ms;
+}
+
+.experts-case__progress::-moz-progress-bar {
+  background: var(--experts-color-accent);
+}
+
+.experts-case__body {
+  flex: 1;
+}
+
+.experts-case__current,
+.experts-case__body > .experts-data__node {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border-top: 0;
+  border-bottom: 1px solid var(--experts-color-rule);
+}
+
+.experts-case__field {
+  position: relative;
+  display: grid;
+  gap: 6px;
+}
+
+.experts-case__note,
+.experts-case__saved {
+  font-size: 0.8125rem;
+  color: var(--experts-color-muted);
+}
+
+/* On the label's line, so saving moves nothing. */
+.experts-case__field > .experts-case__saved {
+  position: absolute;
+  top: 0;
+  right: 0;
+  background: var(--experts-color-background);
+}
+
+.experts-case__field legend {
+  padding: 0 0 6px;
+}
+
+.experts-case__more {
+  justify-self: start;
+}
+
+.experts-case__steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 14px 20px;
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+.experts-case__group {
+  border-bottom: 1px solid var(--experts-color-rule);
+}
+
+.experts-case__group > .experts-data__node {
+  padding: 16px 20px;
+}
+
+.experts-case__group > .experts-case__steps {
+  padding-top: 0;
+}
+
+.experts-case__footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  font-size: 0.875rem;
+  background: var(--experts-color-background);
+  border-top: 1px solid var(--experts-color-border);
+}
+
+.experts-case__footer .experts-button {
+  padding: 10px 18px;
+}
+
 /* Chat page: the header across the chat and the details, and the side panel
    beside them. Below 1100px the details and the side panel are drawers. */
 

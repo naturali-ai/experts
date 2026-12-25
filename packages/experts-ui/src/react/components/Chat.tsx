@@ -54,6 +54,7 @@ export const Chat = (props: ChatProps) => {
           basePath: experts.basePath,
           sessionId: experts.sessionId,
           onSessionOpened: experts.sessionOpened,
+          onTurnStarted: experts.turnStarted,
           onTurnEnded: experts.turnEnded,
         }
       : { basePath: props.basePath },
@@ -83,6 +84,13 @@ export const Chat = (props: ChatProps) => {
     const asked = experts.takeAsked();
     if (asked) void send(asked);
   }, [experts, fresh, send]);
+
+  const idle = chat.status === 'ready' && !!chat.sessionId && !chat.pending;
+  useEffect(() => {
+    if (!idle || !experts || !chat.sessionId) return;
+    const said = experts.takeSaid(chat.sessionId);
+    if (said) void send(said);
+  }, [chat.sessionId, experts, idle, send]);
 
   const message = errorText(errors, chat.error?.code);
   const buyUrl = props.buyCreditsUrl ?? experts?.buyCreditsUrl ?? null;

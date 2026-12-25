@@ -7,6 +7,7 @@ import {
   useExperts,
   useOpenCase,
   usePlaybooks,
+  type CaseField,
   type CaseNodeView,
   type ExpertsError,
   type PlaybookView,
@@ -25,7 +26,7 @@ export type DataProps = {
 
 export { readable };
 
-const playbookTitle = (playbook: PlaybookView, text: DataMessages) =>
+export const playbookTitle = (playbook: PlaybookView, text: DataMessages) =>
   text.playbookTitles[playbook.name] ?? readable(playbook.name);
 
 /**
@@ -237,7 +238,15 @@ type Answering = {
   setEditing: (field: string | null) => void;
 };
 
-const Fields = (props: { node: CaseNodeView; text: DataMessages; answering: Answering }) => {
+/** Called once an answer is saved: the field's, or the step's own decision. */
+type OnAnswered = (field: CaseField | null) => void;
+
+const Fields = (props: {
+  node: CaseNodeView;
+  text: DataMessages;
+  answering: Answering;
+  onAnswered?: OnAnswered;
+}) => {
   const { node, text, answering } = props;
   return (
     <dl className="experts-data__fields">
@@ -252,6 +261,7 @@ const Fields = (props: { node: CaseNodeView; text: DataMessages; answering: Answ
                 answers={answering.answers}
                 text={text}
                 onDone={() => answering.setEditing(null)}
+                onSaved={() => props.onAnswered?.(field)}
               />
             </div>
           );
@@ -282,12 +292,26 @@ const Fields = (props: { node: CaseNodeView; text: DataMessages; answering: Answ
   );
 };
 
-const NodeBody = (props: { node: CaseNodeView; text: DataMessages; answering: Answering }) => {
+const NodeBody = (props: {
+  node: CaseNodeView;
+  text: DataMessages;
+  answering: Answering;
+  onAnswered?: OnAnswered;
+}) => {
   const { node, text } = props;
   if (node.state === 'failed' || (node.state === 'rejected' && node.kind !== 'decision')) {
     return <Notice>{node.state === 'failed' ? text.failed : text.rejected}</Notice>;
   }
-  if (node.fields.length) return <Fields node={node} text={text} answering={props.answering} />;
+  if (node.fields.length) {
+    return (
+      <Fields
+        node={node}
+        text={text}
+        answering={props.answering}
+        onAnswered={props.onAnswered}
+      />
+    );
+  }
   if (node.presentation) return <Presentation presentation={node.presentation} text={text} />;
   const rows = outputRows(node.output, text);
   if (!rows.length) return null;
@@ -306,16 +330,18 @@ const NodeBody = (props: { node: CaseNodeView; text: DataMessages; answering: An
 const AWAITING = new Set(['ready', 'stale']);
 
 /** A decision node the person approves or rejects now. */
-const awaitsApproval = (node: CaseNodeView) =>
+export const awaitsApproval = (node: CaseNodeView) =>
   node.kind === 'decision' && !!node.decision_id && AWAITING.has(node.state);
 
-const Node = (props: {
+/** One step of a case. */
+export const Node = (props: {
   node: CaseNodeView;
   text: DataMessages;
   answering: Answering;
   /** Why the last write or confirmation on this node was refused. */
   refusal: ExpertsError | null;
   onAct: () => void;
+  onAnswered?: OnAnswered;
 }) => {
   const { node, text, answering, refusal } = props;
   const labels = new Map(
@@ -339,9 +365,19 @@ const Node = (props: {
         <p className="experts-data__description">{text.fromUpstream(readable(node.upstream))}</p>
       ) : null}
       <div onClickCapture={props.onAct} onSubmitCapture={props.onAct}>
-        <NodeBody node={node} text={text} answering={answering} />
+        <NodeBody
+          node={node}
+          text={text}
+          answering={answering}
+          onAnswered={props.onAnswered}
+        />
         {awaitsApproval(node) ? (
-          <ConfirmActions node={node} answers={answering.answers} text={text} />
+          <ConfirmActions
+            node={node}
+            answers={answering.answers}
+            text={text}
+            onSaved={() => props.onAnswered?.(null)}
+          />
         ) : null}
         {node.decision_expired ? <Notice>{text.decisionExpired}</Notice> : null}
       </div>

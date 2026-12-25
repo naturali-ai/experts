@@ -33,7 +33,10 @@ Everything `<ExpertsProvider>` holds; throws outside it
 | `viewHref(id, params?)`                 | The URL of a view's page, or `null`                                                           |
 | `openView(id, params?)`                 | Goes to a view's page inside the app                                                          |
 | `buyCreditsUrl`                         | Where the person buys credits, or `null`                                                      |
-| `turns`, `turnEnded()`                  | How many chat turns ended, and what the chat calls when one does                              |
+| `say(message)`                          | Sends a message in the open session once no turn is running; without one, `ask`               |
+| `turns`, `turnRunning`                  | How many chat turns ended, and whether the Expert is answering in the open session            |
+| `turnStarted(id)`, `turnEnded(id)`      | What the chat calls when a session's turn starts and ends                                     |
+| `answered`, `keepAnswered(key, label)`  | The labels of what the person answered beside the chat since the last turn started            |
 
 `<ExpertsProvider>` takes `basePath`, `sessionId` with `onSelectSession`,
 `onSignedIn`, `onSignedOut`, `views` ([views](../guides/layout.md#views)),
@@ -59,8 +62,9 @@ path no page has is `chat`, not `not-found`: your routes render the chat
 ## `useChat(options?)`
 
 `options`: `basePath`, `sessionId` (`null` opens a new one on the first
-message; left out, the latest open session), `onSessionOpened` and
-`onTurnEnded`, called when a message's turn ends, answered, failed or refused.
+message; left out, the latest open session), `onSessionOpened`, and
+`onTurnStarted` and `onTurnEnded`, called with the session's id when a
+message's turn starts, and when it ends, answered, failed or refused.
 
 | Key                                  | Is                                                |
 | ------------------------------------ | ------------------------------------------------- |
@@ -75,7 +79,8 @@ message; left out, the latest open session), `onSessionOpened` and
 | --------------------------------- | --------------------------------------------------------------- |
 | `usePlaybooks()`                  | `{ status, playbooks, error }`, the entry playbook first        |
 | `useCases(playbookId)`            | `{ status, cases, hasMore, loadMore, pending, error }`          |
-| `useCase({ playbookId, caseId })` | `{ status, case, write, confirm, pending, error, actionError }` |
+| `useCase({ playbookId, caseId })` | `{ status, case, write, confirm, refresh, pending, error, actionError }`; `null` reads none |
+| `useSessionCase()`                | What `useCase` answers for the case the open conversation is working on, and its `playbook` |
 | `useOpenCase()`                   | `{ open({ playbookId, subject? }), pending, error }`            |
 
 `useCase` reads the case again while a node is working, is about to run or waits
@@ -84,6 +89,14 @@ it, so a result shows once it is ready.
 `write(inputs)` writes on the revisions read, and a conflict reads the case
 again; `confirm({ nodeId, decision, reason? })` approves or rejects a decision
 node. Both answer `null` once done, or the error.
+
+`useSessionCase()` tells the app which playbook the Expert is working on. It is
+read again every 3 seconds while the Expert answers and once it ends; `case`
+and `playbook` are `null` while the conversation has none:
+
+```tsx
+const { playbook, case: open } = useSessionCase();
+```
 
 ## MCP
 

@@ -6,6 +6,7 @@ export { Brand } from './Brand.js';
 export { SessionActions, type SessionActionsProps } from './SessionActions.js';
 export { SessionList, type SessionListProps } from './SessionList.js';
 export { AccountMenu, type AccountMenuProps } from './AccountMenu.js';
+export { SessionCase, type SessionCaseProps } from './SessionCase.js';
 export { SessionDetails, type SessionDetailsProps } from './SessionDetails.js';
 export { ChatPage, type ChatPageProps } from './ChatPage.js';
 export { ChatHeader, type ChatHeaderProps } from './ChatHeader.js';

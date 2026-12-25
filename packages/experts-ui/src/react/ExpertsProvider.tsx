@@ -141,6 +141,19 @@ export type ExpertsContextValue = {
   ask: (message: string) => void;
   /** The message `ask` left for the chat, handed over once. */
   takeAsked: () => string | null;
+  /**
+   * Sends `message` in the open session, once no turn is running; without an
+   * open session it is `ask`. Details drawn over the chat close.
+   */
+  say: (message: string) => void;
+  /** The message `say` left for the chat of `sessionId`, handed over once. */
+  takeSaid: (sessionId: string) => string | null;
+  /**
+   * What the person answered beside the open session's chat since its last
+   * turn started: each answer's label by its key.
+   */
+  answered: Readonly<Record<string, string>>;
+  keepAnswered: (key: string, label: string) => void;
   /** The session search, shared by the parts that filter by it. */
   query: string;
   setQuery: (query: string) => void;
@@ -172,8 +185,12 @@ export type ExpertsContextValue = {
   buyCreditsUrl: string | null;
   /** How many chat turns ended; a part showing what a turn spends reads again when it moves. */
   turns: number;
-  /** Tells the provider a chat turn ended, refused or not. */
-  turnEnded: () => void;
+  /** Whether the Expert is answering in the open session. */
+  turnRunning: boolean;
+  /** Tells the provider a chat turn started in a session. */
+  turnStarted: (sessionId: string) => void;
+  /** Tells the provider a session's chat turn ended, refused or not. */
+  turnEnded: (sessionId?: string) => void;
 };
 
 const ExpertsContext = createContext<ExpertsContextValue | null>(null);
@@ -214,6 +231,7 @@ const readWide = () =>
   typeof window.matchMedia === 'function' ? window.matchMedia(WIDE).matches : true;
 
 const NO_VIEWS: ExpertsView[] = [];
+const NO_ANSWERS: Readonly<Record<string, string>> = {};
 const NO_SIDEBARS: ExpertsSidebar[] = [];
 
 /**
@@ -412,7 +430,57 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
     [selectSession],
   );
   const [turns, setTurns] = useState(0);
-  const turnEnded = useCallback(() => setTurns((count) => count + 1), []);
+  const [running, setRunning] = useState<readonly string[]>([]);
+  const [answers, setAnswers] = useState<{
+    sessionId: string;
+    labels: Readonly<Record<string, string>>;
+  } | null>(null);
+  const answered = answers && answers.sessionId === sessionId ? answers.labels : NO_ANSWERS;
+  const keepAnswered = useCallback(
+    (key: string, label: string) => {
+      if (!sessionId) return;
+      setAnswers((last) => ({
+        sessionId,
+        labels: { ...(last?.sessionId === sessionId ? last.labels : {}), [key]: label },
+      }));
+    },
+    [sessionId],
+  );
+  // The turn reads what was answered until it starts.
+  const turnStarted = useCallback((id: string) => {
+    setRunning((ids) => [...ids, id]);
+    setAnswers((last) => (last?.sessionId === id ? null : last));
+  }, []);
+  const turnEnded = useCallback((id?: string) => {
+    setTurns((count) => count + 1);
+    setRunning((ids) => ids.filter((item) => item !== id));
+  }, []);
+  const turnRunning = sessionId !== null && running.includes(sessionId);
+
+  // A ref hands the message over once; the state wakes the chat up.
+  const said = useRef<{ sessionId: string; message: string } | null>(null);
+  const [saidCount, setSaidCount] = useState(0);
+  const say = useCallback(
+    (message: string) => {
+      if (!wide) setDetailsOpen(false);
+      if (!sessionId) {
+        ask(message);
+        return;
+      }
+      said.current = { sessionId, message };
+      setSaidCount((count) => count + 1);
+    },
+    [ask, sessionId, wide],
+  );
+  const takeSaid = useCallback(
+    (id: string) => {
+      const left = said.current;
+      if (!saidCount || left?.sessionId !== id) return null;
+      said.current = null;
+      return left.message;
+    },
+    [saidCount],
+  );
   const buyCreditsUrl = props.buyCreditsUrl ?? null;
 
   const takeAsked = useCallback(() => {
@@ -457,6 +525,10 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       openDeleteAccount,
       ask,
       takeAsked,
+      say,
+      takeSaid,
+      answered,
+      keepAnswered,
       query,
       setQuery,
       detailsOpen,
@@ -471,6 +543,8 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       openView,
       buyCreditsUrl,
       turns,
+      turnRunning,
+      turnStarted,
       turnEnded,
     }),
     [
@@ -500,7 +574,13 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       sidebar,
       sidePanel,
       takeAsked,
+      say,
+      takeSaid,
+      answered,
+      keepAnswered,
       turnEnded,
+      turnRunning,
+      turnStarted,
       turns,
       viewHref,
     ],

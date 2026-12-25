@@ -28,9 +28,9 @@ export const actionText = (error: ExpertsError, text: DataMessages): string => {
   }
 };
 
-type Draft = string | string[];
+export type Draft = string | string[];
 
-const initialDraft = (field: CaseField): Draft => {
+export const initialDraft = (field: CaseField): Draft => {
   if (field.type === 'array') {
     return Array.isArray(field.value) ? field.value.filter((item) => typeof item === 'string') : [];
   }
@@ -39,7 +39,7 @@ const initialDraft = (field: CaseField): Draft => {
 };
 
 // `undefined` is a draft the schema's type cannot hold.
-const valueOf = (field: CaseField, draft: Draft): unknown => {
+export const valueOf = (field: CaseField, draft: Draft): unknown => {
   if (Array.isArray(draft)) return draft;
   if (field.type === 'boolean') return draft === 'true' ? true : draft === 'false' ? false : undefined;
   if (field.type === 'number' || field.type === 'integer') {
@@ -52,12 +52,13 @@ const valueOf = (field: CaseField, draft: Draft): unknown => {
 
 const optionLabel = (field: CaseField, value: string) => field.options?.[value] ?? readable(value);
 
-const Control = (props: {
+export const Control = (props: {
   id: string;
   field: CaseField;
   draft: Draft;
   setDraft: (draft: Draft) => void;
   text: DataMessages;
+  autoFocus?: boolean;
 }) => {
   const { id, field, draft, setDraft, text } = props;
   const label = fieldLabel(field);
@@ -129,9 +130,10 @@ const Control = (props: {
         <input
           id={id}
           className="experts-input"
+          type={field.format === 'date' ? 'date' : 'text'}
           inputMode={field.type === 'number' || field.type === 'integer' ? 'decimal' : undefined}
           value={value}
-          autoFocus
+          autoFocus={props.autoFocus}
           onChange={(event) => setDraft(event.target.value)}
         />
       )}
@@ -146,6 +148,7 @@ export const FieldEditor = (props: {
   answers: UseCase;
   text: DataMessages;
   onDone: () => void;
+  onSaved?: () => void;
 }) => {
   const { nodeId, field, answers, text, onDone } = props;
   const id = useId();
@@ -163,13 +166,14 @@ export const FieldEditor = (props: {
     const refused = await answers.write([
       { node_id: nodeId, name: field.name, value, expected_revision: field.revision },
     ]);
+    if (!refused) props.onSaved?.();
     // After a conflict the case shows the answer saved now, not this draft.
     if (!refused || refused.code === 'PLAYBOOK_INPUT_CONFLICT') onDone();
   };
 
   return (
     <form className="experts-data__editor" onSubmit={(event) => void submit(event)}>
-      <Control id={id} field={field} draft={draft} setDraft={setDraft} text={text} />
+      <Control id={id} field={field} draft={draft} setDraft={setDraft} text={text} autoFocus />
       {field.description ? <p className="experts-data__description">{field.description}</p> : null}
       {invalid ? (
         <p role="alert" className="experts-data__error">
@@ -189,7 +193,12 @@ export const FieldEditor = (props: {
 };
 
 /** A decision node's approval, or its rejection with a reason. */
-export const ConfirmActions = (props: { node: CaseNodeView; answers: UseCase; text: DataMessages }) => {
+export const ConfirmActions = (props: {
+  node: CaseNodeView;
+  answers: UseCase;
+  text: DataMessages;
+  onSaved?: () => void;
+}) => {
   const { node, answers, text } = props;
   const id = useId();
   const [rejecting, setRejecting] = useState(false);
@@ -199,9 +208,14 @@ export const ConfirmActions = (props: { node: CaseNodeView; answers: UseCase; te
     event.preventDefault();
     if (!reason.trim()) return;
     if (!(await answers.confirm({ nodeId: node.id, decision: 'reject', reason: reason.trim() }))) {
+      props.onSaved?.();
       setRejecting(false);
       setReason('');
     }
+  };
+
+  const approve = async () => {
+    if (!(await answers.confirm({ nodeId: node.id, decision: 'approve' }))) props.onSaved?.();
   };
 
   if (rejecting) {
@@ -236,7 +250,7 @@ export const ConfirmActions = (props: { node: CaseNodeView; answers: UseCase; te
         type="button"
         className="experts-button"
         disabled={answers.pending}
-        onClick={() => void answers.confirm({ nodeId: node.id, decision: 'approve' })}
+        onClick={() => void approve()}
       >
         {text.approve}
       </button>

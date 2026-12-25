@@ -74,6 +74,8 @@ export type ShellMessages = {
   /** The session's details: their label, and the header button's name. */
   details: string;
   detailsEmpty: string;
+  /** Folds the conversation's own facts, below its case. */
+  aboutSession: string;
   closePanel: string;
   /** The side panel's link to the open view's own page. */
   openFullPage: string;
@@ -155,6 +157,23 @@ export type DataMessages = {
   /** A decision node's last decision expired unanswered. */
   decisionExpired: string;
   confirmFailed: string;
+  /** Beside the chat: the required answers given, of all. */
+  progress: (args: { done: number; total: number }) => string;
+  /** Shows the step's other fields. */
+  showMore: (count: number) => string;
+  showLess: string;
+  stepsDone: (count: number) => string;
+  stepsNext: (count: number) => string;
+  /** A field the page has no editor for. */
+  answerInChat: string;
+  saving: string;
+  saved: string;
+  answersSaved: (count: number) => string;
+  /** Hands the answers saved beside the chat to the Expert. */
+  continueCase: string;
+  /** The message that does; `fields` is their labels. */
+  answeredPrompt: (fields: string) => string;
+  answeredPromptMany: (count: number) => string;
   formatNumber: (value: number) => string;
   /** `currency` is an ISO 4217 code. */
   formatCurrency: (value: number, currency: string) => string;
