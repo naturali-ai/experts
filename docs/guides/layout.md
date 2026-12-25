@@ -147,6 +147,8 @@ Four slots live inside it:
 
 ### Sidebars of your own
 
+What belongs in each: [Navigation](navigation.md).
+
 An app has as many sidebars as it needs, and one shows at a time: the one of
 the page the URL names. `sidebars` declares them, and each [view](#views) with
 a `page` says where its links go and which sidebar its page shows.
@@ -224,6 +226,9 @@ A view's place:
 - **Params:** a link keeps the params of the current view's page that its own
   path names: from `/projects/p_1/runs`, "Home" goes to `/projects/p_1`. A
   link missing a param is left out, and so is a section without links.
+- **The current page's link is marked.** A page without a link of its own,
+  such as `/projects/:project/runs/:run`, marks the nearest page above it by
+  path: "Runs".
 - **Sections** start closed, and open when the person arrives at one of their
   pages.
 - **Hiding a link is no permission:** the page's path still opens it.
@@ -563,6 +568,8 @@ side by side:
 - **In a section**, for variations of the same content with no path of their
   own, kept in state: the steps per AI client in the "AI assistants" tab.
   There they are smaller and flush with the section.
+
+Tabs or items of a sidebar: [Navigation](navigation.md#tabs).
 
 Don't use tabs for steps in order (show them in sequence), for content the
 person compares (put it side by side) or for a single view (show it on its

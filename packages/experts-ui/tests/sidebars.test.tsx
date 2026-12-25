@@ -68,6 +68,20 @@ const views: ExpertsView[] = [
     page: page('Access'),
     nav: { project: { section: 'manage' } },
   },
+  {
+    id: 'run',
+    title: 'Run',
+    path: '/projects/:project/runs/:run',
+    page: page('Run'),
+    sidebar: 'project',
+  },
+  {
+    id: 'runsets',
+    title: 'Run sets',
+    path: '/projects/:project/runsets',
+    page: page('Run sets'),
+    sidebar: 'project',
+  },
 ];
 
 const json = (body: unknown) =>
@@ -139,6 +153,22 @@ describe('sidebars', () => {
     await at('/first');
     expect(screen.queryByRole('link', { name: 'Runs' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Build' })).toBeNull();
+  });
+
+  it('marks the nearest page above one without a link, and opens its section', async () => {
+    await at('/projects/p_1/runs/r_1');
+    expect(screen.getByRole('link', { name: 'Runs' }).getAttribute('aria-current')).toBe('true');
+    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Build' }).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('compares whole path segments, and marks no page above one with a link', async () => {
+    await at('/projects/p_1/runsets');
+    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Build' }).getAttribute('aria-expanded')).toBe('false');
+    cleanup();
+    await at('/projects/p_1/runs');
+    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBeNull();
   });
 
   it('goes back to where the person was in the main app', async () => {

@@ -507,7 +507,7 @@ a.experts-nav-item {
 }
 
 .experts-nav-item:hover,
-.experts-nav-item[aria-current='page'],
+.experts-nav-item[aria-current],
 .experts-nav-item--active {
   background: var(--experts-color-hover);
 }

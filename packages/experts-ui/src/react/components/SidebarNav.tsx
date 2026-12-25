@@ -13,7 +13,27 @@ export type SidebarNavProps = {
   className?: string;
 };
 
-type Link = { item: SidebarItem; href: string; params: Record<string, string>; current: boolean };
+type Link = {
+  item: SidebarItem;
+  href: string;
+  params: Record<string, string>;
+  /** The link to the page itself, or to the nearest page above one without a link. */
+  current: 'page' | 'above' | null;
+};
+
+const pathOf = (href: string) => href.split('?')[0]!;
+
+// The view whose link is marked on `page`: its own, or else the one with the
+// longest path that whole segments of the page's path start with.
+const markedView = (links: Link[], page: { viewId: string; href: string | null }) => {
+  if (links.some((link) => link.item.view.id === page.viewId)) return page.viewId;
+  if (!page.href) return null;
+  const path = pathOf(page.href);
+  const above = links
+    .filter((link) => path.startsWith(`${pathOf(link.href)}/`))
+    .sort((a, b) => pathOf(b.href).length - pathOf(a.href).length);
+  return above[0]?.item.view.id ?? null;
+};
 
 const NavLink = (props: { link: Link }) => {
   const { openView } = useExperts();
@@ -23,7 +43,7 @@ const NavLink = (props: { link: Link }) => {
     <a
       href={href}
       className="experts-nav-item"
-      aria-current={current ? 'page' : undefined}
+      aria-current={current === 'above' ? 'true' : (current ?? undefined)}
       onClick={(event) => {
         if (!plainClick(event)) return;
         event.preventDefault();
@@ -44,7 +64,7 @@ const NavLink = (props: { link: Link }) => {
 const Section = (props: { group: SidebarGroup; links: Link[] }) => {
   const { section } = props.group;
   const id = useId();
-  const holdsCurrent = props.links.some((link) => link.current);
+  const holdsCurrent = props.links.some((link) => link.current !== null);
   // Arriving at one of its pages opens the section; only the person closes it,
   // so the links never move under them.
   const [open, setOpen] = useState(holdsCurrent);
@@ -84,7 +104,8 @@ const Section = (props: { group: SidebarGroup; links: Link[] }) => {
 /**
  * The links to the views placed in the current page's sidebar, in its
  * sections. A link keeps the page's params its path names; one missing a
- * param is left out, and so is a section without links.
+ * param is left out, and so is a section without links. The current page's
+ * link is marked, or that of the nearest page above it.
  */
 export const SidebarNav = (props: SidebarNavProps) => {
   const { page, sidebar, viewHref } = useExperts();
@@ -93,14 +114,28 @@ export const SidebarNav = (props: SidebarNavProps) => {
   const linkTo = (item: SidebarItem): Link[] => {
     const params = pathParams(item.view, from);
     const href = viewHref(item.view.id, params);
-    const current = page.kind === 'view' && page.viewId === item.view.id;
-    return href ? [{ item, href, params, current }] : [];
+    return href ? [{ item, href, params, current: null }] : [];
   };
-  const entries = sidebar.entries.flatMap((entry) => {
+  const groups = sidebar.entries.map((entry) => ({
+    entry,
+    links: (entry.kind === 'item' ? [entry] : entry.items).flatMap(linkTo),
+  }));
+  const marked =
+    page.kind === 'view'
+      ? markedView(
+          groups.flatMap((group) => group.links),
+          { viewId: page.viewId, href: viewHref(page.viewId, page.params) },
+        )
+      : null;
+  const mark = (link: Link): Link => {
+    if (page.kind !== 'view' || link.item.view.id !== marked) return link;
+    return { ...link, current: marked === page.viewId ? 'page' : 'above' };
+  };
+  const entries = groups.flatMap(({ entry, links: unmarked }) => {
+    const links = unmarked.map(mark);
     if (entry.kind === 'item') {
-      return linkTo(entry).map((link) => <NavLink key={`item:${entry.view.id}`} link={link} />);
+      return links.map((link) => <NavLink key={`item:${entry.view.id}`} link={link} />);
     }
-    const links = entry.items.flatMap(linkTo);
     return links.length
       ? [<Section key={`section:${entry.section.id}`} group={entry} links={links} />]
       : [];
