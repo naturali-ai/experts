@@ -11,6 +11,7 @@ From `@naturali/experts-ui/react`, with `@naturali/experts-ui/styles.css`.
 | `locale`, `initialLocale`, `locales`, `onLocaleChange`, `messages` | [Languages](../guides/languages.md)                              |
 | `components`                                                       | Replaces or removes parts ([slots](../guides/layout.md))         |
 | `views`                                                            | The app's views ([views](../guides/layout.md#views))             |
+| `sidebars`                                                         | The app's sidebars ([sidebars](../guides/layout.md#sidebars-of-your-own)) |
 | `paths`                                                            | Where each page lives ([paths](../guides/experts-app.md#paths))  |
 | `buyCreditsUrl`                                                    | Where a person buys credits ([Credits](../guides/credits.md))    |
 | `className`                                                        |                                                                  |
@@ -33,6 +34,8 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | Component                   | Is                                                                                                                                                        |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `<AppShell/>`               | The sidebar as `left`, main as `children`, and `brand` for the narrow bar                                                                                 |
+| `<Sidebar/>`                | The current page's sidebar: `children` on `main`, one of `sidebars` otherwise; `footer` at the bottom of every one |
+| `<SidebarNav/>`             | The links to the views placed in the current page's sidebar                                                                                               |
 | `<Brand/>`                  | The product name                                                                                                                                          |
 | `<SignInPage/>`             | The brand above the centered `<SignIn/>` card                                                                                                             |
 | `<SessionActions/>`         | New conversation and the session search                                                                                                                   |

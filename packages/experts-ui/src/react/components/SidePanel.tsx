@@ -5,12 +5,12 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
-  type MouseEvent,
   type PointerEvent,
 } from 'react';
 import { useExperts } from '../hooks.js';
 import { CloseIcon, ExpandIcon } from './icons.js';
 import type { ShellMessages } from './messages.js';
+import { plainClick } from './plainClick.js';
 import { useShellText } from './strings.js';
 
 export type SidePanelProps = {
@@ -54,15 +54,6 @@ export const SidePanel = (props: SidePanelProps) => {
   if (!sidePanel) return null;
   return <OpenSidePanel {...props} />;
 };
-
-// A plain left click, which the app handles; any other click is the browser's.
-const plainClick = (event: MouseEvent) =>
-  !event.defaultPrevented &&
-  event.button === 0 &&
-  !event.metaKey &&
-  !event.ctrlKey &&
-  !event.shiftKey &&
-  !event.altKey;
 
 // Mounted only while the side panel is open, so its first render sees the
 // element that had focus before it opened.

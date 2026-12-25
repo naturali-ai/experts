@@ -26,6 +26,8 @@ Everything `<ExpertsProvider>` holds; throws outside it
 | `query`, `setQuery`                     | The session search                                                                            |
 | `detailsOpen`, `setDetailsOpen(open)`   | Whether the chat page shows the session's details                                             |
 | `views`                                 | The app's views, checked ([views](../guides/layout.md#views))                                 |
+| `sidebar`                               | The current page's sidebar, with its `entries` in order ([sidebars](../guides/layout.md#sidebars-of-your-own)) |
+| `backToMain()`                          | Goes to the last page with the main sidebar, or to the chat                                   |
 | `sidePanel`                             | `{ viewId, params }` while the side panel is open, else `null` |
 | `openPanel(id, params?)`, `closePanel()` | Opens the side panel on a view's panel; closes it              |
 | `viewHref(id, params?)`                 | The URL of a view's page, or `null`                                                           |
@@ -35,6 +37,7 @@ Everything `<ExpertsProvider>` holds; throws outside it
 
 `<ExpertsProvider>` takes `basePath`, `sessionId` with `onSelectSession`,
 `onSignedIn`, `onSignedOut`, `views` ([views](../guides/layout.md#views)),
+`sidebars` ([sidebars](../guides/layout.md#sidebars-of-your-own)),
 `paths` ([paths](../guides/experts-app.md#paths)) and `buyCreditsUrl`
 ([Credits](../guides/credits.md)). With `sessionId`, a
 path no page has is `chat`, not `not-found`: your routes render the chat

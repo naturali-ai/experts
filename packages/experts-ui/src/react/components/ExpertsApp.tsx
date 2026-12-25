@@ -30,6 +30,8 @@ import type { ChatPageComponents } from './parts.js';
 import { SessionActions } from './SessionActions.js';
 import { SessionDetails } from './SessionDetails.js';
 import { SessionList } from './SessionList.js';
+import { Sidebar } from './Sidebar.js';
+import { SidebarNav } from './SidebarNav.js';
 import { SidePanel } from './SidePanel.js';
 import { SignedIn, SignedOut } from './SignedIn.js';
 import { SignInPage } from './SignInPage.js';
@@ -88,7 +90,7 @@ export type ExpertsAppComponents = ChatPageComponents & {
 
 export type ExpertsAppProps = Pick<
   ExpertsProviderProps,
-  'basePath' | 'onSignedIn' | 'onSignedOut' | 'paths' | 'views' | 'buyCreditsUrl'
+  'basePath' | 'onSignedIn' | 'onSignedOut' | 'paths' | 'views' | 'sidebars' | 'buyCreditsUrl'
 > &
   Pick<LocaleProviderProps, 'locale' | 'initialLocale' | 'onLocaleChange'> & {
   /**
@@ -190,21 +192,27 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
     <AppShell
       brand={brand}
       left={
-        <>
+        <Sidebar
+          footer={
+            <>
+              {parts.Credits ? <parts.Credits /> : null}
+              {parts.AccountMenu ? (
+                <parts.AccountMenu>
+                  {parts.ProfileMenu ? <parts.ProfileMenu /> : null}
+                  {parts.ConnectionsLink ? <parts.ConnectionsLink /> : null}
+                  {parts.LocaleMenu ? <parts.LocaleMenu /> : null}
+                  {parts.DeleteAccountLink ? <parts.DeleteAccountLink /> : null}
+                </parts.AccountMenu>
+              ) : null}
+            </>
+          }
+        >
           {brand ? <div className="experts-shell__brand">{brand}</div> : null}
           {parts.SessionActions ? <parts.SessionActions /> : null}
           {parts.DataLink ? <parts.DataLink /> : null}
+          <SidebarNav />
           {parts.SessionList ? <parts.SessionList /> : null}
-          {parts.Credits ? <parts.Credits /> : null}
-          {parts.AccountMenu ? (
-            <parts.AccountMenu>
-              {parts.ProfileMenu ? <parts.ProfileMenu /> : null}
-              {parts.ConnectionsLink ? <parts.ConnectionsLink /> : null}
-              {parts.LocaleMenu ? <parts.LocaleMenu /> : null}
-              {parts.DeleteAccountLink ? <parts.DeleteAccountLink /> : null}
-            </parts.AccountMenu>
-          ) : null}
-        </>
+        </Sidebar>
       }
     >
       {main}
@@ -213,8 +221,8 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
 };
 
 /**
- * The whole page: sign-in for a signed-out person, then the sidebar and the
- * current page: the chat with its details and side panel, the person's data,
+ * The whole page: sign-in for a signed-out person, then the current page's
+ * sidebar (`main`, or one of `sidebars`) and the page: the chat with its details and side panel, the person's data,
  * the connections (an AI client, linked accounts, connected services),
  * deleting the account, or a view's page. Each page has its path (`paths`:
  * `/`, `/data`, `/mcp`, `/accounts` and `/services` for the connections'
@@ -247,6 +255,7 @@ export const ExpertsApp = (props: ExpertsAppProps) => {
         onSignedOut={props.onSignedOut}
         paths={props.paths}
         views={props.views}
+        sidebars={props.sidebars}
         buyCreditsUrl={props.buyCreditsUrl}
       >
           <Page className={className}>

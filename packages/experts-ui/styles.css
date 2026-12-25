@@ -398,6 +398,51 @@
 
 /* Left sidebar */
 
+.experts-sidebar {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  outline: none;
+}
+
+.experts-sidebar__title {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: var(--experts-bar-height);
+  margin: 0;
+  padding: 0 16px;
+  font: inherit;
+  font-weight: 500;
+}
+
+.experts-sidebar__header {
+  flex-shrink: 0;
+  padding: 0 16px 8px;
+}
+
+.experts-sidebar__back {
+  flex-shrink: 0;
+  margin-top: auto;
+  padding: 8px 0;
+  border-top: 1px solid var(--experts-color-rule);
+}
+
+.experts-nav {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 0;
+  overflow-y: auto;
+}
+
+/* Beside the conversations, which keep at least half of the space. */
+.experts-nav--main {
+  flex: 0 0 auto;
+  max-height: 50%;
+  padding: 0 0 12px;
+}
+
 .experts-actions {
   display: grid;
   flex-shrink: 0;
@@ -417,6 +462,48 @@
   border: 0;
   cursor: pointer;
   transition: background-color 150ms;
+}
+
+a.experts-nav-item {
+  text-decoration: none;
+}
+
+.experts-nav-item__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  justify-content: center;
+  width: 18px;
+}
+
+.experts-nav-item__label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.experts-nav-item__badge {
+  flex-shrink: 0;
+  padding: 0 6px;
+  font-size: 0.75rem;
+  color: var(--experts-color-muted);
+  border: 1px solid var(--experts-color-rule);
+  border-radius: 999px;
+}
+
+.experts-nav-section > .experts-nav-item > .experts-icon {
+  margin-left: auto;
+  color: var(--experts-color-muted);
+  transform: rotate(90deg);
+  transition: transform 150ms;
+}
+
+.experts-nav-section > .experts-nav-item[aria-expanded='true'] > .experts-icon {
+  transform: rotate(180deg);
+}
+
+.experts-nav-section__items > .experts-nav-item {
+  padding-left: 46px;
 }
 
 .experts-nav-item:hover,
