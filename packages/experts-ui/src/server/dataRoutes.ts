@@ -195,14 +195,15 @@ export const createDataRoutes = (args: {
     return caseResponse({ data: read.value.data, definition: layout });
   };
 
-  // Without naturali's own answer: the case that moved last since the
-  // conversation started, or else the entry playbook's, which an Expert opens
-  // before anything else.
-  const inferredCase = async (
+  const movedAt = (item: CaseSummary) => Date.parse(item.updated_at ?? '');
+  const movedIn = (session: ChatSession, item: CaseSummary) =>
+    movedAt(item) >= Date.parse(session.createdAt ?? '');
+
+  // The newest page of the person's cases in each playbook.
+  const recentCases = async (
     actor: Actor,
-    session: ChatSession,
     playbooks: PlaybookView[],
-  ): Promise<Outcome<CaseSummary | null>> => {
+  ): Promise<Outcome<CaseSummary[]>> => {
     const pages = await Promise.all(
       playbooks.map((playbook) => args.cases.list(actor, playbook.id, null)),
     );
@@ -211,16 +212,42 @@ export const createDataRoutes = (args: {
       if (!page.ok) return page;
       cases.push(...page.value.items);
     }
-    const since = Date.parse(session.createdAt ?? '');
-    const moved = (item: CaseSummary) => Date.parse(item.updated_at ?? '');
+    return { ok: true, value: cases };
+  };
+
+  // Without naturali's own answer: the case that moved last since the
+  // conversation started, or else the entry playbook's, which an Expert opens
+  // before anything else.
+  const inferredCase = (
+    session: ChatSession,
+    playbooks: PlaybookView[],
+    cases: CaseSummary[],
+  ): CaseSummary | null => {
     const [latest] = cases
-      .filter((item) => moved(item) >= since)
-      .sort((a, b) => moved(b) - moved(a));
+      .filter((item) => movedIn(session, item))
+      .sort((a, b) => movedAt(b) - movedAt(a));
     const entry = playbooks.find((playbook) => playbook.entry && playbook.per_actor);
-    return {
-      ok: true,
-      value: latest ?? cases.find((item) => item.playbook_id === entry?.id) ?? null,
-    };
+    return latest ?? cases.find((item) => item.playbook_id === entry?.id) ?? null;
+  };
+
+  // The cases the person can go back to: those changed since the conversation
+  // started and the one it is working on, in the order they were opened.
+  const sessionCases = async (
+    actor: Actor,
+    session: ChatSession,
+  ): Promise<CaseSummary[] | Response> => {
+    const read = await expertPlaybooks();
+    if (!read || !read.ok) return unavailable();
+    const cases = await recentCases(actor, read.value);
+    if (!cases.ok) return relay(cases.refusal);
+    const current =
+      session.caseId === undefined
+        ? inferredCase(session, read.value, cases.value)?.id
+        : session.caseId;
+    const opened = (item: CaseSummary) => Date.parse(item.created_at ?? '') || 0;
+    return cases.value
+      .filter((item) => item.id === current || movedIn(session, item))
+      .sort((a, b) => opened(a) - opened(b));
   };
 
   const sessionCase = async (
@@ -231,9 +258,10 @@ export const createDataRoutes = (args: {
     const read = await expertPlaybooks();
     if (!read || !read.ok) return unavailable();
     if (session.caseId === undefined) {
-      const found = await inferredCase(actor, session, read.value);
-      if (!found.ok) return relay(found.refusal);
-      return found.value && { playbook_id: found.value.playbook_id, case_id: found.value.id };
+      const cases = await recentCases(actor, read.value);
+      if (!cases.ok) return relay(cases.refusal);
+      const found = inferredCase(session, read.value, cases.value);
+      return found && { playbook_id: found.playbook_id, case_id: found.id };
     }
     const found = await args.cases.get(actor, session.caseId);
     if (!found.ok) return found.refusal.status === 404 ? null : relay(found.refusal);
@@ -249,6 +277,13 @@ export const createDataRoutes = (args: {
         args.withSession(request, params.sessionId ?? '', async (session, actor) => {
           const found = await sessionCase(actor, session);
           return found instanceof Response ? found : json({ status: 200, body: { case: found } });
+        }),
+    },
+    'chat/sessions/:sessionId/cases': {
+      GET: (request, params) =>
+        args.withSession(request, params.sessionId ?? '', async (session, actor) => {
+          const found = await sessionCases(actor, session);
+          return found instanceof Response ? found : json({ status: 200, body: { cases: found } });
         }),
     },
     'data/playbooks': {

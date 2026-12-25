@@ -38,6 +38,7 @@ Each called as the signed-in person.
 | `GET /chat/sessions/{id}/messages`  | The history: `{ messages: [{ id, role, content, citations? }] }`                             |
 | `POST /chat/sessions/{id}/messages` | Posts `{ message }` and streams the answer (`text/event-stream`)                    |
 | `GET /chat/sessions/{id}/case`      | The case the Expert is working on: `{ case: { playbook_id, case_id } }`, or `null`  |
+| `GET /chat/sessions/{id}/cases`     | The cases changed since the conversation started, and the current one: `{ cases }`  |
 
 A session is `{ id, name, status, created_at, last_activity_at }`; a name is
 kept on one line and cut at 80 characters. The stream sends `text` events

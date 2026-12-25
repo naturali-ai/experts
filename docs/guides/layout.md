@@ -376,13 +376,20 @@ fill the fields, and the Expert reads them on its next turn.
 
 - **It follows the Expert.** While the Expert answers, and when it ends, the
   case is read again; when it moves to another playbook, so does this column.
+- **It never leaves an answer half-written.** While the person is in a field,
+  or has a draft not saved, their case stays, and a notice says where the
+  Expert is, with a button to go there.
+- **The person can go back.** With two cases or more, a list on top shows the
+  conversation's: those changed since it started and those the Expert opened
+  while it is on screen. The one chosen stays until the Expert moves to another.
 - **It opens the next 4 answers needed**, whatever the playbook's size. The
   step's other fields, the steps done and the steps to go are folded.
 - **Each answer is saved as the person leaves the field**, or picks an option,
   without a turn. Whoever answered a field last is never overwritten unseen:
   the person sees the answer that counts now.
 - **"Continue"** shows from the first answer saved. It sends a message naming
-  what was answered, so the Expert goes on. Writing in the chat does the same.
+  what was answered, and the case when the Expert is on another, so the Expert
+  goes on. Writing in the chat does the same.
 - **Decisions, failed steps and final results** show open, above what is
   folded.
 

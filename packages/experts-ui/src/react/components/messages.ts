@@ -174,6 +174,15 @@ export type DataMessages = {
   /** The message that does; `fields` is their labels. */
   answeredPrompt: (fields: string) => string;
   answeredPromptMany: (count: number) => string;
+  /** The same, when some are in a case the Expert is not on; `names` is the cases'. */
+  answeredPromptManyIn: (args: { count: number; names: string }) => string;
+  /** Opens the list of the conversation's cases. */
+  conversationCases: (count: number) => string;
+  /** Marks the Expert's case in that list. */
+  expertHere: string;
+  /** The case shown is not the Expert's. */
+  expertMoved: (name: string) => string;
+  goToExpert: string;
   formatNumber: (value: number) => string;
   /** `currency` is an ISO 4217 code. */
   formatCurrency: (value: number, currency: string) => string;

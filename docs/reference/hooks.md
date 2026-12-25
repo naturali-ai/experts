@@ -98,6 +98,18 @@ and `playbook` are `null` while the conversation has none:
 const { playbook, case: open } = useSessionCase();
 ```
 
+It also answers what a screen for the case needs:
+
+| Key               | Is                                                                                                   |
+| ----------------- | ---------------------------------------------------------------------------------------------------- |
+| `cases`           | The conversation's cases, each `{ id, playbook, subject }`, in the order they were opened            |
+| `expertCase`      | The one the Expert is working on, in the same shape                                                  |
+| `select(caseId)`  | Shows another of `cases` until the Expert moves; the Expert's own follows it again                   |
+| `hold(answering)` | While `true`, the Expert moving on leaves the case shown, and only `expertCase` changes              |
+
+`select` and `hold` change only the call they come from: another
+`useSessionCase()` of the app still follows the Expert.
+
 ## MCP
 
 | Hook              | Answers                                                                            |

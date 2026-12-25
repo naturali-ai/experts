@@ -172,6 +172,12 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.data.continueCase': 'Continuar',
   'experts.data.answeredPrompt': 'Respondi na tela ao lado: {fields}. Vamos continuar.',
   'experts.data.answeredPromptMany': 'Respondi {count} itens na tela ao lado. Vamos continuar.',
+  'experts.data.answeredPromptManyIn':
+    'Respondi {count} itens na tela ao lado, em {names}. Vamos continuar.',
+  'experts.data.conversationCases': 'Nesta conversa ({count})',
+  'experts.data.expertHere': 'o especialista está aqui',
+  'experts.data.expertMoved': 'O especialista está agora em {name}.',
+  'experts.data.goToExpert': 'Ir para lá',
 
   'experts.connections.title': 'Conexões',
   'experts.connections.intro': 'Conecte assistentes de IA, suas contas de outros apps e os serviços que o especialista usa por você.',

@@ -1316,6 +1316,25 @@ describe('data', () => {
       });
     });
 
+    it('lists those changed since the conversation started and the one it is on, as opened', async () => {
+      const { cookie, handler } = await signedIn();
+      const old = { updated_at: '2026-12-01T10:00:00.000Z' };
+      const record = (id: string, playbook_id: string, day: string, own = {}) =>
+        caseRecord({ id, playbook_id, created_at: `2026-11-${day}T10:00:00.000Z`, ...own });
+      const page = (...data: unknown[]) => reply(200, { data, next_cursor: null });
+      replies.push(
+        reply(200, sessionRecord({ playbook_case_id: 'pbk_case_me' })),
+        ...playbooks(),
+        page(record('pbk_case_me', 'pbk_entry', '09', old)),
+        page(record('pbk_case_oct', 'pbk_month', '05'), record('pbk_case_sep', 'pbk_month', '04', old)),
+      );
+      const response = await handler.handler(get('chat/sessions/sess_ana/cases', cookie));
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as { cases: { id: string }[] };
+      expect(body.cases.map((item) => item.id)).toEqual(['pbk_case_oct', 'pbk_case_me']);
+      expect(calls.at(-1)?.authorization).toBe(ACTOR_TOKEN);
+    });
+
     it('answers 404 for a session of another agent', async () => {
       const { cookie, handler } = await signedIn();
       replies.push(reply(200, sessionRecord({ agent_id: 'agent_other' })));

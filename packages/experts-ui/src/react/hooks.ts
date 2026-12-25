@@ -48,6 +48,7 @@ export {
   type UseCases,
   type UseOpenCase,
   type UsePlaybooks,
+  type SessionCaseRef,
   type UseSessionCase,
 } from './data.js';
 export { useMcp, type UseMcp } from './mcp.js';
