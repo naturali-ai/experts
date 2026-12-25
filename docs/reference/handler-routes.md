@@ -45,10 +45,7 @@ kept on one line and cut at 80 characters. The stream sends `text` events
 (`{ text }`, each step's text as it ends), then `done` (`{ status }`) or
 `error` (`{ error: { code, message } }`).
 
-The case is the session's `playbook_case_id`. Where naturali does not answer
-that field, it is the person's case that changed last since the conversation
-started, else their case in the entry playbook: a case the Expert opened again
-and has not written yet can be missed.
+The case is the session's `playbook_case_id`.
 
 `citations`, on an answer that quotes its sources, lists
 `{ start, end, quote, source_name, page, page_end }`: `start` and `end` are

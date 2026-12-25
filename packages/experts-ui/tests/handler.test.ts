@@ -1287,33 +1287,15 @@ describe('data', () => {
       const { cookie, handler } = await signedIn();
       replies.push(reply(200, sessionRecord({ playbook_case_id: null })));
       expect((await ask(cookie, handler)).body).toEqual({ case: null });
+      replies.push(reply(200, sessionRecord()));
+      const before = calls.length;
+      expect((await ask(cookie, handler)).body).toEqual({ case: null });
+      expect(calls).toHaveLength(before + 1);
       const named = reply(200, sessionRecord({ playbook_case_id: 'pbk_case_oct' }));
       replies.push(named.clone(), ...playbooks(), refusal(404, 'RESOURCE_NOT_FOUND'));
       expect((await ask(cookie, handler)).body).toEqual({ case: null });
       replies.push(named, reply(200, caseRecord({ playbook_id: 'pbk_other' })));
       expect((await ask(cookie, handler)).body).toEqual({ case: null });
-    });
-
-    it('is otherwise the one that moved last since the conversation started, else the entry case', async () => {
-      const { cookie, handler } = await signedIn();
-      const entry = caseRecord({
-        id: 'pbk_case_me',
-        playbook_id: 'pbk_entry',
-        updated_at: '2026-12-01T10:00:00.000Z',
-      });
-      const page = (...data: unknown[]) => reply(200, { data, next_cursor: null });
-      replies.push(reply(200, sessionRecord()), ...playbooks(), page(entry), page(caseRecord()));
-      expect((await ask(cookie, handler)).body).toEqual({
-        case: { playbook_id: 'pbk_month', case_id: 'pbk_case_oct' },
-      });
-      replies.push(
-        reply(200, sessionRecord()),
-        page(entry),
-        page(caseRecord({ updated_at: '2026-12-02T10:00:00.000Z' })),
-      );
-      expect((await ask(cookie, handler)).body).toEqual({
-        case: { playbook_id: 'pbk_entry', case_id: 'pbk_case_me' },
-      });
     });
 
     it('lists those changed since the conversation started and the one it is on, as opened', async () => {

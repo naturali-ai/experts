@@ -215,21 +215,6 @@ export const createDataRoutes = (args: {
     return { ok: true, value: cases };
   };
 
-  // Without naturali's own answer: the case that moved last since the
-  // conversation started, or else the entry playbook's, which an Expert opens
-  // before anything else.
-  const inferredCase = (
-    session: ChatSession,
-    playbooks: PlaybookView[],
-    cases: CaseSummary[],
-  ): CaseSummary | null => {
-    const [latest] = cases
-      .filter((item) => movedIn(session, item))
-      .sort((a, b) => movedAt(b) - movedAt(a));
-    const entry = playbooks.find((playbook) => playbook.entry && playbook.per_actor);
-    return latest ?? cases.find((item) => item.playbook_id === entry?.id) ?? null;
-  };
-
   // The cases the person can go back to: those changed since the conversation
   // started and the one it is working on, in the order they were opened.
   const sessionCases = async (
@@ -240,13 +225,9 @@ export const createDataRoutes = (args: {
     if (!read || !read.ok) return unavailable();
     const cases = await recentCases(actor, read.value);
     if (!cases.ok) return relay(cases.refusal);
-    const current =
-      session.caseId === undefined
-        ? inferredCase(session, read.value, cases.value)?.id
-        : session.caseId;
     const opened = (item: CaseSummary) => Date.parse(item.created_at ?? '') || 0;
     return cases.value
-      .filter((item) => item.id === current || movedIn(session, item))
+      .filter((item) => item.id === session.caseId || movedIn(session, item))
       .sort((a, b) => opened(a) - opened(b));
   };
 
@@ -257,12 +238,6 @@ export const createDataRoutes = (args: {
     if (session.caseId === null) return null;
     const read = await expertPlaybooks();
     if (!read || !read.ok) return unavailable();
-    if (session.caseId === undefined) {
-      const cases = await recentCases(actor, read.value);
-      if (!cases.ok) return relay(cases.refusal);
-      const found = inferredCase(session, read.value, cases.value);
-      return found && { playbook_id: found.playbook_id, case_id: found.id };
-    }
     const found = await args.cases.get(actor, session.caseId);
     if (!found.ok) return found.refusal.status === 404 ? null : relay(found.refusal);
     const { playbookId } = found.value;
