@@ -3,6 +3,14 @@ import type { ComponentType, ReactNode } from 'react';
 /** A view's parameters, by name. They come from a URL or the agent: untrusted. */
 export type ViewParams = Record<string, string>;
 
+/** Where a view's link goes in a sidebar. */
+export type ViewPlace = {
+  /** One of the sidebar's sections; outside them without one. */
+  section?: string;
+  /** Its place in the section, or in the sidebar; without one, last. */
+  order?: number;
+};
+
 /**
  * Something of the app's own that the side panel, a page of its own or both
  * show, named by `id` and opened with `params`.
@@ -10,15 +18,17 @@ export type ViewParams = Record<string, string>;
 export type ExpertsView = {
   /** Names the view for `openPanel(id)`, `openView(id)` and `viewHref(id)`. */
   id: string;
-  /** In the side panel's bar and the chat's chips. */
+  /** In the side panel's bar, the chat's chips and the sidebars. */
   title: string;
   /**
    * Names what the view shows with `params`, such as a project's name, in the
    * chat's chips; the title when it answers nothing.
    */
   label?: (params: ViewParams) => string | null | undefined;
-  /** In the chat's chips. */
+  /** In the chat's chips and the sidebars. */
   icon?: ReactNode;
+  /** Beside the title in the sidebars, such as a count or "Beta". */
+  badge?: ReactNode;
   /**
    * The page's path from the site's root, such as `/projects/:project/runs`:
    * each `:name` segment is a required parameter; any other parameter goes
@@ -29,6 +39,18 @@ export type ExpertsView = {
   panel?: ComponentType<{ params: ViewParams }>;
   /** Renders the view as a page of its own, at `path`. */
   page?: ComponentType<{ params: ViewParams }>;
+  /**
+   * The page draws its own `<PageLayout/>`: a title from what it loaded,
+   * breadcrumbs, actions. Without it, the page renders under `title`.
+   */
+  ownLayout?: boolean;
+  /** The sidebars with a link to the page, and where in each, by the sidebar's id. */
+  nav?: Record<string, ViewPlace>;
+  /**
+   * The sidebar the page shows. Default the one `nav` names, or `main`;
+   * required when `nav` names several.
+   */
+  sidebar?: string;
   /** Checks and normalizes the parameters; `null` rejects them. */
   parse?: (params: ViewParams) => ViewParams | null;
 };
@@ -118,6 +140,9 @@ export const compileViews = (
     ids.add(id);
     if (!view.panel && !view.page) {
       throw new Error(`View "${id}": give it a panel, a page or both.`);
+    }
+    if (view.ownLayout && !view.page) {
+      throw new Error(`View "${id}": only a view with a page has its own layout.`);
     }
     if (view.path === undefined) {
       if (view.page) throw new Error(`View "${id}": a view with a page needs a path.`);

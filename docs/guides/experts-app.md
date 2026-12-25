@@ -19,7 +19,8 @@ import '@naturali/experts-ui/styles.css';
 ## What a person sees
 
 - **Signed out:** the brand above one centered sign-in card.
-- **Signed in:** the sidebar (actions, their sessions and the account menu)
+- **Signed in:** the sidebar (actions, their sessions and the account menu, or
+  [one of the app's own](layout.md#sidebars-of-your-own))
   and the current page. The chat page has a header, the open session's
   details and a side panel for the app's views. On narrow screens the
   sidebar, the details and the side panel are drawers.
@@ -74,7 +75,8 @@ no MCP on the Expert, give `ConnectionsLink` your own item too, which calls
 
 A [view](layout.md#views) with a `page` is a page of the app's own at the
 view's `path`: the view's `page` gets the URL's params and renders in main
-under the view's `title`, like "Your data". `openView(id, params)` and a link
+under the view's `title`, like "Your data"; with `ownLayout`, the page draws
+the [layout](layout.md#a-page-of-your-own) itself. `openView(id, params)` and a link
 to `viewHref(id, params)` go there.
 
 The URL is read this way:

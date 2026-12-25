@@ -26,7 +26,7 @@ part of yours works wherever the default did.
 ├───────────────┼──────────────────────┬──────────┤                  │
 │ SessionActions│                      │          │  a view's panel, │
 │ DataLink      │ Chat                 │ Session- │  opened by a chip│
-│               │   MessageContent     │ Details  │                  │
+│ Links to views│   MessageContent     │ Details  │                  │
 │ SessionList   │                      │          │                  │
 │ Credits       │                      │          │                  │
 │ AccountMenu   │                      │          │                  │
@@ -37,8 +37,8 @@ part of yours works wherever the default did.
 The map shows every slot at once. On screen, `SessionDetails` hides while the
 side panel is open, and the side panel takes no space while it is closed.
 
-The layout has two columns: **the sidebar**, which is the same on every page,
-and **main**, where the current page renders. A page owns all of main: its
+The layout has two columns: **the sidebar**, which is the main one or, on a
+view's page, [one of the app's own](#sidebars-of-your-own), and **main**, where the current page renders. A page owns all of main: its
 header, its columns and what opens beside it. The pages are the chat (the
 default, `/`), the person's data (`/data`), the connections (`/mcp`,
 `/accounts` and `/services`, one path per tab), the pages of the app's views
@@ -52,7 +52,8 @@ drawers.
 
 ## The sidebar
 
-What the person needs on every page, top to bottom.
+The main sidebar, top to bottom. `Credits` and `AccountMenu` are at the bottom
+of every sidebar.
 
 ### `Brand`
 
@@ -77,7 +78,8 @@ search filters `SessionList` through `query` in `useExperts()`.
 - **Default:** "New conversation" and the search.
 - **Use it** to add an action on conversations. The default takes `children`,
   rendered after its own; give each the `experts-nav-item` class.
-- **Do not** put links to other pages here: that is `DataLink`'s place.
+- **Do not** put links to other pages here: a view's `nav` places its link
+  ([Sidebars of your own](#sidebars-of-your-own)).
 - **`null`** leaves both actions out.
 
 ```tsx
@@ -142,6 +144,100 @@ Four slots live inside it:
 | `ConnectionsLink`   | "Connections", when the Expert declares `mcp` or the handler names `accounts` or `services` | Leaves the page out |
 | `LocaleMenu`        | The language switch                                           | Leaves it out                |
 | `DeleteAccountLink` | "Delete account" (`/delete-account`)                          | Leaves account deletion out  |
+
+### Sidebars of your own
+
+What belongs in each: [Navigation](navigation.md).
+
+An app has as many sidebars as it needs, and one shows at a time: the one of
+the page the URL names. `sidebars` declares them, and each [view](#views) with
+a `page` says where its links go and which sidebar its page shows.
+
+```tsx
+const sidebars: ExpertsSidebar[] = [
+  { id: 'main', sections: [{ id: 'work', title: 'Work' }] },
+  {
+    id: 'project',
+    title: 'Project settings',
+    header: ProjectSwitcher,
+    sections: [
+      { id: 'build', title: 'Build', icon: <BuildIcon />, order: 2 },
+      { id: 'manage', title: 'Manage', icon: <GearIcon />, order: 3 },
+    ],
+  },
+];
+
+const views: ExpertsView[] = [
+  {
+    id: 'projects',
+    title: 'Projects',
+    path: '/projects',
+    page: Projects,
+    nav: { main: { section: 'work' } },
+  },
+  {
+    id: 'home',
+    title: 'Home',
+    path: '/projects/:project',
+    page: ProjectHome,
+    nav: { project: { order: 1 } },
+  },
+  {
+    id: 'runs',
+    title: 'Runs',
+    path: '/projects/:project/runs',
+    page: Runs,
+    badge: 'Beta',
+    nav: { project: { section: 'build', order: 1 } },
+  },
+];
+
+<ExpertsApp sidebars={sidebars} views={views} />;
+```
+
+Declare both outside the component, or memoize them.
+
+A sidebar:
+
+| Key        | Is                                                                                             |
+| ---------- | ---------------------------------------------------------------------------------------------- |
+| `id`       | Names the sidebar for a view's `nav` and `sidebar`                                             |
+| `title`    | At the top, in the brand's place; required, except on `main`, which shows the brand            |
+| `header`   | Optional: a component under the title, such as a switch between projects; gets the page's `{ params }` |
+| `sections` | Optional: collapsible groups, each `{ id, title, icon?, order? }`                              |
+
+`main` always exists: name it only to give it sections. It holds the parts
+above, and the library's pages show it. Its links to views go between
+`DataLink` and `SessionList`. Every other sidebar shows its title, header and
+links, then "Back to main app" (`experts.shell.backToMain`), which goes to the
+last page with the main sidebar the person was on, or to the chat.
+
+A view's place:
+
+| Key       | Is                                                                                              |
+| --------- | ----------------------------------------------------------------------------------------------- |
+| `nav`     | The sidebars with a link to the page, by id: `{ section?, order? }`; outside the sections without a `section` |
+| `sidebar` | The sidebar its page shows: by default the one `nav` names, or `main`; required when `nav` names several |
+
+- **To open a sidebar from another**, place one of its views in both:
+  `nav: { main: {}, project: {} }` with `sidebar: 'project'`.
+- **Order:** entries go by `order`, sections and the links outside them
+  together; those without one go last, as declared.
+- **Params:** a link keeps the params of the current view's page that its own
+  path names: from `/projects/p_1/runs`, "Home" goes to `/projects/p_1`. A
+  link missing a param is left out, and so is a section without links.
+- **The current page's link is marked.** A page without a link of its own,
+  such as `/projects/:project/runs/:run`, marks the nearest page above it by
+  path: "Runs".
+- **Sections** start closed, and open when the person arrives at one of their
+  pages.
+- **Hiding a link is no permission:** the page's path still opens it.
+
+The provider throws an `Error` naming the sidebar or the view when: two
+sidebars, or two sections of one, share an `id`; a sidebar other than `main`
+has no `title`, or `main` has a `title` or a `header`; a view names a sidebar
+or a section that does not exist, has a place without a `page`, or is in
+several sidebars without a `sidebar`.
 
 ## Main: the chat page
 
@@ -342,12 +438,15 @@ const runsView: ExpertsView = {
 | Key     | Is                                                                                                   |
 | ------- | ---------------------------------------------------------------------------------------------------- |
 | `id`    | Names the view for `openPanel`, `openView` and `viewHref`                                            |
-| `title` | In the side panel's bar and a [view link](#view-links); translate it yourself                        |
+| `title` | In the side panel's bar, a [view link](#view-links) and the sidebars; translate it yourself          |
 | `label` | Optional: names what the view shows with its params, such as a project's name, in the chat's chips   |
-| `icon`  | Optional, in a [view link](#view-links)                                                              |
+| `icon`  | Optional, in a [view link](#view-links) and the sidebars                                             |
+| `badge` | Optional: beside the title in the sidebars, such as a count or "Beta"                                |
 | `path`  | The page's URL from the site's root; required with `page`. `:name` segments are required params      |
 | `panel` | Renders the view in the side panel; gets `{ params }`                                                |
 | `page`  | Renders the view as a page of its own; gets `{ params }`                                             |
+| `ownLayout` | Optional: `true` when `page` draws its own `<PageLayout/>` ([detail pages](navigation.md#detail-pages)) |
+| `nav`, `sidebar` | Optional: its place in the [sidebars](#sidebars-of-your-own)                                |
 | `parse` | Optional: checks the params and returns them, normalized if you like, or `null` to reject them      |
 
 A view has a `panel`, a `page` or both, as two components: the side panel
@@ -369,7 +468,8 @@ query: `{ project: 'p_1', status: 'failed' }` is
 `consent_request` are the library's own and never a view's.
 
 **Checked at startup.** The provider throws an `Error` naming the view when:
-a view has neither `panel` nor `page`; it has a `page` without a `path`; two
+a view has neither `panel` nor `page`; it has a `page` without a `path`, or
+`ownLayout` without a `page`; two
 views share an `id`; a path doesn't start with `/`, has an empty segment
 (`//`, a trailing `/`, or `/` alone) or repeats a param; a path's param is
 reserved; a path takes one of the library's pages (`paths`), a `:param`
@@ -448,7 +548,8 @@ const Delete = () => {
 - **Breadcrumbs** name where the page is, from the top; the last step is the
   page itself. A step with `onSelect` moves inside the app (`openData()`,
   `openMcp()`, `selectSession()` from `useExperts()`); one with `href` is a
-  link; one with both is a link that `onSelect` follows without reloading.
+  link; one with both is a link that `onSelect` follows without reloading, on a
+  plain click.
 - Leave `title` out while the page loads what names it: the header waits, the
   breadcrumbs and the content show.
 - Texts are yours to translate; the breadcrumbs' name for screen readers is
@@ -470,6 +571,8 @@ side by side:
 - **In a section**, for variations of the same content with no path of their
   own, kept in state: the steps per AI client in the "AI assistants" tab.
   There they are smaller and flush with the section.
+
+Tabs or items of a sidebar: [Navigation](navigation.md#tabs).
 
 Don't use tabs for steps in order (show them in sequence), for content the
 person compares (put it side by side) or for a single view (show it on its

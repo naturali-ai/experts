@@ -39,6 +39,8 @@ the handler and renders `<ExpertsApp/>`.
 - [`<ExpertsApp/>`](guides/experts-app.md): the whole app.
 - [The layout and its slots](guides/layout.md): what each slot is for, and
   filling it with your own part or view.
+- [Navigation](guides/navigation.md): what goes in the sidebar, in a sidebar of
+  its own, in tabs or in the side panel.
 - [Compose your own page](guides/compose.md): the provider, the parts and the
   hooks in your layout.
 - [Languages](guides/languages.md): English and Brazilian Portuguese, and your

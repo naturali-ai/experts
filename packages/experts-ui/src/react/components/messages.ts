@@ -89,6 +89,10 @@ export type ShellMessages = {
   notFoundIntro: string;
   /** The not-found page's link to the chat. */
   backToChat: string;
+  /** At the bottom of a sidebar other than the main one. */
+  backToMain: string;
+  /** The name of the main sidebar's links to views, for screen readers. */
+  pages: string;
 };
 
 

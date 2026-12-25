@@ -4,6 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -11,6 +12,12 @@ import {
   type ReactNode,
 } from 'react';
 import { useSessions, type SessionSummary, type UseSessions } from './sessions.js';
+import {
+  compileSidebars,
+  MAIN_SIDEBAR,
+  type CompiledSidebar,
+  type ExpertsSidebar,
+} from './sidebars.js';
 import { useSignIn, type SignedInActor, type UseSignIn } from './useSignIn.js';
 import {
   CASE_PARAM as CASE,
@@ -27,7 +34,8 @@ import {
   type ViewParams,
 } from './views.js';
 
-export type { ExpertsView, ViewParams } from './views.js';
+export type { ExpertsSidebar, ExpertsSidebarSection } from './sidebars.js';
+export type { ExpertsView, ViewParams, ViewPlace } from './views.js';
 
 export type ExpertsProviderProps = {
   /** Where `createExpertsHandler` is mounted. Default `/api/experts`. */
@@ -51,6 +59,11 @@ export type ExpertsProviderProps = {
    * the app's own. Checked when the list changes; a problem throws.
    */
   views?: ExpertsView[];
+  /**
+   * The app's sidebars, which its views take their places in (`nav`,
+   * `sidebar`). Checked with the views; a problem throws.
+   */
+  sidebars?: ExpertsSidebar[];
   /**
    * Where the person buys credits, such as the app's billing page: the
    * credits and the out-of-credits refusal link to it. Default: no link.
@@ -136,6 +149,10 @@ export type ExpertsContextValue = {
   setDetailsOpen: (open: boolean) => void;
   /** The app's views, checked. */
   views: ExpertsView[];
+  /** The current page's sidebar, with its links in order; `main` on the library's pages. */
+  sidebar: CompiledSidebar;
+  /** Goes to the last page with the main sidebar the person was on, or to the chat. */
+  backToMain: () => void;
   /** What the side panel shows; `null` when it is closed. */
   sidePanel: ExpertsSidePanel | null;
   /**
@@ -197,6 +214,7 @@ const readWide = () =>
   typeof window.matchMedia === 'function' ? window.matchMedia(WIDE).matches : true;
 
 const NO_VIEWS: ExpertsView[] = [];
+const NO_SIDEBARS: ExpertsSidebar[] = [];
 
 /**
  * The page `location` (a path and its query) shows: an AI client's request to
@@ -286,6 +304,11 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
   );
   const views = props.views ?? NO_VIEWS;
   const compiled = useMemo<CompiledView[]>(() => compileViews(views, paths), [views, paths]);
+  const ownSidebars = props.sidebars ?? NO_SIDEBARS;
+  const { sidebars, byView } = useMemo(
+    () => compileSidebars(ownSidebars, compiled),
+    [ownSidebars, compiled],
+  );
   const controlled = props.sessionId !== undefined;
   // With `sessionId`, the app's own routes render the chat.
   const unknown = controlled ? 'chat' : 'not-found';
@@ -293,6 +316,9 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
     () => readPage(location, paths, compiled, unknown),
     [location, paths, compiled, unknown],
   );
+  const sidebarId = page.kind === 'view' ? (byView.get(page.viewId) ?? MAIN_SIDEBAR) : MAIN_SIDEBAR;
+  // Compiling always adds `main` and checks the views' sidebars.
+  const sidebar = sidebars.find((item) => item.id === sidebarId)!;
   const sessionId = controlled ? (props.sessionId ?? null) : fromUrl;
   const [query, setQuery] = useState('');
   const [opened, setOpened] = useState<SessionSummary | null>(null);
@@ -364,6 +390,19 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
   const openServices = useCallback(() => goTo(paths.services, {}), [goTo, paths]);
   const openDeleteAccount = useCallback(() => goTo(paths.deleteAccount, {}), [goTo, paths]);
 
+  // Kept per person: the next one to sign in never goes back to another's page.
+  const lastMain = useRef<{ actorId: string; location: string } | null>(null);
+  const returnable =
+    sidebarId === MAIN_SIDEBAR && page.kind !== 'not-found' && page.kind !== 'consent';
+  useEffect(() => {
+    if (actorId && returnable) lastMain.current = { actorId, location };
+  }, [actorId, location, returnable]);
+  const backToMain = useCallback(() => {
+    const last = lastMain.current;
+    if (last && last.actorId === actorId) go(new URL(`${window.location.origin}${last.location}`));
+    else goTo(paths.chat, {});
+  }, [actorId, goTo, paths]);
+
   const asked = useRef<string | null>(null);
   const ask = useCallback(
     (message: string) => {
@@ -423,6 +462,8 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       detailsOpen,
       setDetailsOpen,
       views: compiled,
+      sidebar,
+      backToMain,
       sidePanel,
       openPanel,
       closePanel,
@@ -435,6 +476,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
     [
       ask,
       auth,
+      backToMain,
       basePath,
       buyCreditsUrl,
       closePanel,
@@ -455,6 +497,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       sessionId,
       sessionOpened,
       sessions,
+      sidebar,
       sidePanel,
       takeAsked,
       turnEnded,

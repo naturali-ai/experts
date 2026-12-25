@@ -30,6 +30,12 @@ export const ChevronIcon = () => (
   </svg>
 );
 
+export const BackIcon = () => (
+  <svg {...base}>
+    <path d="M20 12H4M10 6l-6 6 6 6" />
+  </svg>
+);
+
 export const LogoutIcon = () => (
   <svg {...base}>
     <path d="M14 4H5v16h9M10 12h10M16.5 8.5 20 12l-3.5 3.5" />

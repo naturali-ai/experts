@@ -28,9 +28,12 @@ export {
   type ExpertsPage,
   type ExpertsPaths,
   type ExpertsProviderProps,
+  type ExpertsSidebar,
+  type ExpertsSidebarSection,
   type ExpertsSidePanel,
   type ExpertsView,
   type ViewParams,
+  type ViewPlace,
 } from './ExpertsProvider.js';
 export type { ExpertsError } from './api.js';
 export type { MessageCitation } from '../shared/citations.js';

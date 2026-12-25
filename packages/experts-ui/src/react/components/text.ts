@@ -109,6 +109,8 @@ export const shellText = ({ t, locale }: Catalog): ShellMessages => {
     notFound: t('experts.shell.notFound'),
     notFoundIntro: t('experts.shell.notFoundIntro'),
     backToChat: t('experts.shell.backToChat'),
+    backToMain: t('experts.shell.backToMain'),
+    pages: t('experts.shell.pages'),
   };
 };
 

@@ -11,6 +11,7 @@ From `@naturali/experts-ui/react`, with `@naturali/experts-ui/styles.css`.
 | `locale`, `initialLocale`, `locales`, `onLocaleChange`, `messages` | [Languages](../guides/languages.md)                              |
 | `components`                                                       | Replaces or removes parts ([slots](../guides/layout.md))         |
 | `views`                                                            | The app's views ([views](../guides/layout.md#views))             |
+| `sidebars`                                                         | The app's sidebars ([sidebars](../guides/layout.md#sidebars-of-your-own)) |
 | `paths`                                                            | Where each page lives ([paths](../guides/experts-app.md#paths))  |
 | `buyCreditsUrl`                                                    | Where a person buys credits ([Credits](../guides/credits.md))    |
 | `className`                                                        |                                                                  |
@@ -33,6 +34,8 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | Component                   | Is                                                                                                                                                        |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `<AppShell/>`               | The sidebar as `left`, main as `children`, and `brand` for the narrow bar                                                                                 |
+| `<Sidebar/>`                | The current page's sidebar: `children` on `main`, one of `sidebars` otherwise; `footer` at the bottom of every one |
+| `<SidebarNav/>`             | The links to the views placed in the current page's sidebar                                                                                               |
 | `<Brand/>`                  | The product name                                                                                                                                          |
 | `<SignInPage/>`             | The brand above the centered `<SignIn/>` card                                                                                                             |
 | `<SessionActions/>`         | New conversation and the session search                                                                                                                   |
@@ -55,7 +58,7 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<LinkedAccounts/>`         | The "Accounts" tab: linking, reconnecting and unlinking accounts at other providers                                                                       |
 | `<ConnectedServices/>`      | The "Services" tab: connecting and disconnecting the person's account at services                                                                         |
 | `<DeleteAccountLink/>`, `<DeleteAccount/>` | "Delete account", and the page confirming it                                                                                               |
-| `<ViewPage/>`               | The page of the view the URL names, under its title; nothing on any other page ([view pages](../guides/experts-app.md#view-pages))         |
+| `<ViewPage/>`               | The page of the view the URL names, under its title or in its `ownLayout`; nothing on any other page ([view pages](../guides/experts-app.md#view-pages))         |
 | `<NotFound/>`               | "Page not found", with a link back to the chat                                                                                            |
 | `<McpConsent/>`             | The card where a person allows an AI client, with a checkbox per profile it may reach; `navigate` takes the URL to go to                                |
 | `<McpConsentPage/>`         | The brand above `<McpConsent/>`                                                                                                                           |

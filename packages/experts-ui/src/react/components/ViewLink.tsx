@@ -1,9 +1,10 @@
 'use client';
 
-import { Fragment, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
+import { Fragment, useSyncExternalStore, type ReactNode } from 'react';
 import { useOptionalExperts } from '../hooks.js';
 import { matchViewUrl, splitMessage } from '../messageLinks.js';
 import { viewLabel, type CompiledView } from '../views.js';
+import { plainClick } from './plainClick.js';
 
 const subscribeNothing = () => () => {};
 
@@ -15,15 +16,6 @@ export const useMounted = () =>
     () => true,
     () => false,
   );
-
-// A plain left click, which the app handles; any other click is the browser's.
-const plainClick = (event: MouseEvent) =>
-  !event.defaultPrevented &&
-  event.button === 0 &&
-  !event.metaKey &&
-  !event.ctrlKey &&
-  !event.shiftKey &&
-  !event.altKey;
 
 export type ViewLinkProps = {
   /** An absolute URL, as the message wrote it. */

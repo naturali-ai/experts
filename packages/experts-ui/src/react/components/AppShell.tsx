@@ -19,15 +19,16 @@ export type AppShellProps = {
 
 /**
  * The sidebar and main, filling the viewport. On narrow screens the sidebar
- * becomes a drawer, which closes when another session is selected.
+ * becomes a drawer, which closes when the person goes to another page or
+ * session.
  */
 export const AppShell = (props: AppShellProps) => {
   const text = useShellText(props.messages);
   const experts = useOptionalExperts();
-  const sessionId = experts?.sessionId ?? null;
-  // The drawer is open for the session it was opened on.
-  const [drawer, setDrawer] = useState<{ sessionId: string | null } | null>(null);
-  const open = drawer !== null && drawer.sessionId === sessionId;
+  const place = JSON.stringify([experts?.sessionId ?? null, experts?.page ?? null]);
+  // The drawer is open for the page and session it was opened on.
+  const [drawer, setDrawer] = useState<string | null>(null);
+  const open = drawer === place;
   const className = ['experts-shell', props.className].filter(Boolean).join(' ');
 
   return (
@@ -39,7 +40,7 @@ export const AppShell = (props: AppShellProps) => {
             className="experts-icon-button"
             aria-label={open ? text.close : text.openMenu}
             aria-expanded={open}
-            onClick={() => setDrawer(open ? null : { sessionId })}
+            onClick={() => setDrawer(open ? null : place)}
           >
             {open ? <CloseIcon /> : <MenuIcon />}
           </button>

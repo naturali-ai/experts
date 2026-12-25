@@ -1,5 +1,7 @@
 export { ExpertsApp, type ExpertsAppComponents, type ExpertsAppProps } from './ExpertsApp.js';
 export { AppShell, type AppShellProps } from './AppShell.js';
+export { Sidebar, type SidebarProps } from './Sidebar.js';
+export { SidebarNav, type SidebarNavProps } from './SidebarNav.js';
 export { Brand } from './Brand.js';
 export { SessionActions, type SessionActionsProps } from './SessionActions.js';
 export { SessionList, type SessionListProps } from './SessionList.js';

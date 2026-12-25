@@ -2,13 +2,14 @@
 
 import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import type { ShellMessages } from './messages.js';
+import { plainClick } from './plainClick.js';
 import { useShellText } from './strings.js';
 
 /** One step of a page's breadcrumbs; the last one is the page itself. */
 export type Breadcrumb = {
   label: ReactNode;
-  /** A link to a page of another app, or one that reloads. */
-  href?: string;
+  /** A link to a page of another app, or a view's `viewHref()`; `null` is no link. */
+  href?: string | null;
   /** Goes there inside the app, such as `openData()` from `useExperts()`. */
   onSelect?: () => void;
 };
@@ -41,6 +42,7 @@ const Step = (props: { step: Breadcrumb; current: boolean }) => {
         onClick={
           step.onSelect
             ? (event) => {
+                if (!plainClick(event)) return;
                 event.preventDefault();
                 step.onSelect?.();
               }
