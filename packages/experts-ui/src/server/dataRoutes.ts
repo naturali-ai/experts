@@ -1,5 +1,11 @@
-import type { InputWrite, PlaybookView } from '../shared/cases.js';
+import type {
+  CaseSummary,
+  InputWrite,
+  PlaybookView,
+  SessionCaseTarget,
+} from '../shared/cases.js';
 import type { Cases } from './cases.js';
+import type { ChatSession } from './chat.js';
 import {
   caseView,
   isDecision,
@@ -87,6 +93,12 @@ export const createDataRoutes = (args: {
   cases: Cases;
   expert: () => Promise<ExpertIds | null>;
   withActor: (request: Request, run: (actor: Actor) => Promise<Response>) => Promise<Response>;
+  /** Runs with the person's session `sessionId` of the Expert's chat. */
+  withSession: (
+    request: Request,
+    sessionId: string,
+    run: (session: ChatSession, actor: Actor) => Promise<Response>,
+  ) => Promise<Response>;
 }): Record<string, Partial<Record<string, Serve>>> => {
   let playbooks: { at: number; value: Promise<Outcome<PlaybookView[]> | null> } | null = null;
   const definitions = new Map<string, Promise<Outcome<Definition>>>();
@@ -183,7 +195,62 @@ export const createDataRoutes = (args: {
     return caseResponse({ data: read.value.data, definition: layout });
   };
 
+  // Without naturali's own answer: the case that moved last since the
+  // conversation started, or else the entry playbook's, which an Expert opens
+  // before anything else.
+  const inferredCase = async (
+    actor: Actor,
+    session: ChatSession,
+    playbooks: PlaybookView[],
+  ): Promise<Outcome<CaseSummary | null>> => {
+    const pages = await Promise.all(
+      playbooks.map((playbook) => args.cases.list(actor, playbook.id, null)),
+    );
+    const cases: CaseSummary[] = [];
+    for (const page of pages) {
+      if (!page.ok) return page;
+      cases.push(...page.value.items);
+    }
+    const since = Date.parse(session.createdAt ?? '');
+    const moved = (item: CaseSummary) => Date.parse(item.updated_at ?? '');
+    const [latest] = cases
+      .filter((item) => moved(item) >= since)
+      .sort((a, b) => moved(b) - moved(a));
+    const entry = playbooks.find((playbook) => playbook.entry && playbook.per_actor);
+    return {
+      ok: true,
+      value: latest ?? cases.find((item) => item.playbook_id === entry?.id) ?? null,
+    };
+  };
+
+  const sessionCase = async (
+    actor: Actor,
+    session: ChatSession,
+  ): Promise<SessionCaseTarget | null | Response> => {
+    if (session.caseId === null) return null;
+    const read = await expertPlaybooks();
+    if (!read || !read.ok) return unavailable();
+    if (session.caseId === undefined) {
+      const found = await inferredCase(actor, session, read.value);
+      if (!found.ok) return relay(found.refusal);
+      return found.value && { playbook_id: found.value.playbook_id, case_id: found.value.id };
+    }
+    const found = await args.cases.get(actor, session.caseId);
+    if (!found.ok) return found.refusal.status === 404 ? null : relay(found.refusal);
+    const { playbookId } = found.value;
+    return read.value.some((playbook) => playbook.id === playbookId)
+      ? { playbook_id: playbookId, case_id: session.caseId }
+      : null;
+  };
+
   return {
+    'chat/sessions/:sessionId/case': {
+      GET: (request, params) =>
+        args.withSession(request, params.sessionId ?? '', async (session, actor) => {
+          const found = await sessionCase(actor, session);
+          return found instanceof Response ? found : json({ status: 200, body: { case: found } });
+        }),
+    },
     'data/playbooks': {
       GET: (request) =>
         args.withActor(request, async () => {

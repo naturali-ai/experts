@@ -589,6 +589,11 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       cases: createCases({ projectId: config.projectId }),
       expert,
       withActor,
+      withSession: (request, sessionId, run) =>
+        withChat(request, async (chat, actor) => {
+          const session = await chatSession(chat, actor, sessionId);
+          return session instanceof Response ? session : run(session, actor);
+        }),
     }),
     ...(accountProviders.length ? accounts.routes : {}),
     ...createCreditRoutes({ projectId: config.projectId, expert, withActor }),

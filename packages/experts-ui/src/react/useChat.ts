@@ -25,8 +25,10 @@ export type UseChatOptions = {
   sessionId?: string | null;
   /** Called with each session the chat opens, before its first answer streams. */
   onSessionOpened?: (session: SessionSummary) => void;
+  /** Called when a message is sent to a session, which starts a turn. */
+  onTurnStarted?: (sessionId: string) => void;
   /** Called when a message's turn ends, answered, failed or refused. */
-  onTurnEnded?: () => void;
+  onTurnEnded?: (sessionId: string) => void;
 };
 
 export type UseChat = {
@@ -221,6 +223,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
         ],
         reply: '',
       }));
+      callbacks.current.onTurnStarted?.(id);
       let streamed = '';
       let failure: ExpertsError | null = null;
       const result = await streamExperts({
@@ -261,7 +264,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
         pending: false,
         error: ended ?? current.error,
       }));
-      callbacks.current.onTurnEnded?.();
+      callbacks.current.onTurnEnded?.(id);
       return failure === null;
     },
     [adopt, basePath, loadHistory, open, patch, view.key, view.sessionId],

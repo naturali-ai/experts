@@ -78,6 +78,7 @@ export default function Page() {
 | `usePlaybooks()`                  | The Expert's playbooks                                           |
 | `useCases(id)`                    | The person's cases in one playbook                               |
 | `useCase({ playbookId, caseId })` | One case; `write`s answers, `confirm`s a decision node           |
+| `useSessionCase()`                | The case the Expert is working on in the open session            |
 | `useOpenCase()`                   | Opens a case and shows it                                        |
 | `useMcp()`                        | The Expert's MCP server; disconnects a client                    |
 | `useMcpConsent()`                 | The request on `?consent_request=`; approves or denies it        |

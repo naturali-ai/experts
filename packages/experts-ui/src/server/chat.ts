@@ -10,6 +10,8 @@ export type ChatSession = {
   status: 'open' | 'closed' | 'expired';
   createdAt: string | null;
   lastActivityAt: string | null;
+  /** The case it works on; `undefined` when naturali does not say. */
+  caseId: string | null | undefined;
 };
 
 type MessageText = { id: string; role: 'user' | 'assistant'; content: string };
@@ -47,6 +49,10 @@ const readSession = (data: unknown): ChatSession | null => {
     status: isStatus(data.status) ? data.status : 'open',
     createdAt: readTime(data.created_at),
     lastActivityAt: readTime(data.last_activity_at),
+    caseId:
+      typeof data.playbook_case_id === 'string' || data.playbook_case_id === null
+        ? data.playbook_case_id
+        : undefined,
   };
 };
 

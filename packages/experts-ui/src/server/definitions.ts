@@ -25,10 +25,13 @@ type DefinitionInput = {
   title: string | null;
   description: string | null;
   type: string | null;
+  format: string | null;
   options: Record<string, string | null> | null;
   minimum: number | null;
   maximum: number | null;
   pattern: string | null;
+  /** `conditional` is an expression naturali resolves for each case. */
+  required: boolean | 'conditional';
   /** Filled by a person (`source: manual`, the default), not read from a node or the case. */
   manual: boolean;
 };
@@ -82,10 +85,12 @@ const readInput = (value: unknown): DefinitionInput | null => {
     title: text(schema.title),
     description: text(value.description),
     type: text(schema.type),
+    format: text(schema.format),
     options: readOptions(schema),
     minimum: number(schema.minimum),
     maximum: number(schema.maximum),
     pattern: text(schema.pattern),
+    required: isRecord(value.required) ? 'conditional' : value.required === true,
     manual: value.source === undefined || value.source === 'manual',
   };
 };
@@ -191,11 +196,15 @@ const STATES = new Set<string>([
 const outputOf = (node: Record<string, unknown>): unknown =>
   isRecord(node.output) ? node.output.value : null;
 
+const names = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : [];
+
 const fieldsOf = (definition: DefinitionNode, node: Record<string, unknown>): CaseField[] => {
   const read = new Map<string, Record<string, unknown>>();
   for (const input of Array.isArray(node.inputs) ? node.inputs : []) {
     if (isRecord(input) && typeof input.name === 'string') read.set(input.name, input);
   }
+  const missing = new Set(names(node.missing));
   return definition.inputs.map((input) => {
     const current = read.get(input.name);
     const revision = current ? number(current.revision) : null;
@@ -204,19 +213,22 @@ const fieldsOf = (definition: DefinitionNode, node: Record<string, unknown>): Ca
       title: input.title,
       description: input.description,
       type: input.type,
+      format: input.format,
       options: input.options,
       minimum: input.minimum,
       maximum: input.maximum,
       pattern: input.pattern,
+      // An expression that does not ask for the input leaves it out of `missing`.
+      required:
+        input.required === true ||
+        missing.has(input.name) ||
+        (input.required === 'conditional' && (current?.value ?? null) !== null),
       editable: editable(definition.kind, input),
       value: current?.value ?? null,
       revision: revision !== null && Number.isInteger(revision) ? revision : null,
     };
   });
 };
-
-const names = (value: unknown): string[] =>
-  Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : [];
 
 const AWAITING = new Set(['ready', 'stale']);
 

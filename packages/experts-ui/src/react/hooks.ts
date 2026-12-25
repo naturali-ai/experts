@@ -42,11 +42,13 @@ export {
   useCases,
   useOpenCase,
   usePlaybooks,
+  useSessionCase,
   type ReadStatus,
   type UseCase,
   type UseCases,
   type UseOpenCase,
   type UsePlaybooks,
+  type UseSessionCase,
 } from './data.js';
 export { useMcp, type UseMcp } from './mcp.js';
 export { useCredits, type UseCredits } from './credits.js';

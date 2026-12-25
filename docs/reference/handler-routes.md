@@ -37,11 +37,17 @@ Each called as the signed-in person.
 | `POST /chat/sessions`               | Opens a session, named by an optional `{ name }`: `{ session }`                              |
 | `GET /chat/sessions/{id}/messages`  | The history: `{ messages: [{ id, role, content, citations? }] }`                             |
 | `POST /chat/sessions/{id}/messages` | Posts `{ message }` and streams the answer (`text/event-stream`)                    |
+| `GET /chat/sessions/{id}/case`      | The case the Expert is working on: `{ case: { playbook_id, case_id } }`, or `null`  |
 
 A session is `{ id, name, status, created_at, last_activity_at }`; a name is
 kept on one line and cut at 80 characters. The stream sends `text` events
 (`{ text }`, each step's text as it ends), then `done` (`{ status }`) or
 `error` (`{ error: { code, message } }`).
+
+The case is the session's `playbook_case_id`. Where naturali does not answer
+that field, it is the person's case that changed last since the conversation
+started, else their case in the entry playbook: a case the Expert opened again
+and has not written yet can be missed.
 
 `citations`, on an answer that quotes its sources, lists
 `{ start, end, quote, source_name, page, page_end }`: `start` and `end` are
@@ -69,9 +75,10 @@ Expert's, or a case of another playbook, is `404`.
 - A case's `nodes` follow its version, each `{ id, title, kind, state, final,
 missing, fields, output, presentation, upstream, decision_id,
 decision_expired }`.
-- A field is `{ name, value, revision, title, type, options, minimum, maximum,
-pattern, editable }`. `editable` marks a collect node's manual input of a
-  type the page draws; the inputs route writes nothing else.
+- A field is `{ name, value, revision, title, type, format, options, minimum,
+maximum, pattern, required, editable }`. `required` says the case needs the
+  answer; `editable` marks a collect node's manual input of a type the page
+  draws, and the inputs route writes nothing else.
 
 | Error                                | When                                                                                      |
 | ------------------------------------ | ----------------------------------------------------------------------------------------- |

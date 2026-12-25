@@ -65,6 +65,8 @@ export type CaseField = {
   description: string | null;
   /** The input schema's `type`. */
   type: string | null;
+  /** The schema's `format`; a `date` is picked on a calendar. */
+  format: string | null;
   /**
    * The values the schema allows (`enum`, or the `const` of each `oneOf` or
    * `anyOf`, of the input or its `items`), each with its `title` or `null`.
@@ -74,12 +76,17 @@ export type CaseField = {
   minimum: number | null;
   maximum: number | null;
   pattern: string | null;
+  /** Its node cannot run without it, in this case as it stands. */
+  required: boolean;
   /** The person answers it on this page: a collect node's manual input of a type it draws. */
   editable: boolean;
   value: unknown;
   /** The revision read, sent back with a write; `null` while unset. */
   revision: number | null;
 };
+
+/** The case a conversation is working on: what `GET chat/sessions/{id}/case` answers. */
+export type SessionCaseTarget = { playbook_id: string; case_id: string };
 
 /** One answer to write, on the revision read. */
 export type InputWrite = {

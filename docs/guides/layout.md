@@ -349,21 +349,47 @@ button says "Source".
 
 ### `SessionDetails`
 
-Facts about the open conversation, in a column of fixed width under the
-header, to the right of the chat. The header's details button shows and
-hides it. Until the person chooses, it shows where it fits beside the chat
-(1100px wide and up) and stays closed on narrower screens. It hides while the
-side panel is open.
+What the open conversation is about, in a column of fixed width under the
+header, to the right of the chat: the case the Expert is working on, for the
+person to follow and fill. The header's details button shows and hides it.
+Until the person chooses, it shows where it fits beside the chat (1100px wide
+and up) and stays closed on narrower screens. It hides while the side panel is
+open.
 
-- **Default:** the conversation's name, status, when it started and its last
-  activity.
-- **Use it** for what describes the open conversation: its case, its status
-  in your system. Read `session` and `sessionId` from `useExperts()`. The
-  default takes `children`, rendered below its own details.
+- **Default:** [the case](#the-case-beside-the-chat), then the conversation's
+  name, status, when it started and its last activity, folded. Without a case,
+  those facts alone.
+- **Use it** to add what describes the open conversation, such as its status
+  in your system. The default takes `children`, rendered below its own details.
+  To replace it, read the case from [`useSessionCase()`](../reference/hooks.md#data),
+  and render `<SessionCase/>` to keep the default's.
 - **Do not** put content the person works with here, such as a chart or a
   document: that is a [view](#views).
 - **`null`** leaves the details and their button out.
 - **Width:** `--experts-details-width` ([Theme](theme.md)).
+
+#### The case beside the chat
+
+The chat and the case are two ways to give the same answers. The person writes
+"I started in March and earn 4,000", and the Expert fills the fields; or they
+fill the fields, and the Expert reads them on its next turn.
+
+- **It follows the Expert.** While the Expert answers, and when it ends, the
+  case is read again; when it moves to another playbook, so does this column.
+- **It opens the next 4 answers needed**, whatever the playbook's size. The
+  step's other fields, the steps done and the steps to go are folded.
+- **Each answer is saved as the person leaves the field**, or picks an option,
+  without a turn. Whoever answered a field last is never overwritten unseen:
+  the person sees the answer that counts now.
+- **"Continue"** shows from the first answer saved. It sends a message naming
+  what was answered, so the Expert goes on. Writing in the chat does the same.
+- **Decisions, failed steps and final results** show open, above what is
+  folded.
+
+A field takes a label from its schema's `title`, a hint from the input's
+`description`, a list from its `enum` or `oneOf`, and a calendar from
+`format: date`: write them in the playbook. A field of a type with no editor
+says to answer it in the conversation.
 
 ### `SidePanel`
 
