@@ -141,6 +141,14 @@ const isWorking = (node: CaseView['nodes'][number]) =>
   (node.state === 'ready' &&
     (node.kind === 'execute' || (node.kind === 'decision' && !node.decision_id)));
 
+type WriteCounts = Map<string, { started: number; ended: number }>;
+
+const writesOf = (counts: WriteCounts, key: string) => {
+  const count = counts.get(key) ?? { started: 0, ended: 0 };
+  counts.set(key, count);
+  return count;
+};
+
 /**
  * One of the person's cases, laid out by its playbook version; `null` reads
  * none. It is read again while a node is working, so a result shows once it is
@@ -157,7 +165,8 @@ export const useCase = (args: { playbookId: string; caseId: string } | null): Us
   const [writing, setWriting] = useState(0);
   // Writes go one at a time; a read that overlaps one could miss it, and is dropped.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const writes = useRef({ started: 0, ended: 0 });
+  // Counted by case: a write to the one just left drops no read of this one.
+  const writes = useRef<WriteCounts>(new Map());
   // Kept by key, so another case or actor never shows this one's refusal or count.
   const [refused, setRefused] = useState<{ key: string; error: ExpertsError } | null>(null);
   const [polled, setPolled] = useState<{ key: string; count: number } | null>(null);
@@ -171,10 +180,10 @@ export const useCase = (args: { playbookId: string; caseId: string } | null): Us
   const load = useCallback(
     async (at: string, written?: true) => {
       if (!path) return;
-      const { started, ended } = writes.current;
+      const { started, ended } = writesOf(writes.current, at);
       const result = await callExperts<{ case: CaseView }>({ basePath, path, method: 'GET' });
       if (live.current !== at) return;
-      const overlaps = started !== ended || writes.current.started !== started;
+      const overlaps = started !== ended || writesOf(writes.current, at).started !== started;
       if (!written && overlaps) return;
       setState((current) => {
         if (result.ok) return { key: at, status: 'ready', case: result.data.case, error: null };
@@ -224,11 +233,12 @@ export const useCase = (args: { playbookId: string; caseId: string } | null): Us
         if (result.error.code === 'PLAYBOOK_INPUT_CONFLICT') await load(key, true);
         return result.error;
       };
-      writes.current.started += 1;
-      setWriting((count) => count + 1);
+      const count = writesOf(writes.current, key);
+      count.started += 1;
+      setWriting((pending) => pending + 1);
       const done = queue.current.then(run).finally(() => {
-        writes.current.ended += 1;
-        setWriting((count) => count - 1);
+        count.ended += 1;
+        setWriting((pending) => pending - 1);
       });
       queue.current = done.catch(() => undefined);
       return done;
@@ -266,9 +276,27 @@ export const useCase = (args: { playbookId: string; caseId: string } | null): Us
   };
 };
 
-export type UseSessionCase = UseCase & {
-  /** The playbook the Expert is working on; `null` while there is none. */
+/** A case of the open conversation. */
+export type SessionCaseRef = {
+  id: string;
+  /** `null` until the Expert's playbooks are read. */
   playbook: PlaybookView | null;
+  subject: string | null;
+};
+
+type SessionCaseItem = Pick<CaseSummary, 'id' | 'playbook_id' | 'subject'>;
+
+export type UseSessionCase = UseCase & {
+  /** The playbook of the case shown; `null` while there is none. */
+  playbook: PlaybookView | null;
+  /** The conversation's cases, in the order they were opened. */
+  cases: SessionCaseRef[];
+  /** The case the Expert is working on: the one shown, unless the person chose another or was answering. */
+  expertCase: SessionCaseRef | null;
+  /** Shows a case of the conversation until the Expert moves to another; the Expert's own follows it again. */
+  select: (caseId: string) => void;
+  /** While `true`, the Expert moving on does not change the case shown. */
+  hold: (answering: boolean) => void;
 };
 
 const TURN_POLL_MS = 3000;
@@ -277,6 +305,7 @@ const TURN_POLL_MS = 3000;
  * The case the open conversation is working on, and its playbook: read again
  * while the Expert answers and when the answer ends, so it follows the Expert
  * into another playbook. `ready` with no `case` is a conversation without one.
+ * What `select` and `hold` keep on screen is this call's own.
  */
 export const useSessionCase = (): UseSessionCase => {
   const { basePath, auth, sessionId, turns, turnRunning } = useExperts();
@@ -285,17 +314,27 @@ export const useSessionCase = (): UseSessionCase => {
   const [found, setFound] = useState<{
     key: string;
     target: SessionCaseTarget | null;
+    /** The case kept on screen while the Expert is on another. */
+    kept: SessionCaseTarget | null;
     error: ExpertsError | null;
   } | null>(null);
-  const shown = found && found.key === key ? found : null;
-  const playbookId = shown?.target?.playbook_id ?? null;
-  const caseId = shown?.target?.case_id ?? null;
+  const [listed, setListed] = useState<{ key: string; cases: SessionCaseItem[] } | null>(null);
+  const at = found && found.key === key ? found : null;
+  const target = at?.target ?? null;
+  const shown = at?.kept ?? target;
+  const playbookId = shown?.playbook_id ?? null;
+  const caseId = shown?.case_id ?? null;
+  const targetId = target?.case_id ?? null;
   const playbooks = usePlaybooks();
   const read = useCase(playbookId && caseId ? { playbookId, caseId } : null);
 
-  const current = useRef({ caseId, refresh: read.refresh });
+  const answering = useRef(false);
+  const hold = useCallback((on: boolean) => {
+    answering.current = on;
+  }, []);
+  const refresh = useRef(read.refresh);
   useEffect(() => {
-    current.current = { caseId, refresh: read.refresh };
+    refresh.current = read.refresh;
   });
 
   useEffect(() => {
@@ -310,14 +349,28 @@ export const useSessionCase = (): UseSessionCase => {
       });
       if (!live) return;
       if (result.ok) {
-        const target = result.data.case;
-        // Another case is read by `useCase` itself.
-        if (target && target.case_id === current.current.caseId) void current.current.refresh();
-        setFound({ key, target, error: null });
+        const next = result.data.case;
+        const held = answering.current;
+        setFound((last) => {
+          const before = last?.key === key ? last : null;
+          const moved = before?.target?.case_id !== next?.case_id;
+          const onScreen = before && (before.kept ?? before.target);
+          const kept = !moved ? before?.kept : held ? onScreen : null;
+          return {
+            key,
+            target: next,
+            kept: kept && kept.case_id !== next?.case_id ? kept : null,
+            error: null,
+          };
+        });
+        // A case that comes on screen now is read by `useCase` itself.
+        void refresh.current();
       } else {
         // A failed re-read keeps the case already shown.
         setFound((last) =>
-          last?.key === key && last.target ? last : { key, target: null, error: result.error },
+          last?.key === key && last.target
+            ? last
+            : { key, target: null, kept: null, error: result.error },
         );
       }
       if (turnRunning) timer = setTimeout(() => void locate(), TURN_POLL_MS);
@@ -329,11 +382,73 @@ export const useSessionCase = (): UseSessionCase => {
     };
   }, [basePath, key, sessionId, turnRunning, turns]);
 
-  const playbook = playbooks.playbooks.find((item) => item.id === playbookId) ?? null;
-  if (caseId) return { ...read, playbook };
-  const error = shown?.error ?? null;
-  const status = error ? 'unavailable' : key && !shown ? 'loading' : 'ready';
-  return { ...read, status, case: null, error, playbook: null };
+  // Listed again as the Expert moves and when a turn ends. A case once listed
+  // stays, such as one the Expert only opened.
+  useEffect(() => {
+    if (!key || !sessionId || !targetId) return;
+    let live = true;
+    void callExperts<{ cases: CaseSummary[] }>({
+      basePath,
+      path: `chat/sessions/${encodeURIComponent(sessionId)}/cases`,
+      method: 'GET',
+    }).then((result) => {
+      if (!live || !result.ok) return;
+      setListed((last) => {
+        const { cases } = result.data;
+        const known = last?.key === key ? last.cases : [];
+        const newer = new Map(cases.map((item) => [item.id, item]));
+        return {
+          key,
+          cases: [
+            ...known.map((item) => newer.get(item.id) ?? item),
+            ...cases.filter((item) => !known.some((other) => other.id === item.id)),
+          ],
+        };
+      });
+    });
+    return () => {
+      live = false;
+    };
+  }, [basePath, key, sessionId, targetId, turns]);
+
+  const items = listed && listed.key === key ? listed.cases : [];
+  const refOf = (item: SessionCaseItem): SessionCaseRef => ({
+    id: item.id,
+    playbook: playbooks.playbooks.find((playbook) => playbook.id === item.playbook_id) ?? null,
+    subject: item.subject,
+  });
+  const refAt = (place: SessionCaseTarget) =>
+    refOf(
+      items.find((item) => item.id === place.case_id) ?? {
+        id: place.case_id,
+        playbook_id: place.playbook_id,
+        subject: null,
+      },
+    );
+  const cases = items.map(refOf);
+  for (const place of [target, shown]) {
+    if (place && !cases.some((item) => item.id === place.case_id)) cases.push(refAt(place));
+  }
+
+  const select = (id: string) => {
+    const item = items.find((other) => other.id === id);
+    setFound((last) => {
+      if (!last || last.key !== key) return last;
+      if (last.target?.case_id === id) return { ...last, kept: null };
+      return item ? { ...last, kept: { playbook_id: item.playbook_id, case_id: id } } : last;
+    });
+  };
+
+  const own = {
+    cases,
+    expertCase: target ? refAt(target) : null,
+    select,
+    hold,
+  };
+  if (shown) return { ...read, ...own, playbook: refAt(shown).playbook };
+  const error = at?.error ?? null;
+  const status = error ? 'unavailable' : key && !at ? 'loading' : 'ready';
+  return { ...read, ...own, status, case: null, error, playbook: null };
 };
 
 export type UseOpenCase = {

@@ -47,6 +47,8 @@ const caseOf = (id: string, playbook: string, nodes: CaseView['nodes']): CaseVie
 
 let cases: Record<string, CaseView>;
 let at: string | null;
+/** The cases changed since the conversation started. */
+let moved: string[];
 let sent: string[];
 let writes: { name: string; value: unknown; expected_revision: number | null }[];
 let refusal: { status: number; code: string } | null;
@@ -94,6 +96,7 @@ beforeEach(() => {
     case_2: caseOf('case_2', 'pbk_2', [collect('period', [field('first_day')])]),
   };
   at = 'case_1';
+  moved = ['case_1'];
   sent = [];
   writes = [];
   refusal = null;
@@ -122,6 +125,9 @@ beforeEach(() => {
         return Response.json({
           case: at && { playbook_id: cases[at]!.playbook_id, case_id: at },
         });
+      }
+      if (path === 'chat/sessions/sess_1/cases') {
+        return Response.json({ cases: moved.map((id) => ({ ...cases[id]!, nodes: undefined })) });
       }
       if (path === 'chat/sessions/sess_1/messages') {
         if (init?.method !== 'POST') return Response.json({ messages: [] });
@@ -153,7 +159,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const panel = () => screen.findByRole('region', { name: 'Severance' });
+const panel = async () => {
+  await screen.findByText(/^\d+ of 31 answers$/);
+  return screen.getByRole('region', { name: 'Severance' });
+};
 const say = async (user: ReturnType<typeof userEvent.setup>, message: string) => {
   await user.type(screen.getByPlaceholderText('Write a message'), `${message}{Enter}`);
 };
@@ -225,6 +234,93 @@ describe('the case beside the chat', () => {
     await say(user, 'And my vacation?');
     const other = await screen.findByRole('region', { name: 'Vacation' });
     expect(within(other).getByLabelText('First day')).toBeTruthy();
+  });
+
+  const toVacation = () => {
+    at = 'case_2';
+    moved = ['case_1', 'case_2'];
+  };
+
+  it('stays on the case the person is answering when the Expert moves, and says so', async () => {
+    const user = userEvent.setup();
+    render(<ExpertsApp />);
+    const side = await panel();
+    let finish = () => {};
+    holdTurn = new Promise((resolve) => {
+      finish = resolve;
+    });
+    await say(user, 'And my vacation?');
+    await user.type(within(side).getByLabelText('Field 1'), 'half');
+    toVacation();
+    finish();
+    await screen.findByText('The expert is on Vacation now.');
+    expect((screen.getByLabelText('Field 1') as HTMLInputElement).value).toBe('half');
+    expect(writes).toEqual([]);
+
+    // Going there saves what was typed, in the case it was typed in.
+    await user.click(screen.getByRole('button', { name: 'Go there' }));
+    expect(await screen.findByLabelText('First day')).toBeTruthy();
+    expect(writes).toEqual([
+      { node_id: 'contract', name: 'field_1', value: 'half', expected_revision: null },
+    ]);
+    expect(cases.case_1!.nodes[0]!.fields[0]!.value).toBe('half');
+    expect(screen.queryByText('The expert is on Vacation now.')).toBeNull();
+
+    await user.click(await screen.findByRole('button', { name: 'Continue' }));
+    await waitFor(() =>
+      expect(sent.at(-1)).toBe(
+        'I answered beside the chat: Field 1 (Severance). Let’s continue.',
+      ),
+    );
+  });
+
+  it('follows the Expert once the person has left the fields', async () => {
+    const user = userEvent.setup();
+    render(<ExpertsApp />);
+    const side = await panel();
+    await user.type(within(side).getByLabelText('Field 1'), 'one{Enter}');
+    await within(side).findByText('1 answer saved');
+    onTurn = toVacation;
+    await user.click(within(side).getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByLabelText('First day')).toBeTruthy();
+    expect(screen.queryByText(/The expert is on/)).toBeNull();
+  });
+
+  it('lets the person go back to another case of the conversation, until the Expert moves', async () => {
+    const user = userEvent.setup();
+    render(<ExpertsApp />);
+    await panel();
+    expect(screen.queryByRole('button', { name: /This conversation/ })).toBeNull();
+    onTurn = toVacation;
+    await say(user, 'And my vacation?');
+    await screen.findByLabelText('First day');
+
+    const open = () => user.click(screen.getByRole('button', { name: 'This conversation (2)' }));
+    await screen.findByRole('button', { name: 'This conversation (2)' });
+    await open();
+    expect(screen.getByRole('button', { name: /^Vacation/, current: true }).textContent).toContain(
+      'the expert is here',
+    );
+    await user.click(screen.getByRole('button', { name: 'Severance', current: false }));
+    await panel();
+    expect(screen.getByText('The expert is on Vacation now.')).toBeTruthy();
+
+    // A turn in which the Expert stays where it is leaves the person's choice.
+    const located = () =>
+      vi.mocked(fetch).mock.calls.filter(([path]) => String(path).endsWith('/case')).length;
+    const before = located();
+    onTurn = () => {};
+    await say(user, 'One moment');
+    // Once as the turn starts and once as it ends.
+    await waitFor(() => expect(located()).toBeGreaterThanOrEqual(before + 2));
+    expect(screen.getByLabelText('Field 1')).toBeTruthy();
+
+    onTurn = () => {
+      at = 'case_1';
+    };
+    await say(user, 'Back to it');
+    await waitFor(() => expect(screen.queryByText(/The expert is on/)).toBeNull());
+    expect(screen.getByLabelText('Field 1')).toBeTruthy();
   });
 
   it('never replaces what the person is typing, nor overwrites the Expert’s answer with it', async () => {

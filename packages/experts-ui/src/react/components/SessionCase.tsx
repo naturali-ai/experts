@@ -7,6 +7,7 @@ import {
   type CaseNodeView,
   type CaseView,
   type ExpertsError,
+  type SessionCaseRef,
   type UseCase,
   type UseSessionCase,
 } from '../hooks.js';
@@ -54,8 +55,9 @@ const LiveField = (props: {
   answers: UseCase;
   text: DataMessages;
   onSaved: () => void;
+  onDraft: (unsaved: boolean) => void;
 }) => {
-  const { node, field, answers, text, onSaved } = props;
+  const { node, field, answers, text, onSaved, onDraft } = props;
   const id = useId();
   const [draft, setDraft] = useState<Draft>(() => initialDraft(field));
   const [dirty, setDirty] = useState(false);
@@ -113,6 +115,16 @@ const LiveField = (props: {
     // After a conflict the field shows the answer saved now, not this draft.
     if (!waiting.current && (!error || error.code === 'PLAYBOOK_INPUT_CONFLICT')) setDirty(false);
   };
+
+  const tell = useRef(onDraft);
+  useEffect(() => {
+    tell.current = onDraft;
+  });
+  useEffect(() => {
+    if (!dirty) return;
+    tell.current(true);
+    return () => tell.current(false);
+  }, [dirty]);
 
   const latest = useRef(save);
   useEffect(() => {
@@ -184,8 +196,9 @@ const CurrentNode = (props: {
   answers: UseCase;
   text: DataMessages;
   onSaved: (key: string, label: string) => void;
+  onDraft: (key: string, unsaved: boolean) => void;
 }) => {
-  const { node, unsetBefore, answers, text, onSaved } = props;
+  const { node, unsetBefore, answers, text, onSaved, onDraft } = props;
   const [all, setAll] = useState(false);
   const open = new Set(
     node.fields
@@ -211,6 +224,7 @@ const CurrentNode = (props: {
           answers={answers}
           text={text}
           onSaved={() => onSaved(fieldKey(node, field), fieldLabel(field))}
+          onDraft={(unsaved) => onDraft(fieldKey(node, field), unsaved)}
         />
       ))}
       {hidden || all ? (
@@ -229,6 +243,58 @@ export type SessionCaseProps = {
   className?: string;
 };
 
+const caseTitle = (item: SessionCaseRef, text: DataMessages) =>
+  item.playbook ? playbookTitle(item.playbook, text) : null;
+
+/** The case as the person knows it: its playbook, and its subject when a person may have several. */
+const caseName = (item: SessionCaseRef, text: DataMessages) =>
+  [caseTitle(item, text), item.playbook?.per_actor ? null : item.subject]
+    .filter(Boolean)
+    .join(' · ');
+
+/** The conversation's cases, to go from one to another. */
+const CaseSwitch = (props: { read: UseSessionCase; shownId: string | null; text: DataMessages }) => {
+  const { read, shownId, text } = props;
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  if (read.cases.length < 2) return null;
+  return (
+    <nav className="experts-case__switch" aria-label={text.conversationCases(read.cases.length)}>
+      <button
+        type="button"
+        className="experts-case__toggle"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={() => setOpen(!open)}
+      >
+        {text.conversationCases(read.cases.length)}
+      </button>
+      {open ? (
+        <ul id={id}>
+          {read.cases.map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                className="experts-case__pick"
+                aria-current={item.id === shownId ? 'true' : undefined}
+                onClick={() => {
+                  read.select(item.id);
+                  setOpen(false);
+                }}
+              >
+                <span>{caseName(item, text)}</span>
+                {item.id === read.expertCase?.id ? (
+                  <span className="experts-case__note">{text.expertHere}</span>
+                ) : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </nav>
+  );
+};
+
 /** What a case had unanswered when the last turn started. */
 type Start = { caseId: string; unset: ReadonlySet<string> };
 
@@ -236,7 +302,8 @@ type Start = { caseId: string; unset: ReadonlySet<string> };
  * The case the conversation is working on, for the person to follow and fill
  * beside the chat: the next few answers it needs, then its other steps,
  * folded. Answers are saved as they are given, without a turn; "Continue"
- * hands them to the Expert whenever the person wants.
+ * hands them to the Expert whenever the person wants. When the Expert moves to
+ * another case while the person is answering, this one stays and says so.
  */
 export const SessionCase = (props: SessionCaseProps) => {
   const { read } = props;
@@ -248,6 +315,20 @@ export const SessionCase = (props: SessionCaseProps) => {
   const [ran, setRan] = useState(turnRunning);
   const view = read.case;
 
+  // Answering is being in a field, or having left one with a draft not saved.
+  const inField = useRef(false);
+  const drafts = useRef(new Set<string>());
+  const { hold } = read;
+  const report = () => hold(inField.current || drafts.current.size > 0);
+  useEffect(() => () => hold(false), [hold]);
+  // A field taken away while it has the focus is left without a blur.
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!inField.current || box.current?.contains(document.activeElement)) return;
+    inField.current = false;
+    report();
+  });
+
   if (view && start?.caseId !== view.id) {
     setStart({ caseId: view.id, unset: unsetFields(view) });
   }
@@ -256,9 +337,19 @@ export const SessionCase = (props: SessionCaseProps) => {
     if (turnRunning && view) setStart({ caseId: view.id, unset: unsetFields(view) });
   }
 
-  if (!view) return null;
-
   const title = read.playbook ? playbookTitle(read.playbook, text) : null;
+  const className = ['experts-case', props.className].filter(Boolean).join(' ');
+  if (!view) {
+    if (!read.playbook) return null;
+    return (
+      <section className={className} aria-label={title ?? text.title}>
+        <CaseSwitch read={read} shownId={null} text={text} />
+        <p className="experts-details__notice" role="status">
+          {read.status === 'unavailable' ? text.unavailable : text.loading}
+        </p>
+      </section>
+    );
+  }
   const subject = read.playbook?.per_actor ? null : view.subject;
   const { done, total } = caseProgress(view);
   const keep = (key: string, label: string) => keepAnswered(`${view.id}/${key}`, label);
@@ -275,6 +366,27 @@ export const SessionCase = (props: SessionCaseProps) => {
   const next = rest.filter((node) => node.state !== 'done');
 
   const answered = Object.values(kept);
+  const { expertCase } = read;
+  const away = expertCase && expertCase.id !== view.id ? expertCase : null;
+  // Answers in a case the Expert is not on say which one it is.
+  const prompt = () => {
+    const placed = Object.entries(kept).map(([key, label]) => {
+      const item = read.cases.find((other) => key.startsWith(`${other.id}/`));
+      return { label, name: item ? caseName(item, text) : null, elsewhere: item?.id !== expertCase?.id };
+    });
+    const elsewhere = placed.some((item) => item.elsewhere && item.name);
+    if (placed.length > NAMED_ANSWERS) {
+      const names = [...new Set(placed.map((item) => item.name).filter(Boolean))].join(', ');
+      return elsewhere
+        ? text.answeredPromptManyIn({ count: placed.length, names })
+        : text.answeredPromptMany(placed.length);
+    }
+    return text.answeredPrompt(
+      placed
+        .map((item) => (item.elsewhere && item.name ? `${item.label} (${item.name})` : item.label))
+        .join(', '),
+    );
+  };
   const node = (item: CaseNodeView) => (
     <Node
       key={item.id}
@@ -294,9 +406,27 @@ export const SessionCase = (props: SessionCaseProps) => {
 
   return (
     <section
-      className={['experts-case', props.className].filter(Boolean).join(' ')}
+      ref={box}
+      className={className}
       aria-label={title ?? text.title}
+      onFocus={(event) => {
+        inField.current = event.target.matches('input, select, textarea');
+        report();
+      }}
+      onBlur={() => {
+        inField.current = false;
+        report();
+      }}
     >
+      <CaseSwitch read={read} shownId={view.id} text={text} />
+      {away ? (
+        <div className="experts-case__away" role="status">
+          <span>{text.expertMoved(caseName(away, text))}</span>
+          <button type="button" className="experts-link" onClick={() => read.select(away.id)}>
+            {text.goToExpert}
+          </button>
+        </div>
+      ) : null}
       <header className="experts-case__header">
         {subject && title ? <p className="experts-label experts-label--accent">{title}</p> : null}
         <h2 className="experts-details__title">{subject ?? title}</h2>
@@ -311,12 +441,17 @@ export const SessionCase = (props: SessionCaseProps) => {
         {attention.map(node)}
         {current ? (
           <CurrentNode
-            key={current.id}
+            key={`${view.id}/${current.id}`}
             node={current}
             unsetBefore={start?.unset ?? new Set()}
             answers={read}
             text={text}
             onSaved={keep}
+            onDraft={(key, unsaved) => {
+              if (unsaved) drafts.current.add(key);
+              else drafts.current.delete(key);
+              report();
+            }}
           />
         ) : null}
         {working.length ? (
@@ -353,13 +488,7 @@ export const SessionCase = (props: SessionCaseProps) => {
             type="button"
             className="experts-button"
             disabled={turnRunning || read.pending}
-            onClick={() =>
-              say(
-                answered.length > NAMED_ANSWERS
-                  ? text.answeredPromptMany(answered.length)
-                  : text.answeredPrompt(answered.join(', ')),
-              )
-            }
+            onClick={() => say(prompt())}
           >
             {text.continueCase}
           </button>

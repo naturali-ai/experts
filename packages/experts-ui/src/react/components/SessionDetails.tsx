@@ -46,7 +46,7 @@ export const SessionDetails = (props: SessionDetailsProps) => {
     </dl>
   ) : null;
 
-  if (read.case) {
+  if (read.case || read.playbook) {
     return (
       <section className={className} aria-label={text.details}>
         <SessionCase read={read} />

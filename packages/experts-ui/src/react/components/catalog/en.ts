@@ -170,6 +170,12 @@ export const EN = {
   'experts.data.continueCase': 'Continue',
   'experts.data.answeredPrompt': 'I answered beside the chat: {fields}. Let’s continue.',
   'experts.data.answeredPromptMany': 'I answered {count} items beside the chat. Let’s continue.',
+  'experts.data.answeredPromptManyIn':
+    'I answered {count} items beside the chat, in {names}. Let’s continue.',
+  'experts.data.conversationCases': 'This conversation ({count})',
+  'experts.data.expertHere': 'the expert is here',
+  'experts.data.expertMoved': 'The expert is on {name} now.',
+  'experts.data.goToExpert': 'Go there',
 
   'experts.connections.title': 'Connections',
   'experts.connections.intro': 'Connect AI assistants, your accounts on other apps and the services the expert uses for you.',

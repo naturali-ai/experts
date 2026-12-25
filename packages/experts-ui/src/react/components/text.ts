@@ -181,6 +181,12 @@ export const dataText = ({ t, locale, prefixed }: Catalog): DataMessages => ({
   continueCase: t('experts.data.continueCase'),
   answeredPrompt: (fields) => t('experts.data.answeredPrompt', { fields }),
   answeredPromptMany: (count) => t('experts.data.answeredPromptMany', { count }),
+  answeredPromptManyIn: ({ count, names }) =>
+    t('experts.data.answeredPromptManyIn', { count, names }),
+  conversationCases: (count) => t('experts.data.conversationCases', { count }),
+  expertHere: t('experts.data.expertHere'),
+  expertMoved: (name) => t('experts.data.expertMoved', { name }),
+  goToExpert: t('experts.data.goToExpert'),
   formatNumber: (value) => new Intl.NumberFormat(locale).format(value),
   formatCurrency: (value, currency) =>
     new Intl.NumberFormat(locale, { style: 'currency', currency }).format(value),
