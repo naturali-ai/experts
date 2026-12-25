@@ -37,6 +37,7 @@ import { SignedIn, SignedOut } from './SignedIn.js';
 import { SignInPage } from './SignInPage.js';
 import { ViewPage } from './ViewPage.js';
 import { MessagesContext, useShellText } from './strings.js';
+import { ToastProvider } from './Toast.js';
 
 /**
  * The parts `<ExpertsApp/>` renders, one per slot. Each reads what it needs
@@ -259,13 +260,15 @@ export const ExpertsApp = (props: ExpertsAppProps) => {
         buyCreditsUrl={props.buyCreditsUrl}
       >
           <Page className={className}>
-            <Loading />
-            <SignedOut>
-              <parts.SignInPage brand={brand ?? undefined} />
-            </SignedOut>
-            <SignedIn>
-              <SignedInShell parts={parts} brand={brand} />
-            </SignedIn>
+            <ToastProvider>
+              <Loading />
+              <SignedOut>
+                <parts.SignInPage brand={brand ?? undefined} />
+              </SignedOut>
+              <SignedIn>
+                <SignedInShell parts={parts} brand={brand} />
+              </SignedIn>
+            </ToastProvider>
           </Page>
         </ExpertsProvider>
       </MessagesContext.Provider>

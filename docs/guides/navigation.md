@@ -13,6 +13,7 @@ not limits the library checks.
 | The angle on the same subject                   | [Tabs](#tabs)                            |
 | Nothing: they look something up beside the chat | [The side panel](#the-side-panel)        |
 | The depth: one item of a list                   | [A detail page](#detail-pages)           |
+| Nothing: they finish a short task and go on     | [A modal](#a-modal)                      |
 
 ## The main sidebar
 
@@ -141,8 +142,87 @@ const run: ExpertsView = {
 
 ## Actions
 
-- **A short action** stays in its page, in a [section](layout.md#a-page-of-your-own)
-  of it.
-- **A rare action that can't be undone** gets a page that asks to confirm, like
-  "Delete account".
-- **Say what failed** beside what failed, and leave it there until it is fixed.
+| The action                              | Use                                                  |
+| --------------------------------------- | ---------------------------------------------------- |
+| The page's main one                     | A button in the page's `actions`                     |
+| Secondary, on one thing                 | [An action menu](#an-action-menu)                    |
+| Needs a confirmation or a few fields    | [A modal](#a-modal)                                  |
+| Is done                                 | [A toast](#a-toast)                                  |
+| Failed                                  | A message beside what failed, until it is fixed      |
+| Is rare and deletes everything          | A page that asks to confirm, like "Delete account"   |
+
+### An action menu
+
+- **Use it** for what the person does now and then to a row, a card or a page:
+  rename, duplicate, delete. An action they use all the time is a button.
+- **Say what it acts on** in `label`: "Actions for Run 42".
+- **Put last** the action that deletes, with `danger`.
+
+### A modal
+
+- **Use it** to confirm an action, or for a form of up to about 3 fields.
+- **Don't use it** for content worth a link, for steps in order, or over
+  another modal: give those a page.
+- **Name the action on its button**, "Delete run", not "OK", and put the way out
+  first in `actions`: the first control gets the focus.
+- **Keep it open when the action fails**, with the message inside.
+
+### A toast
+
+- **Use it** to say that something is done, once the modal is closed: a toast
+  shows under an open modal.
+- **Prefer "Undo" to a confirmation** when the action can be undone.
+- **Never** for an error, or for what the person must read: it goes away.
+
+```tsx
+const RunActions = ({ run }: { run: Run }) => {
+  const toast = useToast();
+  const [confirming, setConfirming] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const close = () => {
+    setConfirming(false);
+    setFailed(false);
+  };
+  const remove = async () => {
+    if (!(await deleteRun(run.id))) return setFailed(true);
+    close();
+    toast({ message: `${run.name} deleted` });
+  };
+  return (
+    <>
+      <ActionMenu
+        label={`Actions for ${run.name}`}
+        items={[
+          { id: 'delete', label: 'Delete', danger: true, onSelect: () => setConfirming(true) },
+        ]}
+      />
+      <Modal
+        open={confirming}
+        onClose={close}
+        title={`Delete ${run.name}?`}
+        description="Its results are deleted too."
+        actions={
+          <>
+            <button type="button" className="experts-link" onClick={close}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="experts-button experts-button--danger"
+              onClick={() => void remove()}
+            >
+              Delete run
+            </button>
+          </>
+        }
+      >
+        {failed ? (
+          <p className="experts-data__error" role="alert">
+            The run was not deleted. Try again.
+          </p>
+        ) : null}
+      </Modal>
+    </>
+  );
+};
+```

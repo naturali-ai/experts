@@ -728,6 +728,124 @@ a.experts-nav-item {
   margin-left: auto;
 }
 
+.experts-menu__item--danger {
+  color: var(--experts-color-error);
+}
+
+.experts-menu__item:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Placed by the component, beside its button. */
+.experts-menu--floating {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+  z-index: 40;
+  min-width: 176px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  margin: 0;
+  overflow-y: auto;
+}
+
+/* Modal */
+
+.experts-modal {
+  box-sizing: border-box;
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow-y: auto;
+  font-family: var(--experts-font);
+  color: var(--experts-color-text);
+  background: var(--experts-color-surface);
+  border: 1px solid var(--experts-color-border);
+  border-radius: var(--experts-radius);
+}
+
+.experts-modal::backdrop {
+  background: rgb(17 17 17 / 0.3);
+}
+
+.experts-modal__content {
+  position: relative;
+  display: grid;
+  gap: var(--experts-space);
+  padding: 24px;
+}
+
+.experts-modal__title {
+  margin: 0;
+  padding-right: 36px;
+  font-size: 1.125rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.experts-modal__description {
+  margin: 0;
+  color: var(--experts-color-muted);
+}
+
+.experts-modal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px 20px;
+  margin-top: 8px;
+}
+
+.experts-modal__close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+
+/* Toasts: at the top, clear of the chat's composer. */
+
+.experts-toasts {
+  position: fixed;
+  top: calc(var(--experts-bar-height) + 12px);
+  left: 50%;
+  z-index: 50;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+}
+
+.experts-toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  padding: 4px 4px 4px 16px;
+  font-family: var(--experts-font);
+  font-size: 0.875rem;
+  color: var(--experts-color-inverse-text);
+  background: var(--experts-color-inverse);
+  border-radius: var(--experts-radius);
+}
+
+.experts-toast__message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.experts-toast .experts-link {
+  flex-shrink: 0;
+  color: inherit;
+}
+
+.experts-toast .experts-icon-button {
+  flex-shrink: 0;
+}
+
 /* Profiles */
 
 .experts-profiles__row {

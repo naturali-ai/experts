@@ -66,6 +66,12 @@ export const ExpandIcon = () => (
   </svg>
 );
 
+export const MoreIcon = () => (
+  <svg {...base}>
+    <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth={2.5} />
+  </svg>
+);
+
 export const CloseIcon = () => (
   <svg {...base}>
     <path d="m6 6 12 12M18 6 6 18" />

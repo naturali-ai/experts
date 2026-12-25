@@ -136,6 +136,14 @@ selecting it ([Profiles](../guides/profiles.md)).
 account. It reads again after each chat turn (`turns`) and profile switch
 ([Credits](../guides/credits.md)).
 
+## `useToast()`
+
+A function that says for a few seconds that something is done:
+`toast({ message, action? })`, `action` being `{ label, onSelect }`. It stays 5
+seconds, 10 with an action, and while the pointer or the focus is on it; the
+last three show. It throws outside `<ExpertsApp/>` and `<ToastProvider>`
+([a toast](../guides/navigation.md#a-toast)).
+
 ## `useLocale()`
 
 `{ locale, locales, setLocale, switchable }`: `switchable` is `false` when the
