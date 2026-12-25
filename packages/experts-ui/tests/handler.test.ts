@@ -2553,7 +2553,7 @@ describe('linked accounts', () => {
     calls = [];
     replies.push(identities('email:ana@example.com', 'discord:1290'), refusal(404, 'NOT_FOUND'));
     const unlinked = await handler.handler(post('accounts/discord/unlink', {}, cookie));
-    expect(unlinked.ok).toBe(false);
+    expect(unlinked.status).toBe(502);
     expect(calls.map((call) => call.method)).toEqual(['GET', 'GET']);
   });
 
