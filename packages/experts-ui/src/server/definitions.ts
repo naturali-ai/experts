@@ -223,6 +223,7 @@ const fieldsOf = (definition: DefinitionNode, node: Record<string, unknown>): Ca
         input.required === true ||
         missing.has(input.name) ||
         (input.required === 'conditional' && (current?.value ?? null) !== null),
+      manual: input.manual,
       editable: editable(definition.kind, input),
       value: current?.value ?? null,
       revision: revision !== null && Number.isInteger(revision) ? revision : null,

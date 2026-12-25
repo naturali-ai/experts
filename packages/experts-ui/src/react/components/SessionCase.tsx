@@ -27,13 +27,13 @@ const fieldKey = (node: CaseNodeView, field: CaseField) => `${node.id}/${field.n
 const collects = (node: CaseNodeView) => node.kind === 'collect' && node.fields.length > 0;
 const isMissing = (node: CaseNodeView, field: CaseField) => node.missing.includes(field.name);
 
-/** The required answers of a case, and how many it has. */
+/** The required answers asked in a case, and how many it has. */
 export const caseProgress = (view: CaseView): { done: number; total: number } => {
   let done = 0;
   let total = 0;
   for (const node of view.nodes.filter(collects)) {
     for (const field of node.fields) {
-      if (!field.required) continue;
+      if (!field.required || !field.manual) continue;
       total += 1;
       if (!isMissing(node, field)) done += 1;
     }

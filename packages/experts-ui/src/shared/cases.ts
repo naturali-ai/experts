@@ -78,6 +78,8 @@ export type CaseField = {
   pattern: string | null;
   /** Its node cannot run without it, in this case as it stands. */
   required: boolean;
+  /** Asked of the person, here or in the conversation; not read from another node or the case. */
+  manual: boolean;
   /** The person answers it on this page: a collect node's manual input of a type it draws. */
   editable: boolean;
   value: unknown;

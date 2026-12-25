@@ -15,6 +15,7 @@ const field = (name: string, own: Partial<CaseField> = {}): CaseField => ({
   maximum: null,
   pattern: null,
   required: true,
+  manual: true,
   editable: true,
   value: null,
   revision: null,
@@ -68,7 +69,7 @@ const read = (id: string) => {
   const view = structuredClone(cases[id]!);
   for (const node of view.nodes) {
     node.missing = node.fields
-      .filter((item) => item.required && item.value === null)
+      .filter((item) => item.required && item.manual && item.value === null)
       .map((item) => item.name);
     node.state = node.missing.length ? 'blocked' : 'done';
   }
@@ -178,6 +179,15 @@ describe('the case beside the chat', () => {
 
     await user.click(within(side).getByRole('button', { name: 'Show 27 more fields of this step' }));
     expect(within(side).getAllByRole('textbox')).toHaveLength(31);
+  });
+
+  it('counts only what is asked, not a value another step answers', async () => {
+    cases.case_1!.nodes.push(
+      collect('order', [field('field_1', { manual: false, editable: false })]),
+    );
+    render(<ExpertsApp />);
+    const side = await screen.findByRole('region', { name: 'Severance' });
+    expect(await within(side).findByText('0 of 31 answers')).toBeTruthy();
   });
 
   it('saves a field as it is left, without a turn, and continues when the person asks', async () => {
