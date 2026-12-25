@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./.github/readme-banner.jpg" alt="naturali Experts: put an Expert in your app" width="100%">
+</p>
+
 # Experts
 
 `@naturali/experts-ui` is the UI people talk to a [naturali](https://naturali.ai)
