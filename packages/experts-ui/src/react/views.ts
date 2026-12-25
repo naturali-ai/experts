@@ -39,6 +39,11 @@ export type ExpertsView = {
   panel?: ComponentType<{ params: ViewParams }>;
   /** Renders the view as a page of its own, at `path`. */
   page?: ComponentType<{ params: ViewParams }>;
+  /**
+   * The page draws its own `<PageLayout/>`: a title from what it loaded,
+   * breadcrumbs, actions. Without it, the page renders under `title`.
+   */
+  ownLayout?: boolean;
   /** The sidebars with a link to the page, and where in each, by the sidebar's id. */
   nav?: Record<string, ViewPlace>;
   /**
@@ -135,6 +140,9 @@ export const compileViews = (
     ids.add(id);
     if (!view.panel && !view.page) {
       throw new Error(`View "${id}": give it a panel, a page or both.`);
+    }
+    if (view.ownLayout && !view.page) {
+      throw new Error(`View "${id}": only a view with a page has its own layout.`);
     }
     if (view.path === undefined) {
       if (view.page) throw new Error(`View "${id}": a view with a page needs a path.`);

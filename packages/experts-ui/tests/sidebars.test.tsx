@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ExpertsApp,
+  PageLayout,
+  useExperts,
   type ExpertsSidebar,
   type ExpertsView,
   type ViewParams,
@@ -203,6 +205,55 @@ describe('sidebars', () => {
     await user.click(screen.getByRole('button', { name: 'Back to main app' }));
     expect(document.activeElement?.contains(screen.getByRole('navigation', { name: 'Pages' }))).toBe(true);
     expect(document.activeElement).not.toBe(document.body);
+  });
+});
+
+describe('a view page with its own layout', () => {
+  const Run = ({ params }: { params: ViewParams }) => {
+    const { openView, viewHref } = useExperts();
+    return (
+      <PageLayout
+        title={`Run ${params.run}`}
+        breadcrumbs={[
+          {
+            label: 'All runs',
+            href: viewHref('runs', params),
+            onSelect: () => openView('runs', { project: params.project! }),
+          },
+          { label: `Run ${params.run}` },
+        ]}
+      />
+    );
+  };
+  const own = views.map((view) =>
+    view.id === 'run' ? { ...view, ownLayout: true, page: Run } : view,
+  );
+  const open = async () => {
+    window.history.replaceState(null, '', '/projects/p_1/runs/42');
+    render(<ExpertsApp views={own} sidebars={sidebars} />);
+    return screen.findByRole('link', { name: 'All runs' });
+  };
+
+  it('draws only the title and breadcrumbs the page gives', async () => {
+    const user = userEvent.setup();
+    const step = await open();
+    expect(screen.getAllByRole('heading', { level: 1 }).map((item) => item.textContent)).toEqual([
+      'Run 42',
+    ]);
+    await user.click(step);
+    expect(where()).toBe('/projects/p_1/runs');
+  });
+
+  it('leaves a click with a modifier on a breadcrumb to the browser', async () => {
+    const step = await open();
+    expect(fireEvent.click(step, { ctrlKey: true })).toBe(true);
+    expect(where()).toBe('/projects/p_1/runs/42');
+  });
+
+  it('is refused without a page', () => {
+    expect(() => compileViews([{ id: 'v', title: 'V', panel: page('V'), ownLayout: true }], {})).toThrow(
+      /View "v": .*page/,
+    );
   });
 });
 

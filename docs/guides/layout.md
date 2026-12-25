@@ -445,6 +445,7 @@ const runsView: ExpertsView = {
 | `path`  | The page's URL from the site's root; required with `page`. `:name` segments are required params      |
 | `panel` | Renders the view in the side panel; gets `{ params }`                                                |
 | `page`  | Renders the view as a page of its own; gets `{ params }`                                             |
+| `ownLayout` | Optional: `true` when `page` draws its own `<PageLayout/>` ([detail pages](navigation.md#detail-pages)) |
 | `nav`, `sidebar` | Optional: its place in the [sidebars](#sidebars-of-your-own)                                |
 | `parse` | Optional: checks the params and returns them, normalized if you like, or `null` to reject them      |
 
@@ -467,7 +468,8 @@ query: `{ project: 'p_1', status: 'failed' }` is
 `consent_request` are the library's own and never a view's.
 
 **Checked at startup.** The provider throws an `Error` naming the view when:
-a view has neither `panel` nor `page`; it has a `page` without a `path`; two
+a view has neither `panel` nor `page`; it has a `page` without a `path`, or
+`ownLayout` without a `page`; two
 views share an `id`; a path doesn't start with `/`, has an empty segment
 (`//`, a trailing `/`, or `/` alone) or repeats a param; a path's param is
 reserved; a path takes one of the library's pages (`paths`), a `:param`
@@ -546,7 +548,8 @@ const Delete = () => {
 - **Breadcrumbs** name where the page is, from the top; the last step is the
   page itself. A step with `onSelect` moves inside the app (`openData()`,
   `openMcp()`, `selectSession()` from `useExperts()`); one with `href` is a
-  link; one with both is a link that `onSelect` follows without reloading.
+  link; one with both is a link that `onSelect` follows without reloading, on a
+  plain click.
 - Leave `title` out while the page loads what names it: the header waits, the
   breadcrumbs and the content show.
 - Texts are yours to translate; the breadcrumbs' name for screen readers is

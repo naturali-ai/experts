@@ -58,7 +58,7 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<LinkedAccounts/>`         | The "Accounts" tab: linking, reconnecting and unlinking accounts at other providers                                                                       |
 | `<ConnectedServices/>`      | The "Services" tab: connecting and disconnecting the person's account at services                                                                         |
 | `<DeleteAccountLink/>`, `<DeleteAccount/>` | "Delete account", and the page confirming it                                                                                               |
-| `<ViewPage/>`               | The page of the view the URL names, under its title; nothing on any other page ([view pages](../guides/experts-app.md#view-pages))         |
+| `<ViewPage/>`               | The page of the view the URL names, under its title or in its `ownLayout`; nothing on any other page ([view pages](../guides/experts-app.md#view-pages))         |
 | `<NotFound/>`               | "Page not found", with a link back to the chat                                                                                            |
 | `<McpConsent/>`             | The card where a person allows an AI client, with a checkbox per profile it may reach; `navigate` takes the URL to go to                                |
 | `<McpConsentPage/>`         | The brand above `<McpConsent/>`                                                                                                                           |

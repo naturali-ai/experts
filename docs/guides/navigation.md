@@ -106,10 +106,38 @@ A page for one item of a list, such as `/projects/:project/runs/:run`.
 - **Leave it out of `nav`** and set its `sidebar`: the sidebar stays, and marks
   the list it came from.
 - **Nest its path** under the list's, which is how the list is found.
-- **Name the item** at the top of the page: the header shows the view's `title`,
-  the same for every item.
-- **Lead back to the list** with a link in the page, for narrow screens, where
-  the sidebar is closed.
+- **Title it with the item's name**, not the kind of page: set `ownLayout` and
+  draw the [`<PageLayout/>`](layout.md#a-page-of-your-own) in the page.
+- **Lead back to the list** with breadcrumbs, which also show on narrow
+  screens, where the sidebar is closed.
+
+```tsx
+const Run = ({ params }: { params: ViewParams }) => {
+  const { openView, viewHref } = useExperts();
+  const run = useRun(params.run); // yours; null while it loads
+  const list = { project: params.project! };
+  return (
+    <PageLayout
+      title={run?.name}
+      breadcrumbs={[
+        { label: 'Runs', href: viewHref('runs', list), onSelect: () => openView('runs', list) },
+        { label: run?.name ?? '…' },
+      ]}
+    >
+      {run ? <RunFacts run={run} /> : null}
+    </PageLayout>
+  );
+};
+
+const run: ExpertsView = {
+  id: 'run',
+  title: 'Run',
+  path: '/projects/:project/runs/:run',
+  page: Run,
+  ownLayout: true,
+  sidebar: 'project',
+};
+```
 
 ## Actions
 
