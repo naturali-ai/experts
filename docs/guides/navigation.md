@@ -140,6 +140,60 @@ const run: ExpertsView = {
 };
 ```
 
+## Empty pages
+
+A blank list doesn't say whether it failed, is loading or has nothing. Put an
+`<EmptyState/>` in its place, by why it is empty:
+
+| Why                          | Title                      | `action`                       |
+| ---------------------------- | -------------------------- | ------------------------------ |
+| Nothing was ever there       | "No runs yet"              | The step that makes the first  |
+| A search or filter hides all | "Nothing matches 'leave'"  | Clear it                       |
+| Everything is done           | "Nothing to approve"       | None: it is good news          |
+
+- **Say in `description`** what shows there and what makes it show.
+- **Offer the Expert** as the first step when it can take it: `ask(message)`
+  opens a conversation that starts with `message`. Name the resource in it: the
+  Expert does not see the page.
+- **Never** for a list that is loading or could not be read: say that it is
+  loading, or what failed with a way to try again.
+
+```tsx
+const Runs = ({ params }: { params: ViewParams }) => {
+  const { ask } = useExperts();
+  const { runs, status, retry } = useRuns(params.project); // yours
+  if (status === 'loading') return <p aria-busy="true">Loading…</p>;
+  if (status === 'failed') {
+    return (
+      <p role="alert">
+        The runs could not be read.{' '}
+        <button type="button" className="experts-link" onClick={retry}>
+          Try again
+        </button>
+      </p>
+    );
+  }
+  if (runs.length === 0) {
+    return (
+      <EmptyState
+        title="No runs yet"
+        description="Each analysis the Expert makes of this project shows here."
+        action={
+          <button
+            type="button"
+            className="experts-button"
+            onClick={() => ask(`Run an analysis of project ${params.project}.`)}
+          >
+            Run an analysis
+          </button>
+        }
+      />
+    );
+  }
+  return <RunList runs={runs} />;
+};
+```
+
 ## Actions
 
 | The action                              | Use                                                  |
