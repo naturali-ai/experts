@@ -75,8 +75,8 @@ Expert's, or a case of another playbook, is `404`.
 - A case's `nodes` follow its version, each `{ id, title, kind, state, final,
 missing, fields, output, presentation, upstream, decision_id,
 decision_expired }`.
-- A field is `{ name, value, revision, title, type, format, options, minimum,
-maximum, pattern, required, editable }`. `required` says the case needs the
+- A field is `{ name, value, revision, title, description, type, format,
+options, minimum, maximum, pattern, required, editable }`. `required` says the case needs the
   answer; `editable` marks a collect node's manual input of a type the page
   draws, and the inputs route writes nothing else.
 
