@@ -102,8 +102,11 @@ already the actor's, so they stay as they are
 `accounts/{provider}/unlink` releases each address bound to the person's
 actor (an address another actor speaks as is left alone), unlinks the
 identities and deletes the actor's connections through the client. The
-account the person signs in with is refused with `409 ACCOUNT_SIGN_IN_ONLY`:
-an actor keeps one identity at least.
+last account of the person's own actor is refused with
+`409 ACCOUNT_SIGN_IN_ONLY`: they sign in with it.
+
+A profile's only account unlinks: its owner signs in as their own actor. The
+profile keeps its data and links an account again.
 
 ## The key's permissions
 
@@ -112,6 +115,7 @@ policies needs `oauth-connections:CreateOauthConnection`,
 `oauth-connections:ListOauthConnections`, `oauth-clients:GetOauthClient`,
 `oauth-connections:DeleteOauthConnection`, `actors:ListActorIdentities`,
 `actors:LinkActorIdentity`, `actors:UnlinkActorIdentity`,
+`actors:UnlinkLastActorIdentity` (with `profiles`),
 `channels:GetAddress` and `channels:SetAddress`.
 
 Every route: [Handler routes](../reference/handler-routes.md#linked-accounts).

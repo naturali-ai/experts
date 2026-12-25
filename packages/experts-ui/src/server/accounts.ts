@@ -30,7 +30,7 @@ export type AccountProvider = {
 };
 
 type Serve = (request: Request, params: Record<string, string>) => Promise<Response>;
-type Actor = { actorId: string; accessToken: string };
+type Actor = { actorId: string; accessToken: string; personActorId: string };
 
 const PROVIDER_ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 // A person links a handful of identities; past this many pages the list is cut.
@@ -81,8 +81,9 @@ const accountIdOf = (provider: AccountProvider, identity: IdentityRead): string 
  * goes back to `next` with `account_linked` or `account_error`. Linking a
  * linked account again re-authorizes its connection with the client's
  * scopes. `POST accounts/{provider}/unlink` releases the addresses and
- * unlinks the accounts. Every naturali call
- * carries the project key, always for the signed-in person's own actor.
+ * unlinks the accounts, a profile's only one too: its owner signs in as
+ * their own actor. Every naturali call carries the project key, always for
+ * the session's active actor.
  */
 export const createAccountRoutes = (args: {
   providers: AccountProvider[];
@@ -297,21 +298,23 @@ export const createAccountRoutes = (args: {
       if (!identities.ok) return logged(identities.refusal, 'the actor’s identities could not be listed');
       const linked = identities.value.filter((identity) => accountIdOf(provider, identity));
       if (!linked.length) return json({ status: 204 });
-      // An actor keeps one identity at least: the one the person signs in with.
-      if (linked.length === identities.value.length) {
+      const leavesNone = linked.length === identities.value.length;
+      // The person's own actor keeps one identity at least: the one they sign in with.
+      if (leavesNone && actor.actorId === actor.personActorId) {
         return errorResponse({
           status: 409,
           code: 'ACCOUNT_SIGN_IN_ONLY',
           message: 'This account is how you sign in, so it cannot be unlinked.',
         });
       }
-      for (const identity of linked) {
+      for (const [index, identity] of linked.entries()) {
         const accountId = accountIdOf(provider, identity) ?? '';
         const released = await releaseAddresses(provider, actor.actorId, accountId);
         if (!released.ok) return logged(released.refusal, `a ${provider.id} address could not be released`);
         const unlinked = await naturali.unlinkIdentity({
           actorId: actor.actorId,
           identity: identity.identity,
+          last: leavesNone && index === linked.length - 1,
         });
         if (!unlinked.ok && unlinked.refusal.status !== 404) {
           return logged(unlinked.refusal, `a ${provider.id} account could not be unlinked`);

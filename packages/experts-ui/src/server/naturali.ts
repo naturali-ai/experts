@@ -261,6 +261,7 @@ const readActors = (data: unknown): { actors: ActorRead[]; nextCursor: string | 
 
 // Called by path: the typed methods of the installed SDK address one by its identifier.
 const ADDRESSES_URL = '/v1/projects/{project_id}/addresses';
+const IDENTITY_URL = '/v1/projects/{project_id}/actors/{actor_id}/identities/{identity}';
 
 const readAddress = (data: unknown): { id: string; actorId: string | null } | null => {
   const id = isRecord(data) ? text(data.id) : null;
@@ -413,11 +414,14 @@ export const createNaturali = (args: { apiKey: string; projectId: string }) => {
           }),
         read: readIdentities,
       }),
-    unlinkIdentity: (args: { actorId: string; identity: string }) =>
+    /** `last` leaves the actor with no identity, which naturali refuses unless asked. */
+    unlinkIdentity: (args: { actorId: string; identity: string; last: boolean }) =>
       call({
         run: () =>
-          client.actors.unlinkActorIdentity({
+          client.http.delete({
+            url: IDENTITY_URL,
             path: { ...path, actor_id: args.actorId, identity: args.identity },
+            query: args.last ? { allow_last: true } : {},
           }),
         read: () => true as const,
       }),

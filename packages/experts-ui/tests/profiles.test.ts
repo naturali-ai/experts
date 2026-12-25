@@ -686,3 +686,63 @@ describe('the MCP consent with several profiles', () => {
     expect(mcp.clients.map((client) => client.id)).toEqual(['every', 'brands']);
   });
 });
+
+describe('unlinking an account', () => {
+  const X = {
+    id: 'x',
+    name: 'X',
+    oauthClientId: 'oauc_x',
+    addresses: (id: string) => [`x:dm:${id}`],
+  };
+  const identities = (...names: string[]) =>
+    reply(200, page(...names.map((identity) => ({ identity, created_at: '2026-12-01T00:00:00.000Z' }))));
+  const unlinks = () =>
+    calls.filter((call) => call.method === 'DELETE' && call.url.includes('/identities/'));
+
+  it('unlinks the only account of a profile, which links again', async () => {
+    const { handler, cookie } = await signIn(experts({ accounts: [X] }));
+    const selected = await select(handler, cookie, BRAND);
+    on('GET', `/actors/${BRAND}/identities`, identities('x:42'));
+    on('GET', '/addresses', reply(200, page({ id: 'addr_1', identifier: 'x:dm:42', actor_id: BRAND })));
+    on('PATCH', '/addresses/addr_1', reply(200, { id: 'addr_1', identifier: 'x:dm:42', actor_id: null }));
+    on('DELETE', `/actors/${BRAND}/identities/x%3A42`, reply(204));
+    on('GET', '/oauth-connections', reply(200, page({ id: 'oauthc_1' })));
+    on('DELETE', '/oauth-connections/oauthc_1', reply(204));
+
+    const response = await handler.handler(post('accounts/x/unlink', {}, selected));
+
+    expect(response.status).toBe(204);
+    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ actor_id: null });
+    expect(unlinks().map((call) => call.url)).toEqual([
+      `${NATURALI}/actors/${BRAND}/identities/x%3A42?allow_last=true`,
+    ]);
+    expect(calls.at(-1)?.url).toBe(`${NATURALI}/oauth-connections/oauthc_1`);
+
+    const authorize = 'https://x.example.com/authorize';
+    on('POST', '/oauth-connections', reply(201, { id: 'oauthc_2', status: 'pending', authorize_url: authorize }));
+    const linking = await handler.handler(post('accounts/x/link', {}, selected));
+    expect(await linking.json()).toEqual({ authorize_url: authorize });
+  });
+
+  it('asks for the last one only when it empties the profile', async () => {
+    const { handler, cookie } = await signIn(experts({ accounts: [{ id: X.id, name: X.name, oauthClientId: X.oauthClientId }] }));
+    const selected = await select(handler, cookie, BRAND);
+    on('GET', `/actors/${BRAND}/identities`, identities('x:42', 'x:43'));
+    on('DELETE', `/actors/${BRAND}/identities/x%3A42`, reply(204));
+    on('DELETE', `/actors/${BRAND}/identities/x%3A43`, reply(204));
+    on('GET', '/oauth-connections', reply(200, page()));
+
+    expect((await handler.handler(post('accounts/x/unlink', {}, selected))).status).toBe(204);
+    expect(unlinks().map((call) => new URL(call.url).search)).toEqual(['', '?allow_last=true']);
+  });
+
+  it('refuses the only account of the person’s own actor', async () => {
+    const { handler, cookie } = await signIn(experts({ accounts: [X] }));
+    on('GET', `/actors/${PERSON}/identities`, identities('x:42'));
+
+    const response = await handler.handler(post('accounts/x/unlink', {}, cookie));
+
+    expect(response.status).toBe(409);
+    expect(unlinks()).toEqual([]);
+  });
+});
