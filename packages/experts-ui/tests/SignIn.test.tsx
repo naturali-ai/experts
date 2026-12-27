@@ -109,6 +109,20 @@ describe('<SignIn/>', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Slow down.');
   });
 
+  it('says an address may not sign in', async () => {
+    const user = userEvent.setup();
+    routes['POST sign-in/code'] = [
+      { status: 403, body: { error: { code: 'EMAIL_NOT_ALLOWED', message: 'raw' } } },
+    ];
+    render(<SignIn />);
+    await user.type(await screen.findByLabelText('Email'), 'ana@example.com');
+    await user.click(screen.getByRole('button', { name: 'Email me a code' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'This email address does not have access. Use another one or ask for access.',
+    );
+    expect(screen.getByLabelText('Email')).toBeTruthy();
+  });
+
   it('falls back to the default message for an unknown code', async () => {
     const user = userEvent.setup();
     routes['POST sign-in/code'] = [

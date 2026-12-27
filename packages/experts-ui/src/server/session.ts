@@ -1,3 +1,4 @@
+import type { Admits } from './allowedEmails.js';
 import { readCookie, serializeCookie } from './cookie.js';
 import { deriveKey, seal, unseal } from './crypto.js';
 import type { Naturali, Tokens } from './naturali.js';
@@ -79,6 +80,7 @@ export const createSessionStore = (args: {
   naturali: Naturali;
   /** Whether the cookie may hold an active profile; off, a stored one is ignored. */
   profiles: boolean;
+  admits: Admits;
 }) => {
   const key = deriveKey({ secret: args.secret });
   // A refresh token works once and presenting it again revokes the actor
@@ -181,7 +183,7 @@ export const createSessionStore = (args: {
     const sealed = readCookie({ request, name: args.cookieName });
     if (!sealed) return { signedIn: false, setCookie: null };
     const stored = await unseal({ key: await key, sealed, context: args.cookieName });
-    if (!isStoredSession(stored)) return { signedIn: false, setCookie: clearCookie() };
+    if (!isStoredSession(stored) || !args.admits(stored.email ?? null)) return { signedIn: false, setCookie: clearCookie() };
     const now = Date.now();
     const storedProfile = args.profiles ? (stored.profile ?? null) : null;
     const [person, profile] = await Promise.all([

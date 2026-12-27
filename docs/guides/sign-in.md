@@ -28,13 +28,47 @@ const experts = createExpertsHandler({
 - `onSignIn` runs after every sign-in, `method` being `email` or the
   provider's `id`; a throw refuses the sign-in with `SIGN_IN_UNAVAILABLE`.
 - A refusal returns to the page with `sign_in_error` (`OAUTH_DENIED`,
-  `OAUTH_IDENTITY_FAILED`, `SIGN_IN_EXPIRED`, `SIGN_IN_UNAVAILABLE`), which
-  `<SignIn/>` shows.
+  `OAUTH_IDENTITY_FAILED`, `SIGN_IN_EXPIRED`, `SIGN_IN_UNAVAILABLE`,
+  `EMAIL_NOT_ALLOWED`), which `<SignIn/>` shows.
 - A nonce bound to an encrypted cookie ties the provider's return to the
   browser that started it.
 - With `email: false`, the email routes are `404`.
 - The provider returns the browser to the origin of `request.url`, or of
   `publicUrl` when set ([The handler](handler.md)).
+
+## Who may sign in
+
+Anyone, unless `signIn.allowedEmails` lists the addresses that may:
+
+```ts
+const experts = createExpertsHandler({
+  // …
+  signIn: { allowedEmails: ['ana@example.com', 'bia@example.com'] },
+});
+```
+
+- Addresses are compared without the space around them and whatever their
+  case. An empty list admits nobody; left out or `undefined`, the option admits
+  anyone, so do not read it from a variable that may be unset.
+- An address off the list gets no code, and the code of one is not redeemed:
+  both are `403 EMAIL_NOT_ALLOWED`, which `<SignIn/>` shows.
+- A provider account needs a listed address that the provider says it verified:
+  the OAuth client's `identity` must name `email_path` and
+  `email_verified_path`. Without either, every account of that provider is
+  refused. naturali answers the address when the sign-in ends, so a refused
+  person's actor may exist by then; they get no session, and `onSignIn` does
+  not run.
+- The list is checked on every request that carries a session, against the
+  address the person signed in with: one taken off it is signed out by the
+  first request after the app runs with the new list.
+
+The list guards the handler, not naturali. What a person already connected
+elsewhere goes on after their address leaves the list: their
+[MCP clients](../reference/handler-routes.md#mcp) and the channels of their
+[linked accounts](linked-accounts.md). Delete their actor to end those. Give
+the app a new `sessionSecret` when you add a list to one that already signs
+people in through a provider: a session opened without a list may carry an
+address the provider never verified.
 
 ## Call naturali as the person
 

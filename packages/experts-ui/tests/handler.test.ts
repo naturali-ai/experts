@@ -1983,6 +1983,91 @@ describe('mcp', () => {
   });
 });
 
+describe('signIn.allowedEmails', () => {
+  const only = (...allowedEmails: string[]) =>
+    createExpertsHandler({ ...config, signIn: { allowedEmails } });
+  const refused = {
+    error: { code: 'EMAIL_NOT_ALLOWED', message: 'This address may not sign in.' },
+  };
+
+  it('refuses an address off the list before a code is sent', async () => {
+    const response = await only('bia@example.com').handler(
+      post('sign-in/code', { email: 'ana@example.com' }),
+    );
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual(refused);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('refuses the code of an address off the list without spending it', async () => {
+    const response = await only('bia@example.com').handler(
+      post('sign-in/verify', { email: 'ana@example.com', code: '482913' }),
+    );
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual(refused);
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(calls).toHaveLength(0);
+  });
+
+  it('admits a listed address whatever its case and the space around it', async () => {
+    const handler = only('  ANA@example.com ');
+    replies.push(reply(204));
+    const sent = await handler.handler(post('sign-in/code', { email: ' Ana@Example.COM' }));
+    expect(sent.status).toBe(204);
+    const { response, cookie } = await verify(handler);
+    expect(response.status).toBe(200);
+    const session = await handler.handler(get('session', cookie));
+    expect(await session.json()).toMatchObject({ actor: { email: 'ana@example.com' } });
+  });
+
+  it('admits nobody with an empty list', async () => {
+    for (const path of ['sign-in/code', 'sign-in/verify']) {
+      const response = await only().handler(
+        post(path, { email: 'ana@example.com', code: '482913' }),
+      );
+      expect(response.status).toBe(403);
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it('signs a person out once their address leaves the list', async () => {
+    const { cookie } = await verify(only('ana@example.com'));
+    calls = [];
+    const after = only('bia@example.com');
+    const session = await after.handler(get('session', cookie));
+    expect(await session.json()).toMatchObject({ actor: null });
+    expect(session.headers.get('set-cookie')).toContain('Max-Age=0');
+    expect(await after.getSession(get('session', cookie))).toMatchObject({ signedIn: false });
+    const chat = await after.handler(get('chat/session', cookie));
+    expect(chat.status).toBe(401);
+    const run = vi.fn(async () => new Response());
+    expect((await after.withActor(get('mine', cookie), run)).status).toBe(401);
+    expect(run).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(0);
+  });
+
+  it('refreshes no token of a person off the list', async () => {
+    const start = new Date('2026-12-17T12:00:00.000Z');
+    vi.useFakeTimers({ now: start });
+    const { cookie } = await verify(only('ana@example.com'));
+    calls = [];
+    vi.setSystemTime(new Date(start.getTime() + 60 * 60 * 1000));
+    const response = await only().handler(get('session', cookie));
+    expect(await response.json()).toMatchObject({ actor: null });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('checks a session opened before the list was given', async () => {
+    const { cookie } = await verify();
+    expect(await only('bia@example.com').getSession(get('session', cookie))).toMatchObject({
+      signedIn: false,
+    });
+    expect(await only('ana@example.com').getSession(get('session', cookie))).toMatchObject({
+      signedIn: true,
+    });
+  });
+});
+
 describe('sign-in through a provider', () => {
   const OAUTH_CLIENT_ID = 'oac_x';
   const AUTHORIZE_URL = 'https://x.com/i/oauth2/authorize?state=abc';
@@ -2129,6 +2214,50 @@ describe('sign-in through a provider', () => {
     );
     expect(noCookie.headers.get('location')).toBe('/?sign_in_error=SIGN_IN_EXPIRED');
     expect(calls).toHaveLength(before);
+  });
+
+  describe('with allowedEmails', () => {
+    const signInWith = async (
+      profile: Record<string, unknown>,
+      allowedEmails: string[] | undefined = ['ana@example.com'],
+    ) => {
+      const onSignIn = vi.fn(async () => undefined);
+      const providers = [{ id: 'x', name: 'X', oauthClientId: OAUTH_CLIENT_ID }];
+      const handler = withX({ onSignIn, signIn: { providers, allowedEmails } });
+      const { flowCookie, returnUrl } = await start(handler, '/app');
+      replies.push(reply(200, expert()), reply(200, { ...xSignIn, profile: { id: '42', ...profile } }));
+      const response = await handler.handler(
+        back(returnUrl, { status: 'connected', sign_in_code: 'sic_1' }, flowCookie),
+      );
+      return { response, onSignIn };
+    };
+
+    it.each([
+      ['another address', { email: 'bia@example.com', email_verified: true }],
+      ['no address', {}],
+      ['a listed address the provider did not verify', { email: 'ana@example.com', email_verified: false }],
+      ['a listed address with nothing said of it', { email: 'ana@example.com' }],
+    ])('refuses an account with %s', async (_, profile) => {
+      const { response, onSignIn } = await signInWith(profile);
+      expect(response.headers.get('location')).toBe('/app?sign_in_error=EMAIL_NOT_ALLOWED');
+      expect(response.headers.getSetCookie()).toHaveLength(1);
+      expect(onSignIn).not.toHaveBeenCalled();
+    });
+
+    it('refuses everyone with an empty list', async () => {
+      const { response } = await signInWith({ email: 'ana@example.com', email_verified: true }, []);
+      expect(response.headers.get('location')).toBe('/app?sign_in_error=EMAIL_NOT_ALLOWED');
+    });
+
+    it('admits an account whose verified address is listed', async () => {
+      const { response, onSignIn } = await signInWith({
+        email: 'Ana@Example.com',
+        email_verified: true,
+      });
+      expect(response.headers.get('location')).toBe('/app');
+      expect(response.headers.getSetCookie()).toHaveLength(2);
+      expect(onSignIn).toHaveBeenCalledOnce();
+    });
   });
 
   it('returns a denied or unreadable account as the error code', async () => {
