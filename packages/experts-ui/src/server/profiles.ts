@@ -68,6 +68,8 @@ export const createProfiles = (args: {
   audience: string;
   /** The identity providers whose accounts a profile lists. */
   accountProviders: string[];
+  /** Grants an actor its welcome credits, once; runs whenever one starts being used. */
+  welcome: (actorId: string) => Promise<void>;
   onProfileCreated: (event: ProfileCreatedEvent) => Promise<void>;
   getSession: (request: Request) => Promise<SessionResult>;
   selectProfile: (request: Request, profile: Tokens | null) => Promise<string | null>;
@@ -194,6 +196,7 @@ export const createProfiles = (args: {
         await discard();
         return logged(tagged.refusal, 'a profile actor could not be tagged');
       }
+      await args.welcome(created.value.id);
       try {
         await args.onProfileCreated({
           actorId: created.value.id,
@@ -257,6 +260,7 @@ export const createProfiles = (args: {
       const minted = await mint(found.value.id);
       if (!minted.ok) return logged(minted.refusal, 'a profile token could not be created');
       tokens = minted.value;
+      await args.welcome(found.value.id);
     }
     const cookie = await args.selectProfile(request, tokens);
     if (!cookie) return errorResponse({ status: 401, code: 'UNAUTHENTICATED', message: 'Sign in first.' });
@@ -271,7 +275,7 @@ export const createProfiles = (args: {
    * Who a sign-in that landed on `tokens` opens the session as: a profile
    * actor signs its owner in with that profile active. `null` refuses it.
    */
-  const land = async (tokens: Tokens): Promise<SessionActors | null> => {
+  const actorsOf = async (tokens: Tokens): Promise<SessionActors | null> => {
     if (args.max === null) return { person: tokens, profile: null };
     const actor = await naturali.getActor(tokens.actorId);
     if (!actor.ok) {
@@ -290,6 +294,15 @@ export const createProfiles = (args: {
       return null;
     }
     return { person: person.value, profile: tokens };
+  };
+
+  /** Lands a sign-in on its actors, each with its welcome credits. */
+  const land = async (tokens: Tokens): Promise<SessionActors | null> => {
+    const actors = await actorsOf(tokens);
+    if (!actors) return null;
+    await args.welcome(actors.person.actorId);
+    if (actors.profile) await args.welcome(actors.profile.actorId);
+    return actors;
   };
 
   /**

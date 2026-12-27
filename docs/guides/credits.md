@@ -34,9 +34,35 @@ there, and no other:
   `402 ACTOR_SPEND_UNPAYABLE`. The chat shows "You are out of credits." and,
   with `buyCreditsUrl`, the "Buy credits" link.
 
-Open each person's account and credit it from your server, for example in
-`onSignIn` and when a payment lands
-([Ledgers](https://naturali.ai/docs/modules/ledgers#examples)).
+## Welcome credits
+
+`credits.welcome` gives each person credits to start with, paid from the
+ledger account `credits.from` names:
+
+```ts
+const experts = createExpertsHandler({
+  // …
+  credits: { welcome: '150', from: 'purchases' },
+});
+```
+
+- At every sign-in, before your `onSignIn`, the handler opens the person's
+  account `actor:<actor_id>` and transfers the amount. The transfer's
+  `external_ref` is `welcome:<actor_id>`, which the ledger writes once, so
+  repeated or concurrent sign-ins grant once, and changing the amount grants
+  nothing to those who already have it.
+- With [profiles](profiles.md), each profile has its own account and gets its
+  own welcome credits when it is created, or when it is first used if it
+  existed before. `profiles.max` bounds how many a person can collect.
+- When the grant fails, such as from an account without the balance, the
+  person still signs in, the failure is logged and the next sign-in tries
+  again.
+- `credits.from` must be open in the ledger; an
+  [unbounded account](https://naturali.ai/docs/modules/ledgers#accounts-and-floors)
+  never runs out.
+- Without `credits.welcome`, the handler opens and grants nothing: do it from
+  your server, for example in `onSignIn`
+  ([Ledgers](https://naturali.ai/docs/modules/ledgers#examples)).
 
 ## Selling credits
 
@@ -66,12 +92,16 @@ window.location.assign((await response.json()).checkout_url);
 - naturali takes only `https` return URLs: to buy on your machine, serve the
   app through an `https` tunnel and set `publicUrl` to it.
 
-### The key's permissions
+## The key's permissions
 
 Beyond [the handler's](handler.md#the-keys-permissions), a key bounded by
-policies needs `credit-packages:ListCreditPackages`,
-`credit-packages:GetCreditPackage` and
-`credit-packages:CreateCreditPackageCheckout`.
+policies needs:
+
+- to grant welcome credits, `ledgers:PutLedgerAccount` and
+  `ledgers:CreateLedgerTransfer`;
+- to sell, `credit-packages:ListCreditPackages`,
+  `credit-packages:GetCreditPackage` and
+  `credit-packages:CreateCreditPackageCheckout`.
 
 ## Your own words and parts
 

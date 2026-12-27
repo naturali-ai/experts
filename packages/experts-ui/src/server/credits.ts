@@ -11,7 +11,18 @@ export type CreditsConfig = {
    * the app's `paths.credits`. Default `/credits`.
    */
   path?: string;
-};
+} & (
+  | {
+      /**
+       * What each actor gets once, a decimal string in the ledger's unit such as
+       * `"150"`, in an account the handler opens for it.
+       */
+      welcome: string;
+      /** The key of the ledger account the welcome credits are paid from. */
+      from: string;
+    }
+  | { welcome?: undefined; from?: undefined }
+);
 
 type Actor = { actorId: string; accessToken: string };
 type Serve = (request: Request, params: Record<string, string>) => Promise<Response>;
@@ -20,6 +31,9 @@ const DEFAULT_PATH = '/credits';
 
 /** The ledger account the binding charges for an actor. */
 const accountOf = (actorId: string) => `actor:${actorId}`;
+
+/** Names an actor's one welcome grant in the ledger. */
+const welcomeRef = (actorId: string) => `welcome:${actorId}`;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -54,6 +68,57 @@ export const readCreditsPath = (config: CreditsConfig | undefined): string => {
     throw new Error('createExpertsHandler: `credits.path` must be a path such as "/credits".');
   }
   return path.replace(/\/+$/, '');
+};
+
+/** What an actor gets once and the account that pays it; `null` without the option. */
+export const readWelcome = (
+  config: CreditsConfig | undefined,
+): { amount: string; from: string } | null => {
+  if (config?.welcome === undefined && config?.from === undefined) return null;
+  const { welcome: amount, from } = config;
+  if (!amount || !from || !/^\d+(\.\d+)?$/.test(amount) || Number(amount) === 0) {
+    throw new Error(
+      'createExpertsHandler: `credits.welcome` must be an amount above zero such as "150", with `credits.from` naming the account that pays it.',
+    );
+  }
+  return { amount, from };
+};
+
+/**
+ * Opens an actor's account and grants its welcome credits, once per actor: the
+ * ledger writes an `external_ref` once, whatever repeats or races it. A failure
+ * is logged and refuses nothing, so the actor's next arrival grants them.
+ */
+export const createWelcome = (args: {
+  welcome: { amount: string; from: string } | null;
+  naturali: Naturali;
+  expert: () => Promise<ExpertIds | null>;
+}): ((actorId: string) => Promise<void>) => {
+  const { welcome, naturali } = args;
+  if (!welcome) return async () => {};
+  const failed = (reason: string) =>
+    console.error(`experts-ui: the welcome credits were not granted (${reason})`);
+  return async (actorId) => {
+    const ids = await args.expert();
+    if (!ids) return failed('the Expert could not be read');
+    const ledgerId = ids.creditsLedgerId;
+    if (!ledgerId) return failed('the Expert names no credits ledger');
+    const account = accountOf(actorId);
+    const opened = await naturali.openAccount({ ledgerId, account });
+    if (!opened.ok) return failed(`${opened.refusal.status} ${opened.refusal.code}`);
+    const granted = await naturali.createTransfer({
+      ledgerId,
+      from: welcome.from,
+      to: account,
+      amount: welcome.amount,
+      externalRef: welcomeRef(actorId),
+      description: 'Welcome credits',
+    });
+    // A conflict is a grant already made with other values, such as another amount.
+    if (!granted.ok && granted.refusal.code !== 'LEDGER_EXTERNAL_REF_CONFLICT') {
+      failed(`${granted.refusal.status} ${granted.refusal.code}`);
+    }
+  };
 };
 
 /**

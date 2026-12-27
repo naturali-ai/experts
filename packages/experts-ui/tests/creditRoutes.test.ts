@@ -322,3 +322,131 @@ describe('every credits route', () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe('welcome credits', () => {
+  const LEDGER = `/ledgers/${LEDGER_ID}`;
+  const welcome = { welcome: '150', from: 'purchases' };
+
+  type Transfer = { from: string; to: string; amount: string; external_ref: string };
+  let accounts: Set<string>;
+  let transfers: Transfer[];
+
+  /** A ledger that writes an `external_ref` once, as naturali's does. */
+  const openLedger = (actorIds: string[]) => {
+    accounts = new Set(['purchases']);
+    transfers = [];
+    for (const actorId of actorIds) {
+      naturali[`PUT ${LEDGER}/accounts/actor:${actorId}`] = () => {
+        accounts.add(`actor:${actorId}`);
+        return reply(200, { key: `actor:${actorId}`, balance: '0.00', min_balance: '0.00' });
+      };
+    }
+    naturali[`POST ${LEDGER}/transfers`] = (call) => {
+      const body = call.body as Transfer;
+      if (!accounts.has(body.to)) return refusal(404, 'RESOURCE_NOT_FOUND');
+      const before = transfers.find((item) => item.external_ref === body.external_ref);
+      if (before) {
+        return before.amount === body.amount
+          ? reply(200, before)
+          : refusal(409, 'LEDGER_EXTERNAL_REF_CONFLICT');
+      }
+      transfers.push(body);
+      return reply(201, body);
+    };
+  };
+
+  const grants = () => transfers.map(({ from, to, amount, external_ref }) => [from, to, amount, external_ref]);
+  const ANA_GRANT = ['purchases', `actor:${ANA}`, '150', `welcome:${ANA}`];
+  const BRAND_GRANT = ['purchases', `actor:${BRAND}`, '150', `welcome:${BRAND}`];
+
+  beforeEach(() => openLedger([ANA, BRAND]));
+
+  it('opens the account and grants once, with the project key, before the app’s onSignIn', async () => {
+    const seen: unknown[] = [];
+    const onSignIn = vi.fn(async () => {
+      seen.push(...grants());
+    });
+    const handler = experts({ credits: welcome, onSignIn });
+    expect((await verifyCode(handler)).status).toBe(200);
+    expect(onSignIn).toHaveBeenCalledTimes(1);
+    expect(seen).toEqual([ANA_GRANT]);
+    for (const call of calls.filter((item) => item.path.startsWith(LEDGER))) {
+      expect(call.authorization).toBe(`Bearer ${API_KEY}`);
+    }
+    expect((await verifyCode(handler)).status).toBe(200);
+    expect(grants()).toEqual([ANA_GRANT]);
+  });
+
+  it('grants once to concurrent sign-ins', async () => {
+    const handler = experts({ credits: welcome });
+    const responses = await Promise.all([verifyCode(handler), verifyCode(handler), verifyCode(handler)]);
+    expect(responses.map((response) => response.status)).toEqual([200, 200, 200]);
+    expect(grants()).toEqual([ANA_GRANT]);
+  });
+
+  it('grants nothing more once the amount changes', async () => {
+    await verifyCode(experts({ credits: welcome }));
+    const response = await verifyCode(experts({ credits: { ...welcome, welcome: '200' } }));
+    expect(response.status).toBe(200);
+    expect(grants()).toEqual([ANA_GRANT]);
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it('signs the person in when the grant fails, and grants on the next sign-in', async () => {
+    const ledgerTransfers = naturali[`POST ${LEDGER}/transfers`]!;
+    naturali[`POST ${LEDGER}/transfers`] = () => refusal(409, 'LEDGER_INSUFFICIENT_BALANCE');
+    const handler = experts({ credits: welcome });
+    expect((await verifyCode(handler)).status).toBe(200);
+    expect(grants()).toEqual([]);
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('LEDGER_INSUFFICIENT_BALANCE'));
+    naturali[`POST ${LEDGER}/transfers`] = ledgerTransfers;
+    await verifyCode(handler);
+    expect(grants()).toEqual([ANA_GRANT]);
+  });
+
+  it('opens and grants nothing without the option, or without a credits ledger', async () => {
+    await verifyCode(experts());
+    await verifyCode(experts({ credits: { path: '/credits' } }));
+    naturali['GET /experts/exp_coach'] = expert(null);
+    expect((await verifyCode(experts({ credits: welcome }))).status).toBe(200);
+    expect(calls.some((call) => call.path.startsWith(LEDGER))).toBe(false);
+  });
+
+  it('gives each profile its own account and grant, on creation or when first selected', async () => {
+    const handler = experts({ credits: welcome, profiles: {} });
+    const cookie = await signIn(handler);
+    expect(grants()).toEqual([ANA_GRANT]);
+
+    naturali['GET /actors'] = () => page([]);
+    naturali['POST /actors'] = () => reply(201, actor(BRAND));
+    naturali[`PATCH /actors/${BRAND}/tags`] = () => reply(200, {});
+    const created = await handler.handler(post('profiles', { name: 'Brand' }, cookie));
+    expect(created.status).toBe(201);
+    expect(grants()).toEqual([ANA_GRANT, BRAND_GRANT]);
+    await selectBrand(handler, cookie);
+    expect(grants()).toEqual([ANA_GRANT, BRAND_GRANT]);
+
+    transfers = [];
+    await selectBrand(handler, cookie);
+    expect(grants()).toEqual([BRAND_GRANT]);
+  });
+
+  it('grants the owner and the profile a sign-in lands on', async () => {
+    naturali['POST /actor-auth/code/verify'] = () =>
+      reply(201, { ...tokens(BRAND), created: false });
+    await signIn(experts({ credits: welcome, profiles: {} }));
+    expect(grants()).toEqual([ANA_GRANT, BRAND_GRANT]);
+  });
+
+  it('refuses an amount without its account, an account without an amount, or a bad amount', () => {
+    for (const credits of [
+      { welcome: '150' },
+      { from: 'purchases' },
+      { welcome: '0', from: 'purchases' },
+      { welcome: '-1', from: 'purchases' },
+      { welcome: '1,5', from: 'purchases' },
+    ]) {
+      expect(() => experts({ credits: credits as ExpertsConfig['credits'] })).toThrow(/credits.welcome/);
+    }
+  });
+});

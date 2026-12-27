@@ -28,7 +28,7 @@ export const { GET, POST } = experts;
 | `onDeleteAccount` | Runs when a person deletes their account, before naturali deletes it ([below](#deleting-an-account)) |
 | `accounts`      | Accounts a person links at other providers ([Linked accounts](linked-accounts.md)) |
 | `services`      | Services a person connects their account at ([Connected services](connected-services.md)) |
-| `credits`       | Where the app sells credits ([Credits](credits.md#selling-credits)) |
+| `credits`       | The [welcome credits](credits.md#welcome-credits) and where the app [sells credits](credits.md#selling-credits) |
 | `profiles`    | Several actors a person works as, one at a time ([Profiles](profiles.md)) |
 | `onProfileCreated` | Runs after a profile's actor is created ([Profiles](profiles.md#hooks-and-session)) |
 | `basePath`      | Where it is mounted; default `/api/experts`                 |
@@ -71,6 +71,7 @@ minute.
 | Creating, renaming and selecting profiles              | The project key           |
 | The chat, the person's cases and decisions, MCP consent  | The person's access token |
 | The person's credits                                     | The person's access token |
+| Opening credits accounts and granting welcome credits    | The project key           |
 | Listing credit packages and opening a checkout           | The project key           |
 
 So naturali answers `404` for a session or a case that is not the person's.
@@ -88,8 +89,8 @@ and every grant the
 Expert's actor policy carries. A project that caps actor tokens
 ([`actor_policy_ids`](https://naturali.ai/docs/modules/projects#capping-actor-tokens))
 must allow the actor policy. With `accounts`, it needs those of
-[Linked accounts](linked-accounts.md#the-keys-permissions) as well; to sell
-credits, those of [Credits](credits.md#the-keys-permissions); with
+[Linked accounts](linked-accounts.md#the-keys-permissions) as well; to grant or
+sell credits, those of [Credits](credits.md#the-keys-permissions); with
 `services`, those of
 [Connected services](connected-services.md#the-keys-permissions); with
 `profiles`, those of [Profiles](profiles.md#the-keys-permissions).
