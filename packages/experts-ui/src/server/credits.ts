@@ -1,5 +1,5 @@
 import { NaturaliClient } from '@naturali/sdk';
-import type { CreditsView } from '../shared/credits.js';
+import type { CheckoutView, CreditsView } from '../shared/credits.js';
 import { errorResponse, json } from './errors.js';
 import type { ExpertIds, Naturali } from './naturali.js';
 import { call, type Refusal } from './sdk.js';
@@ -34,6 +34,12 @@ const accountOf = (actorId: string) => `actor:${actorId}`;
 
 /** Names an actor's one welcome grant in the ledger. */
 const welcomeRef = (actorId: string) => `welcome:${actorId}`;
+
+/** Names the transfer that pays out a checkout: naturali writes it once the payment succeeds. */
+const saleRef = (checkoutId: string) => `stripe:checkout_session:${checkoutId}`;
+
+// A sale is looked up newest first, from a page the person has just returned to.
+const SALE_PAGES_MAX = 3;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -206,8 +212,30 @@ export const createCreditRoutes = (args: {
       return json({ status: 201, body: { checkout_url: opened.value } });
     });
 
+  // naturali serves no payment status: the transfer is the proof, never the
+  // return from the payment page.
+  const checkoutState: Serve = (request, params) =>
+    withLedger(request, async (actor, ledgerId) => {
+      const account = accountOf(actor.actorId);
+      const ref = saleRef(params.checkoutId ?? '');
+      let checkout: CheckoutView = { status: 'pending', credits: null };
+      let cursor: string | null = null;
+      for (let page = 0; page < SALE_PAGES_MAX; page += 1) {
+        const listed = await naturali.listTransfers({ ledgerId, account, cursor });
+        if (!listed.ok) return relayKey(listed.refusal);
+        const sale = listed.value.transfers.find(
+          (item) => item.to === account && item.externalRef === ref,
+        );
+        if (sale) checkout = { status: 'paid', credits: sale.amount };
+        cursor = listed.value.nextCursor;
+        if (sale || !cursor) break;
+      }
+      return json({ status: 200, body: { checkout } });
+    });
+
   return {
     credits: { GET: read },
+    'credits/checkouts/:checkoutId': { GET: checkoutState },
     'credit-packages': { GET: packages },
     'credit-packages/:creditPackageId/checkouts': { POST: checkout },
   };

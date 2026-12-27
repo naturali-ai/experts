@@ -72,7 +72,7 @@ minute.
 | The chat, the person's cases and decisions, MCP consent  | The person's access token |
 | The person's credits                                     | The person's access token |
 | Opening credits accounts and granting welcome credits    | The project key           |
-| Listing credit packages and opening a checkout           | The project key           |
+| Listing credit packages, opening a checkout and following it | The project key       |
 
 So naturali answers `404` for a session or a case that is not the person's.
 An Expert that cannot be read, or is not deployed yet, answers

@@ -318,6 +318,11 @@ export const creditsText = ({ t, locale, prefixed }: Catalog): CreditsMessages =
   packagesUnavailable: t('experts.credits.packagesUnavailable'),
   noPackages: t('experts.credits.noPackages'),
   off: t('experts.credits.off'),
+  confirming: t('experts.credits.confirming'),
+  paid: (amount) => t('experts.credits.paid', { amount: formatAmount(amount, locale) }),
+  pending: t('experts.credits.pending'),
+  late: t('experts.credits.late'),
+  checkAgain: t('experts.credits.checkAgain'),
   checkoutFailed: t('experts.credits.checkoutFailed'),
   errors: { ...prefixed('experts.credits.errors.'), ...prefixed('experts.errors.') },
 });

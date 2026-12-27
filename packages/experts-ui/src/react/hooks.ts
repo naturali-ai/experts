@@ -53,6 +53,7 @@ export {
 } from './data.js';
 export { useMcp, type UseMcp } from './mcp.js';
 export { useCredits, type UseCredits } from './credits.js';
+export { useCheckoutReturn, type UseCheckoutReturn } from './checkoutReturn.js';
 export {
   useCreditCheckout,
   useCreditPackages,

@@ -20,5 +20,12 @@ export type CreditPackageView = {
   currency: string;
 };
 
+/** What the ledger says of a checkout, as `GET credits/checkouts/{id}` answers it. */
+export type CheckoutView =
+  /** The sale's credits are in the active actor's account. */
+  | { status: 'paid'; credits: string }
+  /** They are not: unpaid, or paid and not confirmed yet. */
+  | { status: 'pending'; credits: null };
+
 /** The refusal of a turn the actor's account cannot pay. */
 export const UNPAYABLE_CODE = 'ACTOR_SPEND_UNPAYABLE';

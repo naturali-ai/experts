@@ -175,6 +175,7 @@ When the Expert names a `credits_ledger_id` ([Credits](../guides/credits.md)); `
 | Route          | Does                                                                                      |
 | -------------- | ----------------------------------------------------------------------------------------- |
 | `GET /credits` | The active actor's account, read with its token: `{ credits: { balance, min_balance, frozen } }` |
+| `GET /credits/checkouts/{checkout_session_id}` | Whether the checkout's credits are in the active actor's account: `{ checkout: { status, credits } }` |
 | `GET /credit-packages` | What is on sale, cheapest first: `{ packages: [{ id, name, credits, price, currency }] }` |
 | `POST /credit-packages/{credit_package_id}/checkouts` | Opens a checkout of the package for the active actor: `201 { checkout_url }`, the page to send the person to |
 
@@ -182,6 +183,11 @@ When the Expert names a `credits_ledger_id` ([Credits](../guides/credits.md)); `
 `min_balance` is `null` for an unbounded account. `{ credits: null }` when the
 actor has no account open. Signed out is `401 UNAUTHENTICATED`; any other refusal is
 relayed with naturali's status and code.
+
+A checkout's `status` is `paid`, with the `credits` it added, once naturali
+transferred them, and `pending` until then, whether or not the person paid; it
+is looked for in the account's latest 300 transfers. A checkout of someone else
+is `pending`.
 
 `packages` are the project's active
 [credit packages](https://naturali.ai/docs/modules/credit-packages) of the

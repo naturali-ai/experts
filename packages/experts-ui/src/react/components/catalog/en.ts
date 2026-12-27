@@ -313,6 +313,13 @@ export const EN = {
   'experts.credits.packagesUnavailable': 'The packages could not be loaded. Try again later.',
   'experts.credits.noPackages': 'No credits are on sale right now.',
   'experts.credits.off': 'This app does not use credits.',
+  'experts.credits.confirming': 'Confirming your payment…',
+  'experts.credits.paid': 'Payment received. {amount} credits were added to your balance.',
+  'experts.credits.pending':
+    'Your credits arrive once the payment is confirmed. Some payment methods take a few minutes or longer. You can leave this page.',
+  'experts.credits.late':
+    'Your credits are on their way. They arrive on their own once the payment is confirmed.',
+  'experts.credits.checkAgain': 'Check again',
   'experts.credits.checkoutFailed': 'The payment page could not be opened. Nothing was charged.',
   'experts.credits.errors.CREDIT_PACKAGE_ARCHIVED': 'This package is no longer on sale.',
   'experts.credits.errors.RESOURCE_NOT_FOUND': 'This package is no longer on sale.',

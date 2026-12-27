@@ -184,6 +184,104 @@ describe('the Credits page', () => {
   });
 });
 
+describe('the return from a checkout', () => {
+  const READ = 'GET credits/checkouts/cs_test_1';
+  const pending = ok({ checkout: { status: 'pending', credits: null } });
+  const paid = ok({ checkout: { status: 'paid', credits: '100.00' } });
+  const reads = () => requests.filter((request) => request === READ).length;
+  // One second at a time: a timer set by a render only runs in the next `act`.
+  const wait = async (ms: number) => {
+    for (let left = ms; left > 0; left -= 1000) {
+      await act(() => vi.advanceTimersByTimeAsync(Math.min(left, 1000)));
+    }
+  };
+
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/credits?checkout=cs_test_1');
+    vi.useFakeTimers();
+  });
+  afterEach(() => void vi.useRealTimers());
+
+  it('says the payment was received once the credits land, with the new balance everywhere', async () => {
+    routes['GET credits'] = [balance('12.50'), balance('12.50'), balance('112.50')];
+    routes[READ] = [pending, paid];
+    render(<ExpertsApp />);
+    await wait(100);
+    expect(within(screen.getByRole('main')).getByRole('status').textContent).toContain('Confirming your payment');
+    expect(screen.getAllByText('12.50 credits')).toHaveLength(2);
+
+    await wait(4000);
+    expect(within(screen.getByRole('main')).getByRole('status').textContent).toBe(
+      'Payment received. 100.00 credits were added to your balance.',
+    );
+    expect(screen.getAllByText('112.50 credits')).toHaveLength(2);
+    // A reload does not say it again, and nothing is read any more.
+    expect(window.location.search).toBe('');
+    await wait(60_000);
+    expect(reads()).toBe(2);
+  });
+
+  it('says a payment that settles later is pending, then received when it lands', async () => {
+    routes[READ] = [...Array.from({ length: 30 }, () => pending), paid];
+    render(<ExpertsApp locale="pt-BR" />);
+    await wait(20_000);
+    expect(within(screen.getByRole('main')).getByRole('status').textContent).toContain(
+      'Os seus créditos chegam assim que o pagamento for confirmado.',
+    );
+    expect(window.location.search).toBe('?checkout=cs_test_1');
+    await wait(5 * 60_000);
+    expect(within(screen.getByRole('main')).getByRole('status').textContent).toContain('Pagamento recebido.');
+    expect(reads()).toBe(31);
+  });
+
+  it('stops after a bound, says the credits are on their way, and checks again when asked', async () => {
+    routes[READ] = [pending];
+    render(<ExpertsApp />);
+    await wait(20 * 60_000);
+    expect(within(screen.getByRole('main')).getByRole('status').textContent).toContain('Your credits are on their way.');
+    const bound = reads();
+    await wait(20 * 60_000);
+    expect(reads()).toBe(bound);
+
+    routes[READ] = [paid];
+    act(() => screen.getByRole('button', { name: 'Check again' }).click());
+    await wait(100);
+    expect(within(screen.getByRole('main')).getByRole('status').textContent).toContain('Payment received.');
+  });
+
+  it('keeps asking when a read fails, and never takes the address for a payment', async () => {
+    routes[READ] = [refused(502, 'UPSTREAM_UNAVAILABLE'), paid];
+    const { unmount } = render(<ExpertsApp />);
+    await wait(100);
+    expect(within(screen.getByRole('main')).getByRole('status').textContent).not.toContain('Payment received');
+    await wait(4000);
+    expect(within(screen.getByRole('main')).getByRole('status').textContent).toContain('Payment received.');
+    unmount();
+
+    window.history.replaceState(null, '', '/credits?checkout=paid');
+    render(<ExpertsApp />);
+    await wait(100);
+    expect(within(screen.getByRole('main')).queryByRole('status')).toBeNull();
+  });
+
+  it('shows the page as it is after a cancelled checkout', async () => {
+    window.history.replaceState(null, '', '/credits');
+    render(<ExpertsApp />);
+    await wait(100);
+    expect(screen.getByText('Starter')).toBeTruthy();
+    expect(within(screen.getByRole('main')).queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('leaves the checkout behind on another page', async () => {
+    routes[READ] = [pending];
+    render(<ExpertsApp />);
+    await wait(100);
+    act(() => screen.getByRole('button', { name: 'Your data' }).click());
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/data');
+  });
+});
+
 describe('the buy link', () => {
   it('goes to the Credits page inside the app when the project sells packages', async () => {
     const user = userEvent.setup();

@@ -294,9 +294,67 @@ describe('POST /credit-packages/:id/checkouts', () => {
   });
 });
 
+const transfer = (id: string, fields: Record<string, unknown>) => ({
+  id,
+  srn: `srn:${id}`,
+  ledger_id: LEDGER_ID,
+  from: 'sales',
+  to: `actor:${ANA}`,
+  amount: '100.00',
+  external_ref: null,
+  description: null,
+  metadata: {},
+  created_at: '2026-12-27T10:00:00.000Z',
+  ...fields,
+});
+
+describe('GET /credits/checkouts/:id', () => {
+  const TRANSFERS = `GET /ledgers/${LEDGER_ID}/transfers`;
+  const sale = (fields: Record<string, unknown> = {}) =>
+    transfer('ltr_sale', { external_ref: 'stripe:checkout_session:cs_test_1', ...fields });
+  const read = async (handler: Handler, cookie: string) => {
+    const response = await handler.handler(get('credits/checkouts/cs_test_1', cookie));
+    expect(response.status).toBe(200);
+    return response.json();
+  };
+
+  it('is paid once the sale’s transfer is in the active actor’s account, whatever page it is on', async () => {
+    const handler = experts();
+    const cookie = await signIn(handler);
+    naturali[TRANSFERS] = (call) =>
+      call.query.get('cursor') === 'two'
+        ? page([sale()])
+        : page([transfer('ltr_1', { external_ref: 'stripe:checkout_session:cs_test_2' })], 'two');
+    expect(await read(handler, cookie)).toEqual({ checkout: { status: 'paid', credits: '100.00' } });
+    expect(calls).toHaveLength(2);
+    for (const call of calls) {
+      expect(call.query.get('account')).toBe(`actor:${ANA}`);
+      expect(call.authorization).toBe(`Bearer ${API_KEY}`);
+    }
+  });
+
+  it('is pending without the transfer, and for one that paid someone else', async () => {
+    const handler = experts();
+    const cookie = await signIn(handler);
+    for (const transfers of [[], [sale({ to: 'actor:actor_bob' })]]) {
+      naturali[TRANSFERS] = () => page(transfers);
+      expect(await read(handler, cookie)).toEqual({ checkout: { status: 'pending', credits: null } });
+    }
+  });
+
+  it('stops looking after a few pages', async () => {
+    const handler = experts();
+    const cookie = await signIn(handler);
+    naturali[TRANSFERS] = () => page([], 'more');
+    expect(await read(handler, cookie)).toMatchObject({ checkout: { status: 'pending' } });
+    expect(calls).toHaveLength(3);
+  });
+});
+
 describe('every credits route', () => {
   const requests = (cookie?: string): Request[] => [
     get('credits', cookie),
+    get('credits/checkouts/cs_test_1', cookie),
     get('credit-packages', cookie),
     post('credit-packages/cpkg_small/checkouts', {}, cookie),
   ];
