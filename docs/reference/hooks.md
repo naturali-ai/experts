@@ -15,12 +15,13 @@ Everything `<ExpertsProvider>` holds; throws outside it
 | `sessions`                              | Their open sessions (`UseSessions`)                                                           |
 | `sessionId`, `session`                  | The open session; `null` is a new conversation                                                |
 | `selectSession(id)`                     | Opens a session, or a new conversation with `null`                                            |
-| `page`                                  | `chat`, `data` (`playbookId`, `caseId`), `mcp`, `accounts`, `services`, `delete-account`, `view` (`viewId`, `params`), `not-found` or `consent` (`requestId`), by the URL ([paths](../guides/experts-app.md#paths)) |
-| `paths`                                 | Where each page lives: `{ chat, data, mcp, accounts, services, deleteAccount }`               |
+| `page`                                  | `chat`, `data` (`playbookId`, `caseId`), `mcp`, `accounts`, `services`, `credits`, `delete-account`, `view` (`viewId`, `params`), `not-found` or `consent` (`requestId`), by the URL ([paths](../guides/experts-app.md#paths)) |
+| `paths`                                 | Where each page lives: `{ chat, data, mcp, accounts, services, credits, deleteAccount }`               |
 | `openData(target?)`                     | Shows the person's data: one case, or every playbook                                          |
 | `openMcp()`                             | Shows how to connect an AI client                                                             |
 | `openAccounts()`                        | Shows the accounts the person linked                                                          |
 | `openServices()`                        | Shows the services the person connected                                                       |
+| `openCredits()`                         | Shows the person's credits and the packages on sale                                           |
 | `openDeleteAccount()`                   | Shows the page confirming the account's deletion                                              |
 | `ask(message)`                          | Opens a new conversation whose first message the chat sends                                   |
 | `query`, `setQuery`                     | The session search                                                                            |
@@ -32,7 +33,7 @@ Everything `<ExpertsProvider>` holds; throws outside it
 | `openPanel(id, params?)`, `closePanel()` | Opens the side panel on a view's panel; closes it              |
 | `viewHref(id, params?)`                 | The URL of a view's page, or `null`                                                           |
 | `openView(id, params?)`                 | Goes to a view's page inside the app                                                          |
-| `buyCreditsUrl`                         | Where the person buys credits, or `null`                                                      |
+| `buyCreditsUrl`                         | The app's own `buyCreditsUrl`, or `null`                                                      |
 | `say(message)`                          | Sends a message in the open session once no turn is running; without one, `ask`               |
 | `turns`, `turnRunning`                  | How many chat turns ended, and whether the Expert is answering in the open session            |
 | `turnStarted(id)`, `turnResumed(id)`, `turnEnded(id)` | What the chat calls when a session's turn starts, when it opens on one running, and when the turn ends |
@@ -167,11 +168,18 @@ selecting it ([Profiles](../guides/profiles.md)).
 | Hook           | Answers                                          |
 | -------------- | ------------------------------------------------ |
 | `useCredits()` | `{ status, enabled, credits, refresh(), error }` |
+| `useCreditPackages()` | `{ status, enabled, packages, refresh(), error }` |
+| `useCreditCheckout()` | `{ open(creditPackageId), opening, error }` |
 
 `enabled` is `false` when the Expert names no credits ledger. `credits` is
 `{ balance, min_balance, frozen }`, or `null` when the actor reaches no
 account. It reads again after each chat turn (`turns`) and profile switch
 ([Credits](../guides/credits.md)).
+
+`packages` are what the project sells, each
+`{ id, name, credits, price, currency }`. `open` sends the browser to the
+payment page of one; `opening` is the package whose page is opening, and `error`
+why the last did not open.
 
 ## `useToast()`
 

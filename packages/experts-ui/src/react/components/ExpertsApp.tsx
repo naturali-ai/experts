@@ -12,7 +12,10 @@ import { ChatHeader } from './ChatHeader.js';
 import { ChatPage } from './ChatPage.js';
 import { ConnectedServices } from './ConnectedServices.js';
 import { Connections } from './Connections.js';
+import { CreditsPageContext } from './buyCredits.js';
+import { CreditPackages } from './CreditPackages.js';
 import { Credits } from './Credits.js';
+import { CreditsPage, type CreditsPageComponents } from './CreditsPage.js';
 import { ConnectionsLink } from './ConnectionsLink.js';
 import { Data } from './Data.js';
 import { DataLink } from './DataLink.js';
@@ -43,7 +46,7 @@ import { ToastProvider } from './Toast.js';
  * The parts `<ExpertsApp/>` renders, one per slot. Each reads what it needs
  * from `useExperts()`; `null` leaves an optional slot out.
  */
-export type ExpertsAppComponents = ChatPageComponents & {
+export type ExpertsAppComponents = ChatPageComponents & CreditsPageComponents & {
   Brand: ComponentType | null;
   SignInPage: ComponentType<{ brand?: ReactNode }>;
   SessionActions: ComponentType | null;
@@ -78,6 +81,11 @@ export type ExpertsAppComponents = ChatPageComponents & {
   LinkedAccounts: ComponentType<{ label?: string }> | null;
   /** The "Connections" tab of the connected services; `null` leaves the tab out. */
   ConnectedServices: ComponentType<{ label?: string }> | null;
+  /**
+   * The person's credits and the packages on sale, in place of the chat;
+   * `null` leaves the page out, and the buy links that lead to it.
+   */
+  CreditsPage: ComponentType<{ components?: Partial<CreditsPageComponents> }> | null;
   /** Confirms deleting the person's account, in place of the chat. */
   DeleteAccount: ComponentType;
   /** In place of the chat on a path no page has. */
@@ -127,6 +135,8 @@ const DEFAULT_COMPONENTS: ExpertsAppComponents = {
   Mcp,
   LinkedAccounts,
   ConnectedServices,
+  CreditsPage,
+  CreditPackages,
   DeleteAccount,
   NotFound,
   McpConsentPage,
@@ -176,6 +186,8 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
         ConnectedServices: parts.ConnectedServices,
       }}
     />
+  ) : page.kind === 'credits' && parts.CreditsPage ? (
+    <parts.CreditsPage components={{ CreditPackages: parts.CreditPackages }} />
   ) : deleteAccount ? (
     <parts.DeleteAccount />
   ) : (
@@ -225,9 +237,9 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
  * The whole page: sign-in for a signed-out person, then the current page's
  * sidebar (`main`, or one of `sidebars`) and the page: the chat with its details and side panel, the person's data,
  * the connections (an AI client, linked accounts, connected services),
- * deleting the account, or a view's page. Each page has its path (`paths`:
+ * their credits, deleting the account, or a view's page. Each page has its path (`paths`:
  * `/`, `/data`, `/mcp`, `/accounts` and `/services` for the connections'
- * tabs, and `/delete-account` by default; a view's `path`); any other path
+ * tabs, `/credits` and `/delete-account` by default; a view's `path`); any other path
  * shows that no page has it. The open session is the chat's `?session=`, and
  * an AI client's request to connect `?consent_request=` on any path.
  */
@@ -266,7 +278,9 @@ export const ExpertsApp = (props: ExpertsAppProps) => {
                 <parts.SignInPage brand={brand ?? undefined} />
               </SignedOut>
               <SignedIn>
-                <SignedInShell parts={parts} brand={brand} />
+                <CreditsPageContext.Provider value={parts.CreditsPage !== null}>
+                  <SignedInShell parts={parts} brand={brand} />
+                </CreditsPageContext.Provider>
               </SignedIn>
             </ToastProvider>
           </Page>

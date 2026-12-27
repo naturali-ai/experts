@@ -44,6 +44,12 @@ export { SignIn, type SignInProps } from './SignIn.js';
 export { LocaleMenu, type LocaleMenuProps } from './LocaleMenu.js';
 export { ProfileMenu, type ProfileMenuProps } from './ProfileMenu.js';
 export { Credits, type CreditsProps } from './Credits.js';
+export {
+  CreditsPage,
+  type CreditsPageComponents,
+  type CreditsPageProps,
+} from './CreditsPage.js';
+export { CreditPackages, type CreditPackagesProps } from './CreditPackages.js';
 export { LinkedAccounts, type LinkedAccountsProps } from './LinkedAccounts.js';
 export { ConnectedServices, type ConnectedServicesProps } from './ConnectedServices.js';
 export { DeleteAccount, type DeleteAccountProps } from './DeleteAccount.js';

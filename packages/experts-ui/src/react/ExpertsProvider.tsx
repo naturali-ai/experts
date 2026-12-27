@@ -52,7 +52,7 @@ export type ExpertsProviderProps = {
   onSignedOut?: () => void;
   /**
    * Where each page lives; by default `/`, `/data`, `/mcp`, `/accounts`,
-   * `/services` and `/delete-account`.
+   * `/services`, `/credits` and `/delete-account`.
    */
   paths?: Partial<ExpertsPaths>;
   /**
@@ -67,7 +67,8 @@ export type ExpertsProviderProps = {
   sidebars?: ExpertsSidebar[];
   /**
    * Where the person buys credits, such as the app's billing page: the
-   * credits and the out-of-credits refusal link to it. Default: no link.
+   * credits and the out-of-credits refusal link to it. Default: in
+   * `<ExpertsApp/>`, the Credits page when the project sells packages.
    */
   buyCreditsUrl?: string;
   children?: ReactNode;
@@ -85,6 +86,8 @@ export type ExpertsPaths = {
   accounts: string;
   /** The services the person connected their account at. */
   services: string;
+  /** The person's credits and the packages on sale. */
+  credits: string;
   /** Confirms deleting the person's account. */
   deleteAccount: string;
 };
@@ -96,7 +99,7 @@ export type ExpertsSidePanel = { viewId: string; params: ViewParams };
  * What the page shows, by the URL's path (`paths`): the chat, the person's
  * data in the Expert's playbooks, how to connect an AI client to the Expert's
  * MCP server, the accounts the person linked at other providers, the services
- * they connected, a view's page with its params, or that no page has the
+ * they connected, their credits, a view's page with its params, or that no page has the
  * path; or, on any path, an AI client's request to connect
  * (`?consent_request=`, set by the server's sign-in).
  */
@@ -106,6 +109,7 @@ export type ExpertsPage =
   | { kind: 'mcp' }
   | { kind: 'accounts' }
   | { kind: 'services' }
+  | { kind: 'credits' }
   | { kind: 'delete-account' }
   | { kind: 'view'; viewId: string; params: ViewParams }
   | { kind: 'not-found' }
@@ -136,6 +140,8 @@ export type ExpertsContextValue = {
   openAccounts: () => void;
   /** Shows the services the person connected (`paths.services`). */
   openServices: () => void;
+  /** Shows the person's credits and the packages on sale (`paths.credits`). */
+  openCredits: () => void;
   /** Shows the page confirming the account's deletion (`paths.deleteAccount`). */
   openDeleteAccount: () => void;
   /** Opens a new conversation whose first message is `message`, sent by the chat. */
@@ -182,7 +188,7 @@ export type ExpertsContextValue = {
   viewHref: (id: string, params?: ViewParams) => string | null;
   /** Goes to view `id`'s page with `params`, inside the app; nothing when `viewHref` is `null`. */
   openView: (id: string, params?: ViewParams) => void;
-  /** Where the person buys credits; `null` without one. */
+  /** The app's own `buyCreditsUrl`; `null` without one. */
   buyCreditsUrl: string | null;
   /** How many chat turns ended; a part showing what a turn spends reads again when it moves. */
   turns: number;
@@ -215,6 +221,7 @@ const DEFAULT_PATHS: ExpertsPaths = {
   mcp: '/mcp',
   accounts: '/accounts',
   services: '/services',
+  credits: '/credits',
   deleteAccount: '/delete-account',
 };
 
@@ -258,6 +265,7 @@ export const readPage = (
   if (path === paths.mcp) return { kind: 'mcp' };
   if (path === paths.accounts) return { kind: 'accounts' };
   if (path === paths.services) return { kind: 'services' };
+  if (path === paths.credits) return { kind: 'credits' };
   if (path === paths.deleteAccount) return { kind: 'delete-account' };
   if (path === paths.data) {
     const playbookId = url.searchParams.get(PLAYBOOK);
@@ -314,9 +322,18 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       mcp: trimPath(own?.mcp ?? DEFAULT_PATHS.mcp),
       accounts: trimPath(own?.accounts ?? DEFAULT_PATHS.accounts),
       services: trimPath(own?.services ?? DEFAULT_PATHS.services),
+      credits: trimPath(own?.credits ?? DEFAULT_PATHS.credits),
       deleteAccount: trimPath(own?.deleteAccount ?? DEFAULT_PATHS.deleteAccount),
     }),
-    [own?.chat, own?.data, own?.mcp, own?.accounts, own?.services, own?.deleteAccount],
+    [
+      own?.chat,
+      own?.data,
+      own?.mcp,
+      own?.accounts,
+      own?.services,
+      own?.credits,
+      own?.deleteAccount,
+    ],
   );
   const location = useSyncExternalStore(subscribe, readLocation, () => paths.chat);
   const fromUrl = useMemo(
@@ -409,6 +426,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
   const openMcp = useCallback(() => goTo(paths.mcp, {}), [goTo, paths]);
   const openAccounts = useCallback(() => goTo(paths.accounts, {}), [goTo, paths]);
   const openServices = useCallback(() => goTo(paths.services, {}), [goTo, paths]);
+  const openCredits = useCallback(() => goTo(paths.credits, {}), [goTo, paths]);
   const openDeleteAccount = useCallback(() => goTo(paths.deleteAccount, {}), [goTo, paths]);
 
   // Kept per person: the next one to sign in never goes back to another's page.
@@ -534,6 +552,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       openMcp,
       openAccounts,
       openServices,
+      openCredits,
       openDeleteAccount,
       ask,
       takeAsked,
@@ -573,6 +592,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       openMcp,
       openAccounts,
       openServices,
+      openCredits,
       openDeleteAccount,
       openPanel,
       openView,

@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { UNPAYABLE_CODE } from '../../shared/credits.js';
 import { useChat, useOptionalExperts, type UseChatOptions } from '../hooks.js';
+import { useBuyCredits } from './buyCredits.js';
 import { SendIcon } from './icons.js';
 import { MessageContent, type MessageContentProps } from './MessageContent.js';
 import type { ChatMessages, ErrorMessages } from './messages.js';
@@ -32,7 +33,8 @@ export type ChatProps = Pick<UseChatOptions, 'basePath'> & {
   MessageContent?: ComponentType<MessageContentProps>;
   /**
    * Where the person buys credits, linked from the out-of-credits refusal;
-   * default the provider's `buyCreditsUrl`.
+   * default the provider's `buyCreditsUrl`, or the Credits page when the
+   * project sells packages.
    */
   buyCreditsUrl?: string;
   className?: string;
@@ -94,14 +96,17 @@ export const Chat = (props: ChatProps) => {
   }, [chat.sessionId, experts, idle, send]);
 
   const message = errorText(errors, chat.error?.code);
-  const buyUrl = props.buyCreditsUrl ?? experts?.buyCreditsUrl ?? null;
+  const buy = useBuyCredits({
+    url: props.buyCreditsUrl,
+    wanted: chat.error?.code === UNPAYABLE_CODE,
+  });
   const error = message ? (
     <p role="alert" className="experts-chat__error">
       {message}
-      {chat.error?.code === UNPAYABLE_CODE && buyUrl ? (
+      {buy ? (
         <>
           {' '}
-          <a className="experts-link experts-chat__buy" href={buyUrl}>
+          <a className="experts-link experts-chat__buy" {...buy}>
             {text.buyCredits}
           </a>
         </>

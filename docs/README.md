@@ -35,7 +35,7 @@ the handler and renders `<ExpertsApp/>`.
 - [Profiles](guides/profiles.md): one person working as one of several
   actors, such as one per brand.
 - [Credits](guides/credits.md): each person's balance, and the refusal once
-  they run out, with your link to buy more.
+  they run out, welcome credits, and the page selling more.
 - [`<ExpertsApp/>`](guides/experts-app.md): the whole app.
 - [The layout and its slots](guides/layout.md): what each slot is for, and
   filling it with your own part or view.
