@@ -1,4 +1,4 @@
-import { NaturaliClient } from '@naturali/sdk';
+import type { ClientFor } from './client.js';
 import type { CaseSummary, InputWrite } from '../shared/cases.js';
 import { isRecord } from './definitions.js';
 import { call } from './sdk.js';
@@ -29,9 +29,9 @@ export type CaseRead = { data: unknown; playbookId: string; playbookVersion: num
  * The person's cases, read with their access token: naturali keeps the token
  * to the actor's own cases in the Expert's playbooks.
  */
-export const createCases = (args: { projectId: string }) => {
+export const createCases = (args: { projectId: string; clientFor: ClientFor }) => {
   const path = { project_id: args.projectId };
-  const client = (accessToken: string) => new NaturaliClient({ token: accessToken });
+  const client = args.clientFor;
 
   const list = (
     actor: { actorId: string; accessToken: string },

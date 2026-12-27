@@ -1,4 +1,4 @@
-import { NaturaliClient } from '@naturali/sdk';
+import type { ClientFor } from './client.js';
 import type { MessageCitation } from '../shared/citations.js';
 import { readCitations, type StoredCitation } from './citations.js';
 import { call, type Outcome } from './sdk.js';
@@ -89,9 +89,13 @@ const readMessage = (item: unknown): StoredMessage | false | null => {
  * naturali as the signed-in person: every call carries the actor's access
  * token, so naturali confines it to that actor's sessions.
  */
-export const createChat = (args: { projectId: string; agentId: string }) => {
+export const createChat = (args: {
+  projectId: string;
+  agentId: string;
+  clientFor: ClientFor;
+}) => {
   const path = { project_id: args.projectId };
-  const client = (accessToken: string) => new NaturaliClient({ token: accessToken });
+  const client = args.clientFor;
 
   const currentSession = (actor: { actorId: string; accessToken: string }) =>
     call({

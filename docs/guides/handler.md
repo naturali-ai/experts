@@ -36,6 +36,7 @@ export const { GET, POST } = experts;
 | `audience`      | The access token's `aud`; default `https://api.naturali.ai` |
 | `cookieName`    | Default `experts_session`                                   |
 | `secureCookie`  | Default `true`                                              |
+| `fetch`         | Sends the handler's requests to naturali; default the global `fetch` ([below](#reaching-naturali-another-way)) |
 
 A provider sign-in or a checkout returns the browser to the origin of `request.url`. Behind
 a proxy, or in a container where `request.url` carries the address the server
@@ -78,6 +79,30 @@ So naturali answers `404` for a session or a case that is not the person's.
 An Expert that cannot be read, or is not deployed yet, answers
 `502 SIGN_IN_UNAVAILABLE` on sign-in and `502 EXPERT_UNAVAILABLE` on the chat;
 the next request reads it again.
+
+## Reaching naturali another way
+
+Every request the handler makes to naturali goes through `fetch`, whether it
+carries the project key or a person's access token. Set it to add a header, use
+a proxy, or send a key that changes while the handler lives:
+
+```ts
+const experts = createExpertsHandler({
+  // …
+  fetch: (request) => {
+    const sent = new Request(request);
+    sent.headers.set('X-Request-Source', 'my-app');
+    return fetch(sent);
+  },
+});
+```
+
+It takes the `Request` and answers its `Response`, streams included. A throw
+counts as naturali being unreachable.
+
+Handlers built in one process with the same `sessionSecret`, `cookieName` and
+`projectId` share the refresh of a person's token, so building the handler again
+signs nobody out.
 
 ## The key's permissions
 
