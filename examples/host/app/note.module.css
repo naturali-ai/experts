@@ -1,0 +1,12 @@
+.note {
+  display: grid;
+  gap: 12px;
+  max-width: 420px;
+  padding: 24px;
+  color: var(--experts-color-text);
+}
+
+.answer {
+  border: 1px solid var(--experts-color-accent);
+  padding: 12px;
+}

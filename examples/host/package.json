@@ -1,0 +1,25 @@
+{
+  "name": "experts-example-host",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "fixtures": "node src/fixtures.mjs",
+    "build": "node src/build.mjs",
+    "start": "node src/host.mjs",
+    "site": "node src/site.mjs",
+    "check": "node src/check.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@naturali/experts-ui": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "typescript": "~7.1.2"
+  }
+}

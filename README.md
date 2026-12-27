@@ -27,6 +27,7 @@ documented at [naturali.ai/experts/docs](https://naturali.ai/experts/docs/).
 | --------------------- | --------------------------------------------- |
 | `packages/experts-ui` | `@naturali/experts-ui`                        |
 | `examples/next`       | Next.js (app router) app mounting the handler |
+| `examples/host`       | Proof of concept: one server hosting many apps |
 | `docs`                | The package's documentation                   |
 
 ## Develop
