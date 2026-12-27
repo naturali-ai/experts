@@ -9,6 +9,7 @@ import {
   ExpertsApp,
   ExpertsProvider,
   useCreditCheckout,
+  useCreditHistory,
   useCreditPackages,
 } from '../src/react/index.js';
 
@@ -279,6 +280,116 @@ describe('the return from a checkout', () => {
     await wait(100);
     act(() => screen.getByRole('button', { name: 'Your data' }).click());
     expect(`${window.location.pathname}${window.location.search}`).toBe('/data');
+  });
+});
+
+describe('the history', () => {
+  const HISTORY = 'GET credits/transfers';
+  const row = (id: string, kind: string, amount: string, at: Date, package_name: string | null = null) => ({
+    id,
+    kind,
+    amount,
+    package_name,
+    created_at: at.toISOString(),
+  });
+  // In the runner's own time zone, as the page groups in the person's.
+  const day = (date: number, hour = 12) => new Date(2026, 11, date, hour);
+  const history = (transfers: unknown[], next_cursor: string | null = null) =>
+    ok({ transfers, next_cursor });
+  const shown = async () => {
+    const section = (await screen.findByRole('heading', { name: /^(History|Histórico)$/ })).closest('section')!;
+    await within(section).findAllByRole('listitem');
+    return within(section)
+      .getAllByRole('listitem')
+      .map((item) => [...item.querySelectorAll('span')].map((part) => part.textContent).join(' | '));
+  };
+  const everything = [
+    row('t1', 'usage', '-1.20', day(27, 20)),
+    row('t2', 'purchase', '100.00', day(27, 15), 'Starter'),
+    row('t3', 'usage', '-0.10', day(27, 9)),
+    row('t4', 'usage', '-3.00', day(26)),
+    row('t5', 'refund', '-50.00', day(25), 'Starter'),
+    row('t6', 'purchase', '1500.00', day(24)),
+    row('t7', 'other', '5.00', day(23)),
+    row('t8', 'welcome', '150.00', day(22)),
+  ];
+
+  it('dates and signs each kind, with the usage summed per day', async () => {
+    routes[HISTORY] = [history(everything)];
+    const { unmount } = render(<ExpertsApp />);
+    expect(await shown()).toEqual([
+      'Usage | Dec 27, 2026 | -1.30',
+      'Purchase: Starter | Dec 27, 2026 | +100.00',
+      'Usage | Dec 26, 2026 | -3.00',
+      'Refund: Starter | Dec 25, 2026 | -50.00',
+      'Purchase | Dec 24, 2026 | +1,500.00',
+      'Adjustment | Dec 23, 2026 | +5.00',
+      'Welcome credits | Dec 22, 2026 | +150.00',
+    ]);
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+    unmount();
+
+    render(<ExpertsApp locale="pt-BR" />);
+    expect((await shown()).slice(0, 2)).toEqual([
+      'Uso | 27 de dez. de 2026 | -1,30',
+      'Compra: Starter | 27 de dez. de 2026 | +100,00',
+    ]);
+  });
+
+  it('joins a day across pages, and says while its sum is not whole', async () => {
+    const user = userEvent.setup();
+    routes[HISTORY] = [
+      history([row('t0', 'welcome', '1.00', day(27)), row('t1', 'usage', '-1.20', day(27))], 'two'),
+    ];
+    routes['GET credits/transfers?cursor=two'] = [
+      history([row('t2', 'usage', '-0.90', day(27, 9)), row('t3', 'usage', '-2.00', day(26))]),
+    ];
+    render(<ExpertsApp />);
+    expect(await shown()).toEqual([
+      'Welcome credits | Dec 27, 2026 | +1.00',
+      'Usage (partial) | Dec 27, 2026 | -1.20',
+    ]);
+    await user.click(screen.getByRole('button', { name: 'Show more' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull());
+    expect(await shown()).toEqual([
+      'Welcome credits | Dec 27, 2026 | +1.00',
+      'Usage | Dec 27, 2026 | -2.10',
+      'Usage | Dec 26, 2026 | -2.00',
+    ]);
+  });
+
+  it('reads on by itself while a page is only one day’s usage', async () => {
+    routes[HISTORY] = [history([row('t1', 'usage', '-1.00', day(27))], 'two')];
+    routes['GET credits/transfers?cursor=two'] = [history([row('t2', 'welcome', '9.00', day(26))])];
+    render(<ExpertsApp />);
+    expect(await shown()).toEqual(['Usage | Dec 27, 2026 | -1.00', 'Welcome credits | Dec 26, 2026 | +9.00']);
+  });
+
+  it('says that there is none yet, or that it could not be read, and takes the app’s own', async () => {
+    routes[HISTORY] = [history([])];
+    const first = render(<ExpertsApp />);
+    expect(await screen.findByText('Nothing here yet.')).toBeTruthy();
+    first.unmount();
+    routes[HISTORY] = [refused(502, 'UPSTREAM_UNAVAILABLE')];
+    const second = render(<ExpertsApp />);
+    expect(await screen.findByText('Your history could not be loaded. Try again later.')).toBeTruthy();
+    second.unmount();
+    render(<ExpertsApp components={{ CreditHistory: () => <p>My statement</p> }} />);
+    expect(await screen.findByText('My statement')).toBeTruthy();
+  });
+
+  it('serves a screen of the app’s own', async () => {
+    routes[HISTORY] = [history(everything)];
+    const Own = () => {
+      const { status, rows, hasMore } = useCreditHistory();
+      return <p>{`${status} ${rows.length} ${hasMore}`}</p>;
+    };
+    render(
+      <ExpertsProvider>
+        <Own />
+      </ExpertsProvider>,
+    );
+    expect(await screen.findByText('ready 7 false')).toBeTruthy();
   });
 });
 

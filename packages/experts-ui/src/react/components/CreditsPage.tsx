@@ -2,6 +2,7 @@
 
 import type { ComponentType } from 'react';
 import { useCheckoutReturn, useCredits } from '../hooks.js';
+import { CreditHistory } from './CreditHistory.js';
 import { CreditPackages } from './CreditPackages.js';
 import type { CreditsMessages } from './messages.js';
 import { PageLayout, PageSection } from './PageLayout.js';
@@ -11,6 +12,8 @@ import { useCreditsText } from './strings.js';
 export type CreditsPageComponents = {
   /** What is on sale, each package with its buy button. */
   CreditPackages: ComponentType | null;
+  /** The purchases, refunds, welcome credits and usage. */
+  CreditHistory: ComponentType | null;
 };
 
 export type CreditsPageProps = {
@@ -44,7 +47,7 @@ const CheckoutReturn = (props: { text: CreditsMessages }) => {
 };
 
 /**
- * The active actor's balance and the packages of credits on sale
+ * The active actor's balance, the packages of credits on sale and the history
  * (`paths.credits`), where a checkout returns the person and shows how it went.
  */
 export const CreditsPage = (props: CreditsPageProps) => {
@@ -52,6 +55,8 @@ export const CreditsPage = (props: CreditsPageProps) => {
   const text = useCreditsText(props.messages);
   const Packages =
     props.components?.CreditPackages === undefined ? CreditPackages : props.components.CreditPackages;
+  const History =
+    props.components?.CreditHistory === undefined ? CreditHistory : props.components.CreditHistory;
   const className = ['experts-credits-page', props.className].filter(Boolean).join(' ');
   if (status === 'ready' && !enabled) {
     return (
@@ -77,6 +82,7 @@ export const CreditsPage = (props: CreditsPageProps) => {
         )}
       </PageSection>
       {Packages ? <Packages /> : null}
+      {History ? <History /> : null}
     </PageLayout>
   );
 };

@@ -1,7 +1,7 @@
 import { NaturaliClient } from '@naturali/sdk';
-import type { CheckoutView, CreditsView } from '../shared/credits.js';
+import type { CheckoutView, CreditsView, CreditTransferView } from '../shared/credits.js';
 import { errorResponse, json } from './errors.js';
-import type { ExpertIds, Naturali } from './naturali.js';
+import type { ExpertIds, Naturali, TransferRead } from './naturali.js';
 import { call, type Refusal } from './sdk.js';
 
 /** `credits` on `createExpertsHandler`. */
@@ -40,6 +40,13 @@ const saleRef = (checkoutId: string) => `stripe:checkout_session:${checkoutId}`;
 
 // A sale is looked up newest first, from a page the person has just returned to.
 const SALE_PAGES_MAX = 3;
+
+const CURSOR_MAX = 512;
+
+const SALE_KINDS: Record<string, 'purchase' | 'refund'> = {
+  credit_package: 'purchase',
+  credit_package_reversal: 'refund',
+};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -127,6 +134,19 @@ export const createWelcome = (args: {
   };
 };
 
+const kindOf = (item: TransferRead, actorId: string): CreditTransferView['kind'] => {
+  const { origin, usage_event_id: usageEventId } = item.metadata;
+  const sale = typeof origin === 'string' ? SALE_KINDS[origin] : undefined;
+  if (sale) return sale;
+  if (item.externalRef === welcomeRef(actorId)) return 'welcome';
+  return typeof usageEventId === 'string' ? 'usage' : 'other';
+};
+
+const packageOf = (item: TransferRead): string | null => {
+  const id = item.metadata.credit_package_id;
+  return typeof id === 'string' ? id : null;
+};
+
 /**
  * The active actor's credits in the ledger the Expert names, and the project's
  * packages of that ledger. The balance is read with the actor's own token; a
@@ -183,7 +203,7 @@ export const createCreditRoutes = (args: {
 
   const packages: Serve = (request) =>
     withLedger(request, async (_actor, ledgerId) => {
-      const listed = await naturali.listCreditPackages();
+      const listed = await naturali.listCreditPackages({ status: 'active' });
       if (!listed.ok) return relayKey(listed.refusal);
       const sold = listed.value
         .filter((item) => item.ledgerId === ledgerId)
@@ -222,6 +242,8 @@ export const createCreditRoutes = (args: {
       let cursor: string | null = null;
       for (let page = 0; page < SALE_PAGES_MAX; page += 1) {
         const listed = await naturali.listTransfers({ ledgerId, account, cursor });
+        // No account opened yet: nothing was credited.
+        if (!listed.ok && listed.refusal.status === 404) break;
         if (!listed.ok) return relayKey(listed.refusal);
         const sale = listed.value.transfers.find(
           (item) => item.to === account && item.externalRef === ref,
@@ -233,8 +255,49 @@ export const createCreditRoutes = (args: {
       return json({ status: 200, body: { checkout } });
     });
 
+  // The other account, the model and its cost stay on the server.
+  const transfers: Serve = async (request) => {
+    const cursor = new URL(request.url).searchParams.get('cursor') || null;
+    if (cursor && cursor.length > CURSOR_MAX) {
+      return errorResponse({
+        status: 400,
+        code: 'VALIDATION_FAILED',
+        message: 'The cursor is not valid.',
+      });
+    }
+    return withLedger(request, async (actor, ledgerId) => {
+      const account = accountOf(actor.actorId);
+      const listed = await naturali.listTransfers({ ledgerId, account, cursor });
+      if (!listed.ok) {
+        // No account opened yet.
+        return listed.refusal.status === 404
+          ? json({ status: 200, body: { transfers: [], next_cursor: null } })
+          : relayKey(listed.refusal);
+      }
+      // The filter is naturali's; the account is checked again here.
+      const own = listed.value.transfers.filter(
+        (item) => (item.from === account) !== (item.to === account),
+      );
+      const names = new Map<string, string>();
+      if (own.some(packageOf)) {
+        // A row without its package's name still tells what moved.
+        const named = await naturali.listCreditPackages({ status: null });
+        if (named.ok) for (const { view } of named.value) names.set(view.id, view.name);
+      }
+      const rows = own.map((item): CreditTransferView => ({
+        id: item.id,
+        kind: kindOf(item, actor.actorId),
+        amount: item.from === account ? `-${item.amount}` : item.amount,
+        package_name: names.get(packageOf(item) ?? '') ?? null,
+        created_at: item.createdAt,
+      }));
+      return json({ status: 200, body: { transfers: rows, next_cursor: listed.value.nextCursor } });
+    });
+  };
+
   return {
     credits: { GET: read },
+    'credits/transfers': { GET: transfers },
     'credits/checkouts/:checkoutId': { GET: checkoutState },
     'credit-packages': { GET: packages },
     'credit-packages/:creditPackageId/checkouts': { POST: checkout },

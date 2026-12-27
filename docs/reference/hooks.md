@@ -172,6 +172,7 @@ selecting it ([Profiles](../guides/profiles.md)).
 | `useCreditPackages()` | `{ status, enabled, packages, refresh(), error }` |
 | `useCreditCheckout()` | `{ open(creditPackageId), opening, error }` |
 | `useCheckoutReturn()` | `{ status, credits, checkAgain() }` |
+| `useCreditHistory()` | `{ status, enabled, rows, hasMore, loadMore(), pending, error }` |
 
 `enabled` is `false` when the Expert names no credits ledger. `credits` is
 `{ balance, min_balance, frozen }`, or `null` when the actor reaches no
@@ -187,6 +188,13 @@ why the last did not open.
 `status` is `none`, `confirming`, `paid` (with the `credits` added), `pending`
 or `late`, when it stopped asking until `checkAgain()`
 ([Back from the payment](../guides/credits.md#back-from-the-payment)).
+
+`rows` are newest first, each
+`{ id, kind, amount, package_name, created_at, partial }`. `kind` is
+`purchase`, `refund`, `welcome`, `usage` or `other`, and `amount` a decimal
+string, negative when it left the account. Usage is one row per day; `partial`
+is `true` while older usage of that day is still to load.
+
 `useCredits().refresh()` reads the credits again in every part that shows them.
 
 ## `useToast()`

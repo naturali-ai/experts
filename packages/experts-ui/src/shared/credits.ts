@@ -27,5 +27,20 @@ export type CheckoutView =
   /** They are not: unpaid, or paid and not confirmed yet. */
   | { status: 'pending'; credits: null };
 
+/** One movement of the active actor's credits, as `GET credits/transfers` answers it. */
+export type CreditTransferView = {
+  id: string;
+  /**
+   * `refund` is a refund or a dispute of a purchase, which may also give credits
+   * back; `other` is any movement the app's own server wrote.
+   */
+  kind: 'purchase' | 'refund' | 'welcome' | 'usage' | 'other';
+  /** A decimal string, negative when it left the account. */
+  amount: string;
+  /** Of a purchase or a refund; `null` when it is not known. */
+  package_name: string | null;
+  created_at: string | null;
+};
+
 /** The refusal of a turn the actor's account cannot pay. */
 export const UNPAYABLE_CODE = 'ACTOR_SPEND_UNPAYABLE';

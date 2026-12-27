@@ -535,6 +535,7 @@ panel is closed. It stays open when the person changes conversation.
 | `ConnectedServices` | The "Services" tab of Connections (`/services`) | Leaves the tab out        |
 | `CreditsPage`   | The balance and the packages on sale (`/credits`) | Leaves the page out, and the links to it |
 | `CreditPackages` | The packages on that page, each with its "Buy" button | Leaves them out     |
+| `CreditHistory` | The purchases, refunds, welcome credits and usage on that page | Leaves them out |
 | `DeleteAccount` | Confirming the account's deletion (`/delete-account`) | Use `DeleteAccountLink: null` |
 | `NotFound`      | A path no page has, with a link back to the chat | Required                      |
 
