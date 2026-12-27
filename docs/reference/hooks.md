@@ -35,7 +35,7 @@ Everything `<ExpertsProvider>` holds; throws outside it
 | `buyCreditsUrl`                         | Where the person buys credits, or `null`                                                      |
 | `say(message)`                          | Sends a message in the open session once no turn is running; without one, `ask`               |
 | `turns`, `turnRunning`                  | How many chat turns ended, and whether the Expert is answering in the open session            |
-| `turnStarted(id)`, `turnEnded(id)`      | What the chat calls when a session's turn starts and ends                                     |
+| `turnStarted(id)`, `turnResumed(id)`, `turnEnded(id)` | What the chat calls when a session's turn starts, when it opens on one running, and when the turn ends |
 | `answered`, `keepAnswered(key, label)`  | The labels of what the person answered beside the chat since the last turn started, kept through a reload |
 
 `<ExpertsProvider>` takes `basePath`, `sessionId` with `onSelectSession`,
@@ -62,9 +62,11 @@ path no page has is `chat`, not `not-found`: your routes render the chat
 ## `useChat(options?)`
 
 `options`: `basePath`, `sessionId` (`null` opens a new one on the first
-message; left out, the latest open session), `onSessionOpened`, and
-`onTurnStarted` and `onTurnEnded`, called with the session's id when a
-message's turn starts, and when it ends, answered, failed or refused.
+message; left out, the latest open session), `onSessionOpened`, and three called
+with the session's id: `onTurnStarted` when a message's turn starts,
+`onTurnResumed` when the chat opens on a session whose turn is still running,
+and `onTurnEnded` once for each of those, when the turn ends, answered, failed or
+refused, or when the chat stops waiting for its answer.
 
 | Key                                  | Is                                                |
 | ------------------------------------ | ------------------------------------------------- |
@@ -78,6 +80,10 @@ When a turn's stream is cut, `reply` keeps the text received and `pending` stays
 for at most ten minutes, until it holds the answer. `error` is set only when the
 turn ended without one, or the reads ran out. Unmounting or showing another
 session stops the reads.
+
+A session opened while its turn runs, such as after a reload, waits the same
+way: `pending` is `true` and `reply` is `''` until the stored answer shows.
+`send` answers `false` and sends nothing while `pending`.
 
 ## Data
 

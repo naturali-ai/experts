@@ -57,6 +57,8 @@ let refusal: { status: number; code: string } | null;
 /** What the Expert does during a turn. */
 let onTurn: () => void;
 let holdTurn: Promise<void> | null;
+/** Whether naturali runs a turn no one here started. */
+let generating: boolean;
 
 const answer = (caseId: string, name: string, value: unknown) => {
   for (const node of cases[caseId]!.nodes) {
@@ -106,6 +108,7 @@ beforeEach(() => {
   refusal = null;
   onTurn = () => {};
   holdTurn = null;
+  generating = false;
   const session = {
     id: 'sess_1',
     name: 'Severance',
@@ -134,7 +137,7 @@ beforeEach(() => {
         return Response.json({ cases: moved.map((id) => ({ ...cases[id]!, nodes: undefined })) });
       }
       if (path === 'chat/sessions/sess_1/messages') {
-        if (init?.method !== 'POST') return Response.json({ messages: [] });
+        if (init?.method !== 'POST') return Response.json({ messages: [], generating });
         sent.push(body.message);
         onTurn();
         await holdTurn;
@@ -228,6 +231,25 @@ describe('the case beside the chat', () => {
     expect(screen.queryByText('1 answer saved')).toBeNull();
     await user.click(toggle);
     expect(await screen.findByText('1 answer saved')).toBeTruthy();
+  });
+
+  it('keeps them through a reload onto a running turn, and hands them over after it', async () => {
+    const user = userEvent.setup();
+    const first = render(<ExpertsApp />);
+    await user.type(within(await panel()).getByLabelText('Field 1'), 'one{Enter}');
+    await screen.findByText('1 answer saved');
+    first.unmount();
+
+    generating = true;
+    render(<ExpertsApp />);
+    const go = await screen.findByRole('button', { name: 'Continue' });
+    await waitFor(() => expect(go).toHaveProperty('disabled', true));
+    generating = false;
+    await waitFor(() => expect(go).toHaveProperty('disabled', false), { timeout: 3_000 });
+    await user.click(go);
+    await waitFor(() =>
+      expect(sent).toEqual(['I answered beside the chat: Field 1. Let’s continue.']),
+    );
   });
 
   it('keeps the answers to hand over when the page reloads, until they are handed over', async () => {
