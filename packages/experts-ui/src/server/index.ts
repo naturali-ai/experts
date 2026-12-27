@@ -5,6 +5,7 @@ export {
   type ExpertsConfig,
   type ExpertsHandler,
 } from './handler.js';
+export type { CreditsConfig } from './credits.js';
 export type { AccountProvider } from './accounts.js';
 export type { ServiceProvider } from './services.js';
 export type { SessionResult } from './session.js';

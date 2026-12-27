@@ -10,7 +10,7 @@ pay ([Ledgers](https://naturali.ai/docs/modules/ledgers)).
 Name the ledger the binding charges (`payer.ledger_id`) in the Expert's
 [`credits_ledger_id`](https://naturali.ai/docs/modules/experts#showing-a-person-their-credits):
 its actor policy then lets each person's actor token read their own account
-there, and no other. The handler takes no option for it:
+there, and no other:
 
 ```tsx
 <ExpertsApp buyCreditsUrl="/billing" />
@@ -18,7 +18,7 @@ there, and no other. The handler takes no option for it:
 
 - The handler reads the Expert once per process: restart it after setting
   `credits_ledger_id` on an Expert it already serves.
-- Without `credits_ledger_id`, the `credits` route is `404` and
+- Without `credits_ledger_id`, every credits route is `404` and
   `<ExpertsApp/>` shows no balance. The refusal of a turn the person cannot pay
   still shows, without a balance beside it.
 
@@ -37,6 +37,41 @@ there, and no other. The handler takes no option for it:
 Open each person's account and credit it from your server, for example in
 `onSignIn` and when a payment lands
 ([Ledgers](https://naturali.ai/docs/modules/ledgers#examples)).
+
+## Selling credits
+
+Declare what the project sells as
+[credit packages](https://naturali.ai/docs/modules/credit-packages) of the
+Expert's ledger, on the Stripe account
+[connected to the project](https://naturali.ai/docs/modules/stripe-account).
+The handler lists them and opens the checkout:
+
+```ts
+const { packages } = await (await fetch('/api/experts/credit-packages')).json();
+
+const response = await fetch(`/api/experts/credit-packages/${packages[0].id}/checkouts`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: '{}',
+});
+window.location.assign((await response.json()).checkout_url);
+```
+
+- The checkout pays for the signed-in person's active profile. The browser
+  chooses the package and nothing else.
+- Stripe returns the person to the Credits page, `/credits` on
+  [`publicUrl`](handler.md): to `/credits?checkout=<session id>` once they
+  complete the checkout, and to `/credits` when they give up. Move it with the
+  handler's `credits.path`.
+- naturali takes only `https` return URLs: to buy on your machine, serve the
+  app through an `https` tunnel and set `publicUrl` to it.
+
+### The key's permissions
+
+Beyond [the handler's](handler.md#the-keys-permissions), a key bounded by
+policies needs `credit-packages:ListCreditPackages`,
+`credit-packages:GetCreditPackage` and
+`credit-packages:CreateCreditPackageCheckout`.
 
 ## Your own words and parts
 

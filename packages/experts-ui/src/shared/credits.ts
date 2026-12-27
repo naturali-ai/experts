@@ -8,5 +8,17 @@ export type CreditsView = {
   frozen: boolean;
 };
 
+/** A package of credits on sale, as `GET credit-packages` answers it. */
+export type CreditPackageView = {
+  id: string;
+  name: string;
+  /** What a purchase grants, a decimal string in the ledger's unit. */
+  credits: string;
+  /** A decimal string in `currency`, such as `"49.90"`. */
+  price: string;
+  /** An ISO 4217 code, such as `BRL`. */
+  currency: string;
+};
+
 /** The refusal of a turn the actor's account cannot pay. */
 export const UNPAYABLE_CODE = 'ACTOR_SPEND_UNPAYABLE';
