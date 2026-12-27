@@ -636,6 +636,41 @@ a.experts-nav-item {
   margin: 0;
 }
 
+.experts-credit-history__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.experts-credit-history__row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px var(--experts-space);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--experts-color-rule);
+}
+
+.experts-credit-history__what {
+  overflow-wrap: anywhere;
+}
+
+.experts-credit-history__date {
+  grid-row: 2;
+  font-size: 0.875rem;
+  color: var(--experts-color-muted);
+}
+
+.experts-credit-history__amount {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  align-self: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.experts-credit-history__more {
+  justify-self: start;
+}
+
 .experts-credit-packages__list {
   margin: 0;
   padding: 0;

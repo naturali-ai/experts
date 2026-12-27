@@ -1,3 +1,4 @@
+import type { CreditTransferView } from '../../shared/credits.js';
 import type { MessageId } from './catalog/en.js';
 
 export type SignInMessages = {
@@ -358,6 +359,17 @@ export type CreditsMessages = {
   /** Once the page stopped looking. */
   late: string;
   checkAgain: string;
+  historyTitle: string;
+  /** What a row of the history is; `packageName` on a purchase or a refund. */
+  historyKind: (kind: CreditTransferView['kind'], packageName: string | null) => string;
+  /** A day's usage with older movements of it still to load. */
+  partialUsage: string;
+  /** An amount with its sign, such as `+150.00`. */
+  signedAmount: (amount: string) => string;
+  noHistory: string;
+  historyUnavailable: string;
+  showMore: string;
+  formatDate: (iso: string) => string;
   /** Before the reason a payment page did not open. */
   checkoutFailed: string;
   /** The reason by its code; any other code shows naturali's message. */

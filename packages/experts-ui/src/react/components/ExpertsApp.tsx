@@ -13,6 +13,7 @@ import { ChatPage } from './ChatPage.js';
 import { ConnectedServices } from './ConnectedServices.js';
 import { Connections } from './Connections.js';
 import { CreditsPageContext } from './buyCredits.js';
+import { CreditHistory } from './CreditHistory.js';
 import { CreditPackages } from './CreditPackages.js';
 import { Credits } from './Credits.js';
 import { CreditsPage, type CreditsPageComponents } from './CreditsPage.js';
@@ -137,6 +138,7 @@ const DEFAULT_COMPONENTS: ExpertsAppComponents = {
   ConnectedServices,
   CreditsPage,
   CreditPackages,
+  CreditHistory,
   DeleteAccount,
   NotFound,
   McpConsentPage,
@@ -187,7 +189,9 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
       }}
     />
   ) : page.kind === 'credits' && parts.CreditsPage ? (
-    <parts.CreditsPage components={{ CreditPackages: parts.CreditPackages }} />
+    <parts.CreditsPage
+      components={{ CreditPackages: parts.CreditPackages, CreditHistory: parts.CreditHistory }}
+    />
   ) : deleteAccount ? (
     <parts.DeleteAccount />
   ) : (

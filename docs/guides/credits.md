@@ -113,10 +113,27 @@ the return for a payment. The person sees:
 Credits that land after the person left show in the balance the next time it is
 read. Giving up at the payment page leads back to the Credits page as it was.
 
+### The history
+
+The Credits page ends with what came into and out of the active actor's
+account, newest first, each row dated and signed:
+
+| Row             | What it is                                                          |
+| --------------- | ------------------------------------------------------------------- |
+| Purchase        | A package's credits, with its name                                  |
+| Refund          | Credits taken back by a refund or a dispute, or returned when it is undone |
+| Welcome credits | The [grant at sign-in](#welcome-credits)                            |
+| Usage           | One day's charges, summed, in the person's time zone                |
+| Adjustment      | Any other transfer, such as credits your own server granted         |
+
+"Show more" reads older movements. A day still being read says
+"Usage (partial)".
+
 ### A screen of your own
 
 `useCreditPackages()` and `useCreditCheckout()` sell, and
-`useCheckoutReturn()` tells how the checkout went
+`useCheckoutReturn()` tells how the checkout went, and `useCreditHistory()`
+lists the history
 ([Hooks](../reference/hooks.md#credits)):
 
 ```tsx
@@ -138,9 +155,9 @@ policies needs:
 - to grant welcome credits, `ledgers:PutLedgerAccount` and
   `ledgers:CreateLedgerTransfer`;
 - to sell, `credit-packages:ListCreditPackages`,
-  `credit-packages:GetCreditPackage`,
-  `credit-packages:CreateCreditPackageCheckout` and
-  `ledgers:ListLedgerTransfers`.
+  `credit-packages:GetCreditPackage` and
+  `credit-packages:CreateCreditPackageCheckout`;
+- to follow a checkout and list the history, `ledgers:ListLedgerTransfers`.
 
 ## Your own words and parts
 
@@ -164,7 +181,8 @@ The texts are `experts.credits.*`, such as `experts.credits.balance` (with
 - `components={{ Credits: null }}` leaves the sidebar's balance out; the
   refusal keeps its link.
 - `components={{ CreditPackages: MyPackages }}` replaces what is on sale and
-  keeps the page; `CreditsPage` replaces the whole page.
+  keeps the page, and `CreditHistory` the history; `CreditsPage` replaces the
+  whole page.
 - `<Credits/>` takes `buyUrl` and `messages`; `<Chat/>` takes
   `buyCreditsUrl`, which win over the app's.
 - `useCredits()` answers the balance for a part of your own

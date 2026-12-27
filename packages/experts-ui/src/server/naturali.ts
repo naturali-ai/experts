@@ -292,6 +292,8 @@ export type TransferRead = {
   to: string;
   amount: string;
   externalRef: string | null;
+  metadata: Record<string, unknown>;
+  createdAt: string | null;
 };
 
 const readTransfer = (data: unknown): TransferRead | null => {
@@ -305,7 +307,15 @@ const readTransfer = (data: unknown): TransferRead | null => {
   ) {
     return null;
   }
-  return { id, from, to, amount, externalRef: text(data.external_ref) };
+  return {
+    id,
+    from,
+    to,
+    amount,
+    externalRef: text(data.external_ref),
+    metadata: isRecord(data.metadata) ? data.metadata : {},
+    createdAt: isoOf(data.created_at),
+  };
 };
 
 // Called by path: naturali's spec has no `allow_last` on the typed method.
@@ -532,11 +542,14 @@ export const createNaturali = (args: { apiKey: string; projectId: string }) => {
           }),
         read: () => true as const,
       }),
-    /** The project's packages on sale, 100 at most. */
-    listCreditPackages: () =>
+    /** The project's packages, 100 at most; `active` ones are on sale. */
+    listCreditPackages: (args: { status: 'active' | null }) =>
       call({
         run: () =>
-          client.creditPackages.listCreditPackages({ path, query: { status: 'active', limit: 100 } }),
+          client.creditPackages.listCreditPackages({
+            path,
+            query: { limit: 100, ...(args.status ? { status: args.status } : {}) },
+          }),
         read: (data) =>
           isRecord(data) && Array.isArray(data.data)
             ? data.data.flatMap((item) => readCreditPackage(item) ?? [])

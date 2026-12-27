@@ -176,6 +176,7 @@ When the Expert names a `credits_ledger_id` ([Credits](../guides/credits.md)); `
 | -------------- | ----------------------------------------------------------------------------------------- |
 | `GET /credits` | The active actor's account, read with its token: `{ credits: { balance, min_balance, frozen } }` |
 | `GET /credits/checkouts/{checkout_session_id}` | Whether the checkout's credits are in the active actor's account: `{ checkout: { status, credits } }` |
+| `GET /credits/transfers` | The active actor's movements of credits: `{ transfers, next_cursor }`; `?cursor=` for older ones |
 | `GET /credit-packages` | What is on sale, cheapest first: `{ packages: [{ id, name, credits, price, currency }] }` |
 | `POST /credit-packages/{credit_package_id}/checkouts` | Opens a checkout of the package for the active actor: `201 { checkout_url }`, the page to send the person to |
 
@@ -188,6 +189,11 @@ A checkout's `status` is `paid`, with the `credits` it added, once naturali
 transferred them, and `pending` until then, whether or not the person paid; it
 is looked for in the account's latest 300 transfers. A checkout of someone else
 is `pending`.
+
+`transfers` are newest first, 100 at most, each
+`{ id, kind, amount, package_name, created_at }` with the
+[kinds of `useCreditHistory()`](hooks.md#credits). The account is always the
+active actor's; the request cannot name another.
 
 `packages` are the project's active
 [credit packages](https://naturali.ai/docs/modules/credit-packages) of the

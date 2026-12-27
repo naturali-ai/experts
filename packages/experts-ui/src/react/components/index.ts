@@ -49,6 +49,7 @@ export {
   type CreditsPageComponents,
   type CreditsPageProps,
 } from './CreditsPage.js';
+export { CreditHistory, type CreditHistoryProps } from './CreditHistory.js';
 export { CreditPackages, type CreditPackagesProps } from './CreditPackages.js';
 export { LinkedAccounts, type LinkedAccountsProps } from './LinkedAccounts.js';
 export { ConnectedServices, type ConnectedServicesProps } from './ConnectedServices.js';

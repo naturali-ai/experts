@@ -280,13 +280,18 @@ export const consentText = ({ t }: Catalog): McpConsentMessages => ({
 });
 
 // Every decimal the ledger's scale writes stays, grouped as the locale groups.
-const formatAmount = (amount: string, locale: string): string => {
+const formatAmount = (
+  amount: string,
+  locale: string,
+  signDisplay: 'auto' | 'exceptZero' = 'auto',
+): string => {
   const value = Number(amount);
   if (!Number.isFinite(value)) return amount;
   const digits = amount.split('.')[1]?.length ?? 0;
   return new Intl.NumberFormat(locale, {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
+    signDisplay,
   }).format(value);
 };
 
@@ -323,6 +328,22 @@ export const creditsText = ({ t, locale, prefixed }: Catalog): CreditsMessages =
   pending: t('experts.credits.pending'),
   late: t('experts.credits.late'),
   checkAgain: t('experts.credits.checkAgain'),
+  historyTitle: t('experts.credits.history.title'),
+  historyKind: (kind, name) =>
+    name && (kind === 'purchase' || kind === 'refund')
+      ? t(`experts.credits.history.${kind}Of`, { name })
+      : t(`experts.credits.history.${kind}`),
+  partialUsage: t('experts.credits.history.partialUsage'),
+  signedAmount: (amount) => formatAmount(amount, locale, 'exceptZero'),
+  noHistory: t('experts.credits.history.none'),
+  historyUnavailable: t('experts.credits.history.unavailable'),
+  showMore: t('experts.credits.history.showMore'),
+  formatDate: (iso) => {
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime())
+      ? iso
+      : new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date);
+  },
   checkoutFailed: t('experts.credits.checkoutFailed'),
   errors: { ...prefixed('experts.credits.errors.'), ...prefixed('experts.errors.') },
 });

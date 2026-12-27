@@ -60,7 +60,12 @@ export {
   type UseCreditCheckout,
   type UseCreditPackages,
 } from './creditPackages.js';
-export type { CreditPackageView, CreditsView } from '../shared/credits.js';
+export {
+  useCreditHistory,
+  type CreditHistoryRow,
+  type UseCreditHistory,
+} from './creditHistory.js';
+export type { CreditPackageView, CreditsView, CreditTransferView } from '../shared/credits.js';
 export {
   useAccountLinkResult,
   useLinkedAccounts,

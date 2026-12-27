@@ -351,10 +351,115 @@ describe('GET /credits/checkouts/:id', () => {
   });
 });
 
+describe('GET /credits/transfers', () => {
+  const TRANSFERS = `GET /ledgers/${LEDGER_ID}/transfers`;
+
+  it('lists each kind of movement, signed, with the package’s name even once archived', async () => {
+    const handler = experts();
+    const cookie = await signIn(handler);
+    const mine = `actor:${ANA}`;
+    naturali['GET /credit-packages'] = () =>
+      page([creditPackage('cpkg_small', { name: 'Starter', status: 'archived' })]);
+    const sold = { credit_package_id: 'cpkg_small', payment_intent_id: 'pi_1' };
+    naturali[TRANSFERS] = () =>
+      page(
+        [
+          transfer('ltr_usage', {
+            from: mine,
+            to: 'usage',
+            amount: '1.20',
+            external_ref: 'evt_1',
+            description: 'tokens some-model',
+            metadata: { usage_event_id: 'evt_1', cost_usd: '0.0012' },
+          }),
+          transfer('ltr_refund', {
+            from: mine,
+            to: 'sales',
+            external_ref: 'stripe:payment:pi_1:1',
+            metadata: { origin: 'credit_package_reversal', ...sold },
+          }),
+          transfer('ltr_back', { metadata: { origin: 'credit_package_reversal', ...sold } }),
+          transfer('ltr_sale', { metadata: { origin: 'credit_package', ...sold } }),
+          transfer('ltr_gone', {
+            metadata: { origin: 'credit_package', credit_package_id: 'cpkg_unknown' },
+          }),
+          transfer('ltr_welcome', { from: 'purchases', amount: '150.00', external_ref: `welcome:${ANA}` }),
+          transfer('ltr_other', { from: 'support', amount: '5.00' }),
+        ],
+        'next',
+      );
+    const response = await handler.handler(get('credits/transfers', cookie));
+    expect(response.status).toBe(200);
+    const row = (id: string, kind: string, amount: string, package_name: string | null = null) => ({
+      id,
+      kind,
+      amount,
+      package_name,
+      created_at: '2026-12-27T10:00:00.000Z',
+    });
+    expect(await response.json()).toEqual({
+      transfers: [
+        row('ltr_usage', 'usage', '-1.20'),
+        row('ltr_refund', 'refund', '-100.00', 'Starter'),
+        row('ltr_back', 'refund', '100.00', 'Starter'),
+        row('ltr_sale', 'purchase', '100.00', 'Starter'),
+        row('ltr_gone', 'purchase', '100.00'),
+        row('ltr_welcome', 'welcome', '150.00'),
+        row('ltr_other', 'other', '5.00'),
+      ],
+      next_cursor: 'next',
+    });
+    expect(calls.every((call) => call.authorization === `Bearer ${API_KEY}`)).toBe(true);
+  });
+
+  it('follows the cursor, and refuses one too long', async () => {
+    const handler = experts();
+    const cookie = await signIn(handler);
+    naturali[TRANSFERS] = () => page([]);
+    await handler.handler(get('credits/transfers?cursor=abc', cookie));
+    expect(calls[0]?.query.get('cursor')).toBe('abc');
+    calls = [];
+    const long = await handler.handler(get(`credits/transfers?cursor=${'a'.repeat(513)}`, cookie));
+    expect(long.status).toBe(400);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('never reaches another actor’s account, whatever the request asks', async () => {
+    const handler = experts({ profiles: {} });
+    const cookie = await signIn(handler);
+    naturali[TRANSFERS] = () => page([transfer('ltr_bob', { to: 'actor:actor_bob' })]);
+    const request = 'credits/transfers?account=actor:actor_bob&actor_id=actor_bob';
+    const response = await handler.handler(get(request, cookie));
+    expect(calls[0]?.query.getAll('account')).toEqual([`actor:${ANA}`]);
+    expect(await response.json()).toEqual({ transfers: [], next_cursor: null });
+
+    const brand = await selectBrand(handler, cookie);
+    await handler.handler(get(request, brand));
+    expect(calls[0]?.query.getAll('account')).toEqual([`actor:${BRAND}`]);
+  });
+
+  it('is empty for an actor with no account, and lists without names when they cannot be read', async () => {
+    const handler = experts();
+    const cookie = await signIn(handler);
+    naturali[TRANSFERS] = () => refusal(404, 'RESOURCE_NOT_FOUND');
+    const empty = await handler.handler(get('credits/transfers', cookie));
+    expect(await empty.json()).toEqual({ transfers: [], next_cursor: null });
+    const checkout = await handler.handler(get('credits/checkouts/cs_test_1', cookie));
+    expect(await checkout.json()).toEqual({ checkout: { status: 'pending', credits: null } });
+
+    naturali[TRANSFERS] = () =>
+      page([transfer('ltr_sale', { metadata: { origin: 'credit_package', credit_package_id: 'cpkg_small' } })]);
+    naturali['GET /credit-packages'] = () => refusal(403, 'FORBIDDEN');
+    const unnamed = await handler.handler(get('credits/transfers', cookie));
+    expect(await unnamed.json()).toMatchObject({ transfers: [{ kind: 'purchase', package_name: null }] });
+  });
+});
+
 describe('every credits route', () => {
   const requests = (cookie?: string): Request[] => [
     get('credits', cookie),
     get('credits/checkouts/cs_test_1', cookie),
+    get('credits/transfers', cookie),
     get('credit-packages', cookie),
     post('credit-packages/cpkg_small/checkouts', {}, cookie),
   ];
