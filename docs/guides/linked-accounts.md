@@ -69,8 +69,9 @@ as a redirect, and create the client with its client ID and secret:
 2. naturali reads the account and links `<provider>:<account id>` to the
    actor, then returns the browser to the handler's callback.
 3. The callback checks the flow cookie, its nonce and that the same person is
-   signed in, and binds each of the account's addresses to the actor. An
-   address already bound to the actor is left alone. A changed binding
+   signed in, and binds each of the account's addresses to the actor: it
+   finds the address by its identifier, creates it when there is none, and
+   updates it by its id. An address already bound to the actor is left alone. A changed binding
    closes the address's earlier conversations
    ([Speak as your own actor](https://naturali.ai/docs/modules/addresses#speak-as-your-own-actor)).
 4. The browser goes back to the page with `?account_linked={provider}`, or
@@ -105,6 +106,9 @@ identities and deletes the actor's connections through the client. The
 last account of the person's own actor is refused with
 `409 ACCOUNT_SIGN_IN_ONLY`: they sign in with it.
 
+A refused address lookup, `404` included, is never read as no address: the
+link ends with `ACCOUNT_LINK_UNAVAILABLE` and the unlink is refused.
+
 A profile's only account unlinks: its owner signs in as their own actor. The
 profile keeps its data and links an account again.
 
@@ -116,6 +120,7 @@ policies needs `oauth-connections:CreateOauthConnection`,
 `oauth-connections:DeleteOauthConnection`, `actors:ListActorIdentities`,
 `actors:LinkActorIdentity`, `actors:UnlinkActorIdentity`,
 `actors:UnlinkLastActorIdentity` (with `profiles`),
-`channels:GetAddress` and `channels:SetAddress`.
+`addresses:ListAddresses`, `addresses:CreateAddress` and
+`addresses:UpdateAddress`.
 
 Every route: [Handler routes](../reference/handler-routes.md#linked-accounts).

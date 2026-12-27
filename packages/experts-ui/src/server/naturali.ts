@@ -259,8 +259,7 @@ const readActors = (data: unknown): { actors: ActorRead[]; nextCursor: string | 
   return { actors, nextCursor: text(data.next_cursor) };
 };
 
-// Called by path: the typed methods of the installed SDK address one by its identifier.
-const ADDRESSES_URL = '/v1/projects/{project_id}/addresses';
+// Called by path: naturali's spec has no `allow_last` on the typed method.
 const IDENTITY_URL = '/v1/projects/{project_id}/actors/{actor_id}/identities/{identity}';
 
 const readAddress = (data: unknown): { id: string; actorId: string | null } | null => {
@@ -428,7 +427,7 @@ export const createNaturali = (args: { apiKey: string; projectId: string }) => {
     /** The address with this identifier; `address` is `null` when there is none. */
     findAddress: (identifier: string) =>
       call({
-        run: () => client.http.get({ url: ADDRESSES_URL, path, query: { identifier } }),
+        run: () => client.addresses.listAddresses({ path, query: { identifier } }),
         read: (data) => {
           if (!isRecord(data) || !Array.isArray(data.data)) return null;
           const [first] = data.data;
@@ -441,8 +440,7 @@ export const createNaturali = (args: { apiKey: string; projectId: string }) => {
     createAddress: (args: { identifier: string; actorId: string }) =>
       call({
         run: () =>
-          client.http.post({
-            url: ADDRESSES_URL,
+          client.addresses.createAddress({
             path,
             body: { identifier: args.identifier, actor_id: args.actorId },
           }),
@@ -452,8 +450,7 @@ export const createNaturali = (args: { apiKey: string; projectId: string }) => {
     setAddressActor: (args: { addressId: string; actorId: string | null }) =>
       call({
         run: () =>
-          client.http.patch({
-            url: `${ADDRESSES_URL}/{address_id}`,
+          client.addresses.updateAddress({
             path: { ...path, address_id: args.addressId },
             body: { actor_id: args.actorId },
           }),
