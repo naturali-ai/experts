@@ -71,7 +71,7 @@ jobs:
         working-directory: packages/experts-ui
         # Trusted publishing needs npm 11.5.1 or later.
         run: |
-          npm install -g npm@^11.5.1
+          npm install -g npm@^12.2.3
           npm publish --access public --provenance
       # A push by this workflow's token starts no other workflow, so the bump
       # commit releases nothing. Published first: a failed publish bumps nothing.
