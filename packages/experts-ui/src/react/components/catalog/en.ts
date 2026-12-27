@@ -29,6 +29,8 @@ export const EN = {
   'experts.signIn.errors.ACTOR_SIGN_IN_CODE_ADDRESS_LIMIT':
     'Too many codes sent to this address. Wait a minute and try again.',
   'experts.signIn.errors.QUOTA_EXCEEDED': 'Too many codes requested. Wait a minute and try again.',
+  'experts.signIn.errors.EMAIL_NOT_ALLOWED':
+    'This email address does not have access. Use another one or ask for access.',
   'experts.signIn.errors.VALIDATION_FAILED': 'Check the email address and try again.',
   'experts.signIn.errors.ACTOR_ISSUER_NOT_CONFIGURED':
     'Sign-in is unavailable right now. Try again later.',

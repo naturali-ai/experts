@@ -20,7 +20,12 @@ export type SignInProfile = {
   avatarUrl: string | null;
 };
 
-export type OauthSignIn = Tokens & { created: boolean; profile: SignInProfile };
+export type OauthSignIn = Tokens & {
+  created: boolean;
+  profile: SignInProfile;
+  /** The profile's address when the provider says it verified it. */
+  verifiedEmail: string | null;
+};
 
 const text = (value: unknown): string | null =>
   typeof value === 'string' && value ? value : null;
@@ -40,6 +45,7 @@ const readOauthSignIn = (data: unknown): OauthSignIn | null => {
       email: text(data.profile.email),
       avatarUrl: text(data.profile.avatar_url),
     },
+    verifiedEmail: data.profile.email_verified === true ? text(data.profile.email) : null,
   };
 };
 

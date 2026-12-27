@@ -1,5 +1,6 @@
-import { PERSON_FACING_SIGN_IN_CODES } from '../shared/signInCodes.js';
+import { EMAIL_NOT_ALLOWED, PERSON_FACING_SIGN_IN_CODES } from '../shared/signInCodes.js';
 import { createAccountRoutes, validateAccountProviders, type AccountProvider } from './accounts.js';
+import { createAdmits } from './allowedEmails.js';
 import { createCases } from './cases.js';
 import { createServiceRoutes, validateServiceProviders, type ServiceProvider } from './services.js';
 import { createChat, type ChatSession } from './chat.js';
@@ -65,6 +66,12 @@ export type ExpertsConfig = {
     email?: boolean;
     /** One button each, through an OAuth client of the project declaring `identity`. */
     providers?: SignInProvider[];
+    /**
+     * The only addresses that may sign in, whatever their case; an empty list
+     * admits nobody. A provider must say it verified the account's address.
+     * Default: anyone.
+     */
+    allowedEmails?: string[];
   };
   /**
    * Runs after every sign-in, before the session cookie is set: what the app
@@ -132,6 +139,13 @@ const signInUnavailable = () =>
     status: 502,
     code: 'SIGN_IN_UNAVAILABLE',
     message: 'Sign-in is unavailable right now.',
+  });
+
+const emailNotAllowed = () =>
+  errorResponse({
+    status: 403,
+    code: EMAIL_NOT_ALLOWED,
+    message: 'This address may not sign in.',
   });
 
 const expertUnavailable = () =>
@@ -258,6 +272,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   const emailSignIn = config.signIn?.email ?? true;
   const providers = config.signIn?.providers ?? [];
   validateProviders(providers);
+  const admits = createAdmits(config.signIn?.allowedEmails);
   const accountProviders = config.accounts ?? [];
   validateAccountProviders(accountProviders);
   const serviceProviders = config.services ?? [];
@@ -278,6 +293,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     secureCookie,
     naturali,
     profiles: profilesMax !== null,
+    admits,
   });
 
   // Read once per process; a failed read is not kept, so the next request retries.
@@ -335,6 +351,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     if (body instanceof Response) return body;
     const email = readEmail(body);
     if (!email) return invalid('Enter a valid email address.');
+    if (!admits(email)) return emailNotAllowed();
     const sent = await naturali.sendCode({ email });
     if (!sent.ok) return relay(sent.refusal);
     return json({ status: 204 });
@@ -345,6 +362,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     if (body instanceof Response) return body;
     const email = readEmail(body);
     if (!email) return invalid('Enter a valid email address.');
+    if (!admits(email)) return emailNotAllowed();
     const code = typeof body.code === 'string' ? body.code.replace(/\s/g, '') : '';
     if (!code) return invalid('Enter the code from the email.');
     const ids = await expert();
@@ -393,6 +411,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     audience,
     naturali,
     expert,
+    admits,
     sessionCookie: sessions.sessionCookie,
     land: profiles.land,
     onSignIn,

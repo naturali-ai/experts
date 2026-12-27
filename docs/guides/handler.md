@@ -23,7 +23,7 @@ export const { GET, POST } = experts;
 | `projectId`     | The project's id (`proj_…`)                                 |
 | `sessionSecret` | At least 32 random characters: encrypts the session cookie  |
 | `expertId`      | The Expert people talk to (`exp_…`)                         |
-| `signIn`        | The sign-in methods ([Sign-in](sign-in.md))               |
+| `signIn`        | The sign-in methods and who may use them ([Sign-in](sign-in.md)) |
 | `onSignIn`      | Runs after every sign-in, before the cookie is set          |
 | `onDeleteAccount` | Runs when a person deletes their account, before naturali deletes it ([below](#deleting-an-account)) |
 | `accounts`      | Accounts a person links at other providers ([Linked accounts](linked-accounts.md)) |

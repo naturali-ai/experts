@@ -1,3 +1,5 @@
+import { EMAIL_NOT_ALLOWED } from '../shared/signInCodes.js';
+import type { Admits } from './allowedEmails.js';
 import { readCookie, serializeCookie } from './cookie.js';
 import { deriveKey, seal, unseal } from './crypto.js';
 import type { ExpertIds, Naturali, OauthSignIn, SignInProfile } from './naturali.js';
@@ -97,6 +99,7 @@ export const createOauthSignIn = (args: {
   audience: string;
   naturali: Naturali;
   expert: () => Promise<ExpertIds | null>;
+  admits: Admits;
   sessionCookie: (actors: SessionActors, identity: Identity) => Promise<string>;
   /** Who the sign-in opens the session as; `null` refuses it. */
   land: (tokens: OauthSignIn) => Promise<SessionActors | null>;
@@ -190,6 +193,7 @@ export const createOauthSignIn = (args: {
       );
       return fail('SIGN_IN_UNAVAILABLE');
     }
+    if (!args.admits(verified.value.verifiedEmail)) return fail(EMAIL_NOT_ALLOWED);
     const { profile } = verified.value;
     const actors = await args.land(verified.value);
     if (!actors) return fail('SIGN_IN_UNAVAILABLE');

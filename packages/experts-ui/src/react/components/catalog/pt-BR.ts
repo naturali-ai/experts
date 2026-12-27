@@ -28,6 +28,8 @@ export const PT_BR: Record<MessageId, string> = {
     'Muitos códigos enviados para este e-mail. Espere um minuto e tente de novo.',
   'experts.signIn.errors.QUOTA_EXCEEDED':
     'Muitos pedidos seguidos. Espere um minuto e tente de novo.',
+  'experts.signIn.errors.EMAIL_NOT_ALLOWED':
+    'Este e-mail não tem acesso. Use outro ou peça acesso.',
   'experts.signIn.errors.VALIDATION_FAILED': 'Confira o e-mail e tente de novo.',
   'experts.signIn.errors.ACTOR_ISSUER_NOT_CONFIGURED':
     'Não dá para entrar agora. Tente de novo em instantes.',
