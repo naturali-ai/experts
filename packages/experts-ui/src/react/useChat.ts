@@ -28,7 +28,12 @@ export type UseChatOptions = {
   onSessionOpened?: (session: SessionSummary) => void;
   /** Called when a message is sent to a session, which starts a turn. */
   onTurnStarted?: (sessionId: string) => void;
-  /** Called when a message's turn ends, answered, failed or refused. */
+  /** Called when the chat opens on a session whose turn is still running. */
+  onTurnResumed?: (sessionId: string) => void;
+  /**
+   * Called when a turn started or resumed ends, answered, failed or refused, or
+   * when the chat stops waiting for its answer.
+   */
   onTurnEnded?: (sessionId: string) => void;
 };
 
@@ -43,6 +48,7 @@ export type UseChat = {
   reply: string | null;
   pending: boolean;
   error: ExpertsError | null;
+  /** Answers `false`, sending nothing, while `pending`. */
   send: (message: string) => Promise<boolean>;
   newConversation: () => Promise<boolean>;
 };
@@ -133,6 +139,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
   const leave = useCallback(() => {
     onScreen.current?.abort();
     onScreen.current = new AbortController();
+    return onScreen.current;
   }, []);
 
   const patch = useCallback((at: string | null, next: (view: View) => Partial<View>) => {
@@ -150,15 +157,28 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
     [basePath],
   );
 
-  const loadHistory = useCallback(
-    async (at: string | null, id: string) => {
-      const result = await readHistory(id);
-      if (!result.ok) {
-        patch(at, () => ({ error: result.error }));
-        return false;
+  // Shows what is stored as it comes, and waits while naturali says a turn runs.
+  const resume = useCallback(
+    async (at: string | null, id: string, first: MessagesBody, signal: AbortSignal) => {
+      patch(at, () => ({ status: 'ready', messages: first.messages, pending: true, reply: '' }));
+      callbacks.current.onTurnResumed?.(id);
+      const resumed = await recoverAnswer({
+        read: async () => {
+          const read = await readHistory(id);
+          if (read.ok && !signal.aborted) patch(at, () => ({ messages: read.data.messages }));
+          return read;
+        },
+        answered: (body) => !body.generating,
+        started: true,
+        first,
+        signal,
+      });
+      if (!signal.aborted) {
+        const silent = resumed.last?.messages.at(-1)?.role !== 'assistant';
+        const error = resumed.error ?? (silent ? INTERRUPTED : null);
+        patch(at, () => ({ pending: false, reply: null, error }));
       }
-      patch(at, () => ({ messages: result.data.messages }));
-      return true;
+      callbacks.current.onTurnEnded?.(id);
     },
     [patch, readHistory],
   );
@@ -167,7 +187,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
     // The session this hook opened itself is already on screen.
     if (shown.current && shown.current.key === key) return;
     shown.current = { key };
-    leave();
+    const { signal } = leave();
     let active = true;
     void (async () => {
       let id: string | null = key === LATEST ? null : key;
@@ -182,18 +202,28 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
         id = current.data.session?.id ?? null;
         patch(key, () => ({ sessionId: id }));
       }
-      if (id && !(await loadHistory(key, id))) {
-        if (active) patch(key, () => ({ status: 'unavailable' }));
+      if (!id) {
+        patch(key, () => ({ status: 'ready' }));
         return;
       }
-      if (active) patch(key, () => ({ status: 'ready' }));
+      const history = await readHistory(id);
+      if (!active) return;
+      if (!history.ok) {
+        patch(key, () => ({ error: history.error, status: 'unavailable' }));
+        return;
+      }
+      if (history.data.generating) {
+        await resume(key, id, history.data, signal);
+        return;
+      }
+      patch(key, () => ({ messages: history.data.messages, status: 'ready' }));
     })();
     return () => {
       active = false;
       // A remount (StrictMode) loads again; a move to a session this hook opened does not.
       if (shown.current?.key === key) shown.current = null;
     };
-  }, [basePath, key, leave, loadHistory, patch]);
+  }, [basePath, key, leave, patch, readHistory, resume]);
 
   const open = useCallback(
     async (at: string | null, name: string | null): Promise<SessionSummary | null> => {
@@ -241,7 +271,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
   const send = useCallback(
     async (message: string) => {
       const text = message.trim();
-      if (!text) return false;
+      if (!text || view.pending) return false;
       let at = view.key;
       const { signal } = (onScreen.current ??= new AbortController());
       patch(at, () => ({ pending: true, error: null }));
@@ -292,6 +322,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
       });
       let stored: ChatMessage[] | null = null;
       let unread: ExpertsError | null = null;
+      let abandoned = false;
       if (settled || (result.error && !isConnectionFailure(result.error))) {
         failure ??= settled ? null : result.error;
         // The stored conversation is the record: it replaces the streamed text
@@ -307,6 +338,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
           started: result.opened,
           signal,
         });
+        abandoned = !recovered.answered;
         stored = recovered.last?.messages ?? null;
         // Left waiting, the message was sent all the same.
         if (!recovered.answered && !signal.aborted) {
@@ -317,7 +349,8 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
       const answer = streamed;
       const ended = failure ?? unread;
       patch(at, (current) => {
-        if (current.sessionId !== id) return {};
+        // Cut after its conversation left the screen: whoever shows it again waits.
+        if (current.sessionId !== id || (abandoned && signal.aborted)) return {};
         const messages = stored ?? current.messages;
         return {
           messages:
@@ -332,7 +365,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
       callbacks.current.onTurnEnded?.(id);
       return failure === null;
     },
-    [adopt, basePath, open, patch, readHistory, view.key, view.messages, view.sessionId],
+    [adopt, basePath, open, patch, readHistory, view.key, view.messages, view.pending, view.sessionId],
   );
 
   const current = view.key === key;

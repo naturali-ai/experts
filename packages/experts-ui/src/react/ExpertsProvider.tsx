@@ -190,6 +190,8 @@ export type ExpertsContextValue = {
   turnRunning: boolean;
   /** Tells the provider a chat turn started in a session. */
   turnStarted: (sessionId: string) => void;
+  /** Tells the provider the chat opened on a session whose turn is running. */
+  turnResumed: (sessionId: string) => void;
   /** Tells the provider a session's chat turn ended, refused or not. */
   turnEnded: (sessionId?: string) => void;
 };
@@ -459,6 +461,8 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
     setRunning((ids) => [...ids, id]);
     setAnswers((last) => (last?.sessionId === id ? null : last));
   }, []);
+  // The labels stay: they answer what comes after the turn already running.
+  const turnResumed = useCallback((id: string) => setRunning((ids) => [...ids, id]), []);
   const turnEnded = useCallback((id?: string) => {
     setTurns((count) => count + 1);
     setRunning((ids) => ids.filter((item) => item !== id));
@@ -552,6 +556,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       buyCreditsUrl,
       turns,
       turnRunning,
+      turnResumed,
       turnStarted,
       turnEnded,
     }),
@@ -588,6 +593,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       keepAnswered,
       turnEnded,
       turnRunning,
+      turnResumed,
       turnStarted,
       turns,
       viewHref,

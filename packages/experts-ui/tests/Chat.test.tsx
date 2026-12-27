@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Chat, useChat, type ChatMessage } from '../src/react/index.js';
 
@@ -491,5 +492,190 @@ describe('after the stream of a turn is cut', () => {
       reply: null,
       error: null,
     });
+  });
+});
+
+describe('a conversation opened while a turn runs', () => {
+  const HISTORY = 'GET chat/sessions/sess_ana/messages';
+  const before = [
+    { id: 'doc_a', role: 'user', content: 'Hi' },
+    { id: 'doc_b', role: 'assistant', content: 'Hello, Ana.' },
+  ];
+  const asked = [...before, { id: 'doc_1', role: 'user', content: 'What next?' }];
+  const answered = [...asked, { id: 'doc_2', role: 'assistant', content: 'Open your case.' }];
+  const running = () => Array.from({ length: 200 }, () => history(asked, true));
+  const reads = () => requests.filter((r) => `${r.method} ${r.path}` === HISTORY).length;
+  const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    routes['GET chat/session'] = [
+      { status: 200, body: { session: { id: 'sess_ana' } } },
+      { status: 200, body: { session: { id: 'sess_ana' } } },
+    ];
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const openChat = (sessionId?: string) => {
+    const calls: string[] = [];
+    const view = renderHook(
+      (props: { sessionId?: string }) =>
+        useChat({
+          ...props,
+          onTurnStarted: (id) => calls.push(`started ${id}`),
+          onTurnResumed: (id) => calls.push(`resumed ${id}`),
+          onTurnEnded: (id) => calls.push(`ended ${id}`),
+        }),
+      { initialProps: sessionId ? { sessionId } : {} },
+    );
+    return { ...view, calls };
+  };
+
+  it.each([
+    ['the latest session', undefined],
+    ['a given session', 'sess_ana'],
+  ])('waits for the answer in %s, not for an earlier one', async (_, sessionId) => {
+    routes[HISTORY] = [history(asked, true), history(asked, true), history(answered)];
+    const { result, calls } = openChat(sessionId);
+    await later(10);
+    expect(result.current).toMatchObject({
+      status: 'ready',
+      pending: true,
+      reply: '',
+      messages: asked,
+      error: null,
+    });
+    expect(calls).toEqual(['resumed sess_ana']);
+    await later(5_000);
+    expect(result.current).toMatchObject({
+      pending: false,
+      reply: null,
+      messages: answered,
+      error: null,
+    });
+    expect(calls).toEqual(['resumed sess_ana', 'ended sess_ana']);
+    await later(60_000);
+    expect(reads()).toBe(3);
+  });
+
+  it('shows the turn as running on the screen', async () => {
+    routes[HISTORY] = [history(asked, true), history(answered)];
+    render(<Chat />);
+    expect(await screen.findByText('Thinking…')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sending…' })).toHaveProperty('disabled', true);
+    await later(5_000);
+    expect(screen.getByText('Open your case.')).toBeTruthy();
+    expect(screen.queryByText('Thinking…')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Send' })).toHaveProperty('disabled', false);
+  });
+
+  it('ends with an error when the turn leaves no answer', async () => {
+    routes[HISTORY] = [history(asked, true), history(asked)];
+    const { result, calls } = openChat();
+    await later(5_000);
+    expect(result.current).toMatchObject({
+      pending: false,
+      reply: null,
+      messages: asked,
+      error: { code: 'STREAM_INTERRUPTED' },
+    });
+    expect(calls).toEqual(['resumed sess_ana', 'ended sess_ana']);
+  });
+
+  it('shows no error when the history it opened with already held the answer', async () => {
+    routes[HISTORY] = [history(answered, true), history(answered)];
+    const { result } = openChat();
+    await later(5_000);
+    expect(result.current).toMatchObject({ pending: false, messages: answered, error: null });
+  });
+
+  it('ends at a refusal, with its error', async () => {
+    routes[HISTORY] = [
+      history(asked, true),
+      { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'Sign in first.' } } },
+    ];
+    const { result } = openChat();
+    await later(60_000);
+    expect(result.current).toMatchObject({ pending: false, error: { code: 'UNAUTHENTICATED' } });
+    expect(reads()).toBe(2);
+  });
+
+  it('reads once when the handler says nothing of a turn', async () => {
+    routes[HISTORY] = [{ status: 200, body: { messages: asked } }];
+    const { result, calls } = openChat();
+    await later(60_000);
+    expect(result.current).toMatchObject({ pending: false, reply: null, error: null });
+    expect(reads()).toBe(1);
+    expect(calls).toEqual([]);
+  });
+
+  it('sends nothing meanwhile', async () => {
+    routes[HISTORY] = running();
+    const { result } = openChat();
+    await later(10);
+    expect(await result.current.send('And then?')).toBe(false);
+    expect(requests.some((r) => r.method === 'POST')).toBe(false);
+    expect(result.current.pending).toBe(true);
+  });
+
+  it('stops reading when the view moves to another session', async () => {
+    routes[HISTORY] = running();
+    routes['GET chat/sessions/sess_2/messages'] = [history([])];
+    const { result, rerender, calls } = openChat('sess_ana');
+    await later(2_000);
+    expect(result.current.pending).toBe(true);
+    rerender({ sessionId: 'sess_2' });
+    await later(10);
+    const read = reads();
+    await later(60_000);
+    expect(reads()).toBe(read);
+    expect(result.current).toMatchObject({ pending: false, messages: [], error: null });
+    expect(calls).toEqual(['resumed sess_ana', 'ended sess_ana']);
+  });
+
+  it('stops reading when it unmounts', async () => {
+    routes[HISTORY] = running();
+    const { result, unmount } = openChat();
+    await later(2_000);
+    expect(result.current.pending).toBe(true);
+    unmount();
+    const read = reads();
+    await later(60_000);
+    expect(reads()).toBe(read);
+  });
+
+  it('waits once under StrictMode', async () => {
+    routes[HISTORY] = [history(asked, true), history(asked, true), history(answered)];
+    const { result } = renderHook(() => useChat({ sessionId: 'sess_ana' }), {
+      wrapper: StrictMode,
+    });
+    await later(10);
+    expect(result.current.pending).toBe(true);
+    await later(5_000);
+    expect(result.current).toMatchObject({ pending: false, messages: answered, error: null });
+    expect(reads()).toBe(3);
+  });
+
+  it('keeps waiting when a send left behind loses its stream', async () => {
+    const turn = controlledStream();
+    routes[HISTORY] = [history(before), history(asked, true), history(asked, true), history(answered)];
+    routes['GET chat/sessions/sess_2/messages'] = [history([])];
+    routes['POST chat/sessions/sess_ana/messages'] = [turn.route];
+    const { result, rerender } = openChat('sess_ana');
+    await later(10);
+    act(() => void result.current.send('What next?'));
+    await later(10);
+    rerender({ sessionId: 'sess_2' });
+    await later(10);
+    rerender({ sessionId: 'sess_ana' });
+    await later(10);
+    expect(result.current.pending).toBe(true);
+    turn.cut();
+    await later(100);
+    expect(result.current.pending).toBe(true);
+    await later(5_000);
+    expect(result.current).toMatchObject({ pending: false, messages: answered, error: null });
   });
 });

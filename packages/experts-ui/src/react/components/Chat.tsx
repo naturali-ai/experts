@@ -55,6 +55,7 @@ export const Chat = (props: ChatProps) => {
           sessionId: experts.sessionId,
           onSessionOpened: experts.sessionOpened,
           onTurnStarted: experts.turnStarted,
+          onTurnResumed: experts.turnResumed,
           onTurnEnded: experts.turnEnded,
         }
       : { basePath: props.basePath },

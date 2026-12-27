@@ -25,7 +25,7 @@ const pause = (ms: number, signal: AbortSignal): Promise<void> =>
 
 /**
  * Reads the stored conversation until it holds the answer of a turn whose
- * stream was cut. Ends without one when naturali says no turn is running, on a
+ * stream was cut or never followed. Ends without one when naturali says no turn is running, on a
  * refusal (`error`), on `signal`, or after ten minutes.
  */
 export const recoverAnswer = async <T extends { generating?: boolean }>(args: {
@@ -34,12 +34,15 @@ export const recoverAnswer = async <T extends { generating?: boolean }>(args: {
   /** Whether the turn is known to have started. */
   started: boolean;
   signal: AbortSignal;
+  /** A read the caller just made, so the next one comes after a pause. */
+  first?: T;
 }): Promise<{ answered: boolean; last: T | null; error: ExpertsError | null }> => {
   let { started } = args;
   let last: T | null = null;
   let waited = 0;
   for (let attempt = 0; !args.signal.aborted; attempt += 1) {
-    const read = await args.read();
+    const read: ApiResult<T> =
+      attempt === 0 && args.first ? { ok: true, data: args.first } : await args.read();
     if (args.signal.aborted) break;
     if (read.ok) {
       last = read.data;
