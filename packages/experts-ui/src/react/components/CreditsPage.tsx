@@ -1,7 +1,7 @@
 'use client';
 
 import type { ComponentType } from 'react';
-import { useCredits } from '../hooks.js';
+import { useCheckoutReturn, useCredits } from '../hooks.js';
 import { CreditPackages } from './CreditPackages.js';
 import type { CreditsMessages } from './messages.js';
 import { PageLayout, PageSection } from './PageLayout.js';
@@ -19,9 +19,33 @@ export type CreditsPageProps = {
   className?: string;
 };
 
+const CheckoutReturn = (props: { text: CreditsMessages }) => {
+  const { text } = props;
+  const { status, credits, checkAgain } = useCheckoutReturn();
+  if (status === 'none') return null;
+  return (
+    <div className="experts-checkout-return">
+      <p role="status">
+        {status === 'paid' && credits !== null
+          ? text.paid(credits)
+          : status === 'late'
+            ? text.late
+            : status === 'pending'
+              ? text.pending
+              : text.confirming}
+      </p>
+      {status === 'late' ? (
+        <button type="button" className="experts-link" onClick={checkAgain}>
+          {text.checkAgain}
+        </button>
+      ) : null}
+    </div>
+  );
+};
+
 /**
  * The active actor's balance and the packages of credits on sale
- * (`paths.credits`), where a checkout returns the person.
+ * (`paths.credits`), where a checkout returns the person and shows how it went.
  */
 export const CreditsPage = (props: CreditsPageProps) => {
   const { status, enabled, credits } = useCredits();
@@ -38,6 +62,7 @@ export const CreditsPage = (props: CreditsPageProps) => {
   }
   return (
     <PageLayout title={text.title} description={text.intro} className={className}>
+      <CheckoutReturn text={text} />
       <PageSection title={text.balanceTitle}>
         {status === 'loading' ? (
           <p className="experts-data__notice">{text.loading}</p>

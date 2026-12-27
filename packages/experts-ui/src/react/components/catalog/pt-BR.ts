@@ -316,6 +316,13 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.credits.packagesUnavailable': 'Não foi possível carregar os pacotes. Tente de novo mais tarde.',
   'experts.credits.noPackages': 'Nenhum pacote de créditos está à venda agora.',
   'experts.credits.off': 'Este app não usa créditos.',
+  'experts.credits.confirming': 'Confirmando o seu pagamento…',
+  'experts.credits.paid': 'Pagamento recebido. {amount} créditos entraram no seu saldo.',
+  'experts.credits.pending':
+    'Os seus créditos chegam assim que o pagamento for confirmado. No Pix, isso pode levar alguns minutos; no boleto, alguns dias. Você pode sair desta página.',
+  'experts.credits.late':
+    'Os seus créditos estão a caminho. Eles entram sozinhos assim que o pagamento for confirmado.',
+  'experts.credits.checkAgain': 'Verificar de novo',
   'experts.credits.checkoutFailed': 'Não foi possível abrir a página de pagamento. Nada foi cobrado.',
   'experts.credits.errors.CREDIT_PACKAGE_ARCHIVED': 'Este pacote não está mais à venda.',
   'experts.credits.errors.RESOURCE_NOT_FOUND': 'Este pacote não está mais à venda.',

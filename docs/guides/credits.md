@@ -96,7 +96,28 @@ writes nothing.
 - naturali takes only `https` return URLs: to buy on your machine, serve the
   app through an `https` tunnel and set `publicUrl` to it.
 
-For a screen of your own, `useCreditPackages()` and `useCreditCheckout()`:
+### Back from the payment
+
+naturali credits the person once Stripe confirms the payment
+([Receiving the credits](https://naturali.ai/docs/modules/credit-packages#receiving-the-credits)),
+so the Credits page looks for that transfer in their account and never takes
+the return for a payment. The person sees:
+
+| State        | When                                                                      | Reads            |
+| ------------ | ------------------------------------------------------------------------- | ---------------- |
+| Confirming   | The first seconds                                                         | Every 3 seconds  |
+| Received     | The credits landed: how many, and the new balance in every part           | None             |
+| Pending      | They have not, as with a Pix or a boleto                                  | Every 3 seconds in the first minute, then every 15 |
+| On their way | They have not after about 11 minutes, with "Check again"                  | None until asked |
+
+Credits that land after the person left show in the balance the next time it is
+read. Giving up at the payment page leads back to the Credits page as it was.
+
+### A screen of your own
+
+`useCreditPackages()` and `useCreditCheckout()` sell, and
+`useCheckoutReturn()` tells how the checkout went
+([Hooks](../reference/hooks.md#credits)):
 
 ```tsx
 const { packages } = useCreditPackages();
@@ -117,8 +138,9 @@ policies needs:
 - to grant welcome credits, `ledgers:PutLedgerAccount` and
   `ledgers:CreateLedgerTransfer`;
 - to sell, `credit-packages:ListCreditPackages`,
-  `credit-packages:GetCreditPackage` and
-  `credit-packages:CreateCreditPackageCheckout`.
+  `credit-packages:GetCreditPackage`,
+  `credit-packages:CreateCreditPackageCheckout` and
+  `ledgers:ListLedgerTransfers`.
 
 ## Your own words and parts
 

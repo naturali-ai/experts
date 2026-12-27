@@ -285,6 +285,29 @@ const readCreditPackage = (data: unknown): CreditPackageRead | null => {
   return { view: { id, name, credits, price, currency }, ledgerId };
 };
 
+/** A movement of credits between two accounts of a ledger. */
+export type TransferRead = {
+  id: string;
+  from: string;
+  to: string;
+  amount: string;
+  externalRef: string | null;
+};
+
+const readTransfer = (data: unknown): TransferRead | null => {
+  if (!isRecord(data)) return null;
+  const { id, from, to, amount } = data;
+  if (
+    typeof id !== 'string' ||
+    typeof from !== 'string' ||
+    typeof to !== 'string' ||
+    typeof amount !== 'string'
+  ) {
+    return null;
+  }
+  return { id, from, to, amount, externalRef: text(data.external_ref) };
+};
+
 // Called by path: naturali's spec has no `allow_last` on the typed method.
 const IDENTITY_URL = '/v1/projects/{project_id}/actors/{actor_id}/identities/{identity}';
 
@@ -555,6 +578,26 @@ export const createNaturali = (args: { apiKey: string; projectId: string }) => {
             body: {},
           }),
         read: () => true as const,
+      }),
+    /** The transfers from or to an account, newest first. */
+    listTransfers: (args: { ledgerId: string; account: string; cursor: string | null }) =>
+      call({
+        run: () =>
+          client.ledgers.listLedgerTransfers({
+            path: { ...path, ledger_id: args.ledgerId },
+            query: {
+              account: args.account,
+              limit: 100,
+              ...(args.cursor ? { cursor: args.cursor } : {}),
+            },
+          }),
+        read: (data) =>
+          isRecord(data) && Array.isArray(data.data)
+            ? {
+                transfers: data.data.flatMap((item) => readTransfer(item) ?? []),
+                nextCursor: text(data.next_cursor),
+              }
+            : null,
       }),
     createTransfer: (args: {
       ledgerId: string;

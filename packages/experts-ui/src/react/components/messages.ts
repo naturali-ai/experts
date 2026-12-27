@@ -349,6 +349,15 @@ export type CreditsMessages = {
   noPackages: string;
   /** The page of an app whose Expert names no credits ledger. */
   off: string;
+  /** Back from a checkout, while its credits are looked for. */
+  confirming: string;
+  /** Once they landed, with how many. */
+  paid: (amount: string) => string;
+  /** While the payment is not confirmed, such as a Pix. */
+  pending: string;
+  /** Once the page stopped looking. */
+  late: string;
+  checkAgain: string;
   /** Before the reason a payment page did not open. */
   checkoutFailed: string;
   /** The reason by its code; any other code shows naturali's message. */

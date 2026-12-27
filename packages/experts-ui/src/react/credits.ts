@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CreditsView } from '../shared/credits.js';
 import { callExperts, type ExpertsError } from './api.js';
 import type { ReadStatus } from './data.js';
@@ -13,7 +13,10 @@ export type UseCredits = {
   /** The active actor's account; `null` when it reaches none. */
   credits: CreditsView | null;
   error: ExpertsError | null;
-  /** Reads the balance again; it also does after each chat turn and profile switch. */
+  /**
+   * Reads the balance again, in every part that shows it; each also does after
+   * a chat turn and a profile switch.
+   */
   refresh: () => void;
 };
 
@@ -27,9 +30,8 @@ type Read = {
 
 /** The active actor's balance in the handler's credits ledger. */
 export const useCredits = (): UseCredits => {
-  const { basePath, auth, turns } = useExperts();
+  const { basePath, auth, turns, creditReads, refreshCredits } = useExperts();
   const actorId = auth.status === 'signed-in' ? (auth.actor?.id ?? null) : null;
-  const [version, setVersion] = useState(0);
   const [read, setRead] = useState<Read | null>(null);
 
   useEffect(() => {
@@ -63,9 +65,8 @@ export const useCredits = (): UseCredits => {
     return () => {
       live = false;
     };
-  }, [actorId, basePath, turns, version]);
+  }, [actorId, basePath, turns, creditReads]);
 
-  const refresh = useCallback(() => setVersion((count) => count + 1), []);
   // Between reads the actor's last balance stays shown; another actor's never is.
   const shown = read !== null && read.actorId === actorId ? read : null;
   return {
@@ -73,6 +74,6 @@ export const useCredits = (): UseCredits => {
     enabled: shown?.enabled ?? false,
     credits: shown?.credits ?? null,
     error: shown?.error ?? null,
-    refresh,
+    refresh: refreshCredits,
   };
 };

@@ -33,6 +33,7 @@ Everything `<ExpertsProvider>` holds; throws outside it
 | `openPanel(id, params?)`, `closePanel()` | Opens the side panel on a view's panel; closes it              |
 | `viewHref(id, params?)`                 | The URL of a view's page, or `null`                                                           |
 | `openView(id, params?)`                 | Goes to a view's page inside the app                                                          |
+| `refreshCredits()`, `creditReads`       | Has every part showing credits read again, and how many times it was called                   |
 | `buyCreditsUrl`                         | The app's own `buyCreditsUrl`, or `null`                                                      |
 | `say(message)`                          | Sends a message in the open session once no turn is running; without one, `ask`               |
 | `turns`, `turnRunning`                  | How many chat turns ended, and whether the Expert is answering in the open session            |
@@ -170,6 +171,7 @@ selecting it ([Profiles](../guides/profiles.md)).
 | `useCredits()` | `{ status, enabled, credits, refresh(), error }` |
 | `useCreditPackages()` | `{ status, enabled, packages, refresh(), error }` |
 | `useCreditCheckout()` | `{ open(creditPackageId), opening, error }` |
+| `useCheckoutReturn()` | `{ status, credits, checkAgain() }` |
 
 `enabled` is `false` when the Expert names no credits ledger. `credits` is
 `{ balance, min_balance, frozen }`, or `null` when the actor reaches no
@@ -180,6 +182,12 @@ account. It reads again after each chat turn (`turns`) and profile switch
 `{ id, name, credits, price, currency }`. `open` sends the browser to the
 payment page of one; `opening` is the package whose page is opening, and `error`
 why the last did not open.
+
+`useCheckoutReturn()` follows the checkout named by the URL's `?checkout=`.
+`status` is `none`, `confirming`, `paid` (with the `credits` added), `pending`
+or `late`, when it stopped asking until `checkAgain()`
+([Back from the payment](../guides/credits.md#back-from-the-payment)).
+`useCredits().refresh()` reads the credits again in every part that shows them.
 
 ## `useToast()`
 

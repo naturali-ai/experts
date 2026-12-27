@@ -11,6 +11,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { CHECKOUT_PARAM } from './checkoutParam.js';
 import { readAnswered, storeAnswered, type Answered } from './answered.js';
 import { useSessions, type SessionSummary, type UseSessions } from './sessions.js';
 import {
@@ -188,6 +189,10 @@ export type ExpertsContextValue = {
   viewHref: (id: string, params?: ViewParams) => string | null;
   /** Goes to view `id`'s page with `params`, inside the app; nothing when `viewHref` is `null`. */
   openView: (id: string, params?: ViewParams) => void;
+  /** How many times `refreshCredits` was called; a part showing credits reads again when it moves. */
+  creditReads: number;
+  /** Has every part showing credits read them again, such as after a purchase. */
+  refreshCredits: () => void;
   /** The app's own `buyCreditsUrl`; `null` without one. */
   buyCreditsUrl: string | null;
   /** How many chat turns ended; a part showing what a turn spends reads again when it moves. */
@@ -298,6 +303,7 @@ const navigate = (
   const url = new URL(window.location.href);
   url.pathname = path;
   if (from === 'view' || from === 'not-found') url.search = '';
+  if (from === 'credits') url.searchParams.delete(CHECKOUT_PARAM);
   for (const name of [PARAM, PLAYBOOK, CASE]) url.searchParams.delete(name);
   for (const [name, value] of Object.entries(values)) {
     if (value) url.searchParams.set(name, value);
@@ -450,6 +456,8 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
     },
     [selectSession],
   );
+  const [creditReads, setCreditReads] = useState(0);
+  const refreshCredits = useCallback(() => setCreditReads((count) => count + 1), []);
   const [turns, setTurns] = useState(0);
   const [running, setRunning] = useState<readonly string[]>([]);
   const [answers, setAnswers] = useState<Answered | null>(null);
@@ -572,6 +580,8 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       closePanel,
       viewHref,
       openView,
+      creditReads,
+      refreshCredits,
       buyCreditsUrl,
       turns,
       turnRunning,
@@ -587,6 +597,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       buyCreditsUrl,
       closePanel,
       compiled,
+      creditReads,
       detailsOpen,
       openData,
       openMcp,
@@ -599,6 +610,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       page,
       paths,
       query,
+      refreshCredits,
       selectSession,
       session,
       sessionId,
