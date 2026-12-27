@@ -175,11 +175,23 @@ When the Expert names a `credits_ledger_id` ([Credits](../guides/credits.md)); `
 | Route          | Does                                                                                      |
 | -------------- | ----------------------------------------------------------------------------------------- |
 | `GET /credits` | The active actor's account, read with its token: `{ credits: { balance, min_balance, frozen } }` |
+| `GET /credit-packages` | What is on sale, cheapest first: `{ packages: [{ id, name, credits, price, currency }] }` |
+| `POST /credit-packages/{credit_package_id}/checkouts` | Opens a checkout of the package for the active actor: `201 { checkout_url }`, the page to send the person to |
 
 `balance` and `min_balance` are decimal strings in the ledger's scale;
 `min_balance` is `null` for an unbounded account. `{ credits: null }` when the
 actor has no account open. Signed out is `401 UNAUTHENTICATED`; any other refusal is
 relayed with naturali's status and code.
+
+`packages` are the project's active
+[credit packages](https://naturali.ai/docs/modules/credit-packages) of the
+Expert's ledger, up to 100; `credits` and `price` are decimal strings. A
+checkout takes `{}`: it always pays for the active actor and returns to the
+app's Credits page, whatever the body says. A package of another ledger is
+`404 RESOURCE_NOT_FOUND`; naturali's own refusals, such as
+`409 CREDIT_PACKAGE_ARCHIVED` and `409 STRIPE_ACCOUNT_NOT_ACTIVE`, are
+relayed. One of the project key's own is logged and answers
+`502 CREDITS_UNAVAILABLE`.
 
 A message the person's account cannot pay is refused by naturali with
 `402 ACTOR_SPEND_UNPAYABLE`, relayed by `POST /chat/sessions/{id}/messages`.

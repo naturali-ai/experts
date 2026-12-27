@@ -5,7 +5,7 @@ import { createCases } from './cases.js';
 import { createServiceRoutes, validateServiceProviders, type ServiceProvider } from './services.js';
 import { createChat, type ChatSession } from './chat.js';
 import { createCitationNames } from './citations.js';
-import { createCreditRoutes } from './credits.js';
+import { createCreditRoutes, readCreditsPath, type CreditsConfig } from './credits.js';
 import { MIN_SECRET_LENGTH } from './crypto.js';
 import { errorResponse, json } from './errors.js';
 import { createDataRoutes } from './dataRoutes.js';
@@ -46,7 +46,7 @@ export type ExpertsConfig = {
   basePath?: string;
   /**
    * The origin people reach the app at, such as `https://app.example.com`:
-   * a provider sign-in returns the browser there. Set it when the server sits
+   * a provider sign-in and a checkout return the browser there. Set it when the server sits
    * behind a proxy or `request.url` does not carry the public host. Default:
    * the origin of `request.url`.
    */
@@ -90,6 +90,10 @@ export type ExpertsConfig = {
    * that use the client reach the service as them. Default: none.
    */
   services?: ServiceProvider[];
+  /**
+   * Where the app sells credits, when the Expert names a credits ledger.
+   */
+  credits?: CreditsConfig;
   /**
    * Runs when a person deletes their account, before naturali deletes their
    * actor and everything that belongs to it: erase what the app keeps for
@@ -285,6 +289,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   const secureCookie = config.secureCookie ?? true;
   const onSignIn = config.onSignIn ?? (async () => {});
   const onDeleteAccount = config.onDeleteAccount ?? (async () => {});
+  const creditsPath = readCreditsPath(config.credits);
   const profilesMax = validateProfiles(config.profiles);
   const naturali = createNaturali({ apiKey: config.apiKey, projectId: config.projectId });
   const sessions = createSessionStore({
@@ -619,7 +624,14 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
         }),
     }),
     ...(accountProviders.length ? accounts.routes : {}),
-    ...createCreditRoutes({ projectId: config.projectId, expert, withActor }),
+    ...createCreditRoutes({
+      projectId: config.projectId,
+      naturali,
+      path: creditsPath,
+      publicOrigin,
+      expert,
+      withActor,
+    }),
     ...(serviceProviders.length
       ? createServiceRoutes({
           services: serviceProviders,

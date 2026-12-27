@@ -1,4 +1,5 @@
 import { NaturaliClient } from '@naturali/sdk';
+import type { CreditPackageView } from '../shared/credits.js';
 import type { CitedSource } from './citations.js';
 import { isRecord, readDefinition, readPlaybook } from './definitions.js';
 import { call } from './sdk.js';
@@ -265,6 +266,25 @@ const readActors = (data: unknown): { actors: ActorRead[]; nextCursor: string | 
   return { actors, nextCursor: text(data.next_cursor) };
 };
 
+/** A credit package and the ledger its credits are of. */
+export type CreditPackageRead = { view: CreditPackageView; ledgerId: string };
+
+const readCreditPackage = (data: unknown): CreditPackageRead | null => {
+  if (!isRecord(data)) return null;
+  const { id, name, credits, price, currency, ledger_id: ledgerId } = data;
+  if (
+    typeof id !== 'string' ||
+    typeof name !== 'string' ||
+    typeof credits !== 'string' ||
+    typeof price !== 'string' ||
+    typeof currency !== 'string' ||
+    typeof ledgerId !== 'string'
+  ) {
+    return null;
+  }
+  return { view: { id, name, credits, price, currency }, ledgerId };
+};
+
 // Called by path: naturali's spec has no `allow_last` on the typed method.
 const IDENTITY_URL = '/v1/projects/{project_id}/actors/{actor_id}/identities/{identity}';
 
@@ -488,6 +508,43 @@ export const createNaturali = (args: { apiKey: string; projectId: string }) => {
             path: { ...path, oauth_connection_id: oauthConnectionId },
           }),
         read: () => true as const,
+      }),
+    /** The project's packages on sale, 100 at most. */
+    listCreditPackages: () =>
+      call({
+        run: () =>
+          client.creditPackages.listCreditPackages({ path, query: { status: 'active', limit: 100 } }),
+        read: (data) =>
+          isRecord(data) && Array.isArray(data.data)
+            ? data.data.flatMap((item) => readCreditPackage(item) ?? [])
+            : null,
+      }),
+    getCreditPackage: (creditPackageId: string) =>
+      call({
+        run: () =>
+          client.creditPackages.getCreditPackage({
+            path: { ...path, credit_package_id: creditPackageId },
+          }),
+        read: readCreditPackage,
+      }),
+    /** Opens the payment page of a package for an actor; answers its URL. */
+    createCheckout: (args: {
+      creditPackageId: string;
+      actorId: string;
+      successUrl: string;
+      cancelUrl: string;
+    }) =>
+      call({
+        run: () =>
+          client.creditPackages.createCreditPackageCheckout({
+            path: { ...path, credit_package_id: args.creditPackageId },
+            body: {
+              payer: { type: 'actor', id: args.actorId },
+              success_url: args.successUrl,
+              cancel_url: args.cancelUrl,
+            },
+          }),
+        read: (data) => (isRecord(data) ? text(data.checkout_url) : null),
       }),
     /** Deletes the actor and everything that belongs to it in the project. */
     deleteActor: (actorId: string) =>
