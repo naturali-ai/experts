@@ -290,10 +290,36 @@ const formatAmount = (amount: string, locale: string): string => {
   }).format(value);
 };
 
-export const creditsText = ({ t, locale }: Catalog): CreditsMessages => ({
+const formatPrice = (amount: string, currency: string, locale: string): string => {
+  const value = Number(amount);
+  if (!Number.isFinite(value)) return `${amount} ${currency}`;
+  try {
+    return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(value);
+  } catch {
+    // A currency `Intl` does not know the form of.
+    return `${amount} ${currency}`;
+  }
+};
+
+export const creditsText = ({ t, locale, prefixed }: Catalog): CreditsMessages => ({
   balance: (amount) => t('experts.credits.balance', { amount: formatAmount(amount, locale) }),
   none: t('experts.credits.none'),
   buy: t('experts.credits.buy'),
+  title: t('experts.credits.title'),
+  intro: t('experts.credits.intro'),
+  balanceTitle: t('experts.credits.balanceTitle'),
+  packagesTitle: t('experts.credits.packagesTitle'),
+  price: (amount, currency) => formatPrice(amount, currency, locale),
+  buyPackage: t('experts.credits.buyPackage'),
+  buyPackageLabel: (name, price) => t('experts.credits.buyPackageLabel', { name, price }),
+  opening: t('experts.credits.opening'),
+  loading: t('experts.credits.loading'),
+  unavailable: t('experts.credits.unavailable'),
+  packagesUnavailable: t('experts.credits.packagesUnavailable'),
+  noPackages: t('experts.credits.noPackages'),
+  off: t('experts.credits.off'),
+  checkoutFailed: t('experts.credits.checkoutFailed'),
+  errors: { ...prefixed('experts.credits.errors.'), ...prefixed('experts.errors.') },
 });
 
 export const profilesText = ({ t }: Catalog): ProfilesMessages => ({

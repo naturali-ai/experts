@@ -1,13 +1,16 @@
 'use client';
 
-import { useOptionalExperts } from '../hooks.js';
 import { useCredits } from '../credits.js';
+import { useBuyCredits } from './buyCredits.js';
 import type { CreditsMessages } from './messages.js';
 import { useCreditsText } from './strings.js';
 
 export type CreditsProps = {
   messages?: Partial<CreditsMessages>;
-  /** Where the person buys credits; default the provider's `buyCreditsUrl`. */
+  /**
+   * Where the person buys credits; default the provider's `buyCreditsUrl`, or
+   * the Credits page when the project sells packages.
+   */
   buyUrl?: string;
   className?: string;
 };
@@ -17,19 +20,18 @@ export type CreditsProps = {
  * more; nothing when the handler serves no credits.
  */
 export const Credits = (props: CreditsProps) => {
-  const experts = useOptionalExperts();
   const credits = useCredits();
+  const buy = useBuyCredits({ url: props.buyUrl, wanted: credits.enabled });
   const text = useCreditsText(props.messages);
   if (!credits.enabled) return null;
-  const buyUrl = props.buyUrl ?? experts?.buyCreditsUrl ?? null;
   const className = ['experts-credits', props.className].filter(Boolean).join(' ');
   return (
     <div className={className}>
       <span className="experts-credits__balance" aria-live="polite">
         {credits.credits ? text.balance(credits.credits.balance) : text.none}
       </span>
-      {buyUrl ? (
-        <a className="experts-link experts-credits__buy" href={buyUrl}>
+      {buy ? (
+        <a className="experts-link experts-credits__buy" {...buy}>
           {text.buy}
         </a>
       ) : null}

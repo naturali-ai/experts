@@ -116,12 +116,11 @@ one open is marked current; choosing one opens it in the chat.
 What the person has left to spend, when the handler serves
 [credits](credits.md).
 
-- **Default:** the active actor's balance and "Buy credits", linking to
-  `buyCreditsUrl`; nothing without credits.
+- **Default:** the active actor's balance and "Buy credits"
+  ([where it goes](credits.md#where-buy-credits-goes)); nothing without credits.
 - **Use it** to show the balance your way; read `useCredits()` and
   `buyCreditsUrl` from `useExperts()`.
-- **`null`** leaves the balance out; the chat's refusal still links to
-  `buyCreditsUrl`.
+- **`null`** leaves the balance out; the chat's refusal keeps its link.
 
 ### `AccountMenu`
 
@@ -534,6 +533,8 @@ panel is closed. It stays open when the person changes conversation.
 | `Mcp`           | The "AI assistants" tab of Connections (`/mcp`) | Leaves the tab out            |
 | `LinkedAccounts` | The "Accounts" tab of Connections (`/accounts`) | Leaves the tab out           |
 | `ConnectedServices` | The "Services" tab of Connections (`/services`) | Leaves the tab out        |
+| `CreditsPage`   | The balance and the packages on sale (`/credits`) | Leaves the page out, and the links to it |
+| `CreditPackages` | The packages on that page, each with its "Buy" button | Leaves them out     |
 | `DeleteAccount` | Confirming the account's deletion (`/delete-account`) | Use `DeleteAccountLink: null` |
 | `NotFound`      | A path no page has, with a link back to the chat | Required                      |
 

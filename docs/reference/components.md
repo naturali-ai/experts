@@ -13,7 +13,7 @@ From `@naturali/experts-ui/react`, with `@naturali/experts-ui/styles.css`.
 | `views`                                                            | The app's views ([views](../guides/layout.md#views))             |
 | `sidebars`                                                         | The app's sidebars ([sidebars](../guides/layout.md#sidebars-of-your-own)) |
 | `paths`                                                            | Where each page lives ([paths](../guides/experts-app.md#paths))  |
-| `buyCreditsUrl`                                                    | Where a person buys credits ([Credits](../guides/credits.md))    |
+| `buyCreditsUrl`                                                    | Where a person buys credits; default the Credits page when packages are on sale ([Credits](../guides/credits.md#where-buy-credits-goes)) |
 | `className`                                                        |                                                                  |
 
 ## Standalone
@@ -50,6 +50,8 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<SessionCase/>` | [The case beside the chat](../guides/layout.md#the-case-beside-the-chat); takes `read`, from `useSessionCase()`, and `messages` |
 | `<SidePanel/>`              | The side panel: the open view's panel, with a link to its page if it has one                                               |
 | `<Credits/>`                | The active actor's balance and "Buy credits"; takes `buyUrl` and `messages`; nothing without credits ([Credits](../guides/credits.md))          |
+| `<CreditsPage/>`            | The Credits page: the balance, then `<CreditPackages/>`; takes `components` and `messages` |
+| `<CreditPackages/>`         | The packages of credits on sale, each with a "Buy" button that opens its checkout; takes `messages` |
 | `<AccountMenu/>`            | The person, the profiles, "Connections", the language, "Delete account" and "Sign out"                                                                  |
 | `<LocaleMenu/>`             | The language switch                                                                                                                                       |
 | `<ProfileMenu/>`          | The profile switch: select, rename the active one, create; nothing without profiles ([Profiles](../guides/profiles.md))                          |

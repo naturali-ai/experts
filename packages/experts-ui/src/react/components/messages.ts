@@ -331,6 +331,28 @@ export type CreditsMessages = {
   none: string;
   /** The link to the app's buy URL. */
   buy: string;
+  /** The Credits page. */
+  title: string;
+  intro: string;
+  balanceTitle: string;
+  packagesTitle: string;
+  /** A price in the package's currency, such as `R$ 49,90`. */
+  price: (amount: string, currency: string) => string;
+  buyPackage: string;
+  /** Names a package's button for assistive technology. */
+  buyPackageLabel: (name: string, price: string) => string;
+  /** On the button while the payment page opens. */
+  opening: string;
+  loading: string;
+  unavailable: string;
+  packagesUnavailable: string;
+  noPackages: string;
+  /** The page of an app whose Expert names no credits ledger. */
+  off: string;
+  /** Before the reason a payment page did not open. */
+  checkoutFailed: string;
+  /** The reason by its code; any other code shows naturali's message. */
+  errors: Record<string, string>;
 };
 
 export type ProfilesMessages = {
