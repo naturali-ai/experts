@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MessageCitation } from '../shared/citations.js';
-import { callExperts, streamExperts, type ExpertsError } from './api.js';
+import { callExperts, isConnectionFailure, streamExperts, type ExpertsError } from './api.js';
+import { recoverAnswer } from './recoverAnswer.js';
 import type { SessionSummary } from './sessions.js';
 
 export type ChatStatus = 'loading' | 'ready' | 'unavailable';
@@ -35,7 +36,10 @@ export type UseChat = {
   status: ChatStatus;
   sessionId: string | null;
   messages: ChatMessage[];
-  /** The answer streaming in, or `null` when no turn is running. */
+  /**
+   * The answer streaming in, or `null` when no turn is running. When its stream
+   * is cut, what came of it stays until the stored answer is read.
+   */
   reply: string | null;
   pending: boolean;
   error: ExpertsError | null;
@@ -44,7 +48,7 @@ export type UseChat = {
 };
 
 type SessionBody = { session: SessionSummary | null };
-type MessagesBody = { messages: ChatMessage[] };
+type MessagesBody = { messages: ChatMessage[]; generating?: boolean };
 
 // What is on screen belongs to one key: the session shown, or LATEST while
 // the hook resumes the latest session itself. A reply that lands after the
@@ -70,6 +74,20 @@ const viewOf = (key: string | null, sessionId: string | null): View => ({
   pending: false,
   error: null,
 });
+
+const INTERRUPTED: ExpertsError = {
+  status: 502,
+  code: 'STREAM_INTERRUPTED',
+  message: 'The answer stopped before it finished.',
+};
+
+/** Whether `messages` answer `text`, said after the messages in `known`. */
+const answers = (messages: ChatMessage[], text: string, known: ReadonlySet<string>): boolean => {
+  const said = messages.findIndex(
+    (item) => item.role === 'user' && item.content === text && !known.has(item.id),
+  );
+  return said !== -1 && messages.slice(said + 1).some((item) => item.role === 'assistant');
+};
 
 const turnError = (data: unknown): ExpertsError => {
   if (
@@ -97,15 +115,24 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
   const [view, setView] = useState<View>(() => viewOf(null, null));
   const shown = useRef<{ key: string | null } | null>(null);
   const mounted = useRef(true);
+  // Aborted once the conversation it stands for leaves the screen.
+  const onScreen = useRef<AbortController | null>(null);
   const callbacks = useRef(options);
   useEffect(() => {
     callbacks.current = options;
   });
   useEffect(() => {
     mounted.current = true;
+    onScreen.current = new AbortController();
     return () => {
       mounted.current = false;
+      onScreen.current?.abort();
     };
+  }, []);
+
+  const leave = useCallback(() => {
+    onScreen.current?.abort();
+    onScreen.current = new AbortController();
   }, []);
 
   const patch = useCallback((at: string | null, next: (view: View) => Partial<View>) => {
@@ -113,13 +140,19 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
     setView((current) => (current.key === at ? { ...current, ...next(current) } : current));
   }, []);
 
-  const loadHistory = useCallback(
-    async (at: string | null, id: string) => {
-      const result = await callExperts<MessagesBody>({
+  const readHistory = useCallback(
+    (id: string) =>
+      callExperts<MessagesBody>({
         basePath,
         path: `chat/sessions/${encodeURIComponent(id)}/messages`,
         method: 'GET',
-      });
+      }),
+    [basePath],
+  );
+
+  const loadHistory = useCallback(
+    async (at: string | null, id: string) => {
+      const result = await readHistory(id);
       if (!result.ok) {
         patch(at, () => ({ error: result.error }));
         return false;
@@ -127,13 +160,14 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
       patch(at, () => ({ messages: result.data.messages }));
       return true;
     },
-    [basePath, patch],
+    [patch, readHistory],
   );
 
   useEffect(() => {
     // The session this hook opened itself is already on screen.
     if (shown.current && shown.current.key === key) return;
     shown.current = { key };
+    leave();
     let active = true;
     void (async () => {
       let id: string | null = key === LATEST ? null : key;
@@ -159,7 +193,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
       // A remount (StrictMode) loads again; a move to a session this hook opened does not.
       if (shown.current?.key === key) shown.current = null;
     };
-  }, [basePath, key, loadHistory, patch]);
+  }, [basePath, key, leave, loadHistory, patch]);
 
   const open = useCallback(
     async (at: string | null, name: string | null): Promise<SessionSummary | null> => {
@@ -199,15 +233,17 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
     patch(at, () => ({ pending: true, error: null }));
     const session = await open(at, null);
     if (!session) return false;
+    leave();
     adopt(at, session, { messages: [], reply: null, pending: false, status: 'ready' });
     return true;
-  }, [adopt, open, patch, view.key]);
+  }, [adopt, leave, open, patch, view.key]);
 
   const send = useCallback(
     async (message: string) => {
       const text = message.trim();
       if (!text) return false;
       let at = view.key;
+      const { signal } = (onScreen.current ??= new AbortController());
       patch(at, () => ({ pending: true, error: null }));
       let id = view.sessionId;
       if (!id) {
@@ -224,7 +260,9 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
         reply: '',
       }));
       callbacks.current.onTurnStarted?.(id);
+      const known = new Set(view.messages.map((item) => item.id));
       let streamed = '';
+      let settled = false;
       let failure: ExpertsError | null = null;
       const result = await streamExperts({
         basePath,
@@ -237,37 +275,64 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
             const sofar = streamed;
             patch(at, () => ({ reply: sofar }));
           }
-          if (event === 'error') failure = turnError(data);
-          if (
-            event === 'done' &&
-            typeof data === 'object' &&
-            data !== null &&
-            'status' in data &&
-            data.status === 'failed'
-          ) {
-            failure = { status: 502, code: 'GENERATION_FAILED', message: 'The answer failed.' };
+          if (event === 'error') {
+            const error = turnError(data);
+            if (error.code === INTERRUPTED.code) return;
+            failure = error;
+            settled = true;
+          }
+          if (event === 'done') {
+            const status =
+              typeof data === 'object' && data !== null && 'status' in data ? data.status : null;
+            if (status === 'running') return;
+            if (status === 'failed') failure = turnError(null);
+            settled = true;
           }
         },
       });
-      if (!result.ok) failure = result.error;
-      // The stored conversation is the record: it replaces the streamed text
-      // once it holds the answer, which may be stored after the stream ends.
-      await loadHistory(at, id);
+      let stored: ChatMessage[] | null = null;
+      let unread: ExpertsError | null = null;
+      if (settled || (result.error && !isConnectionFailure(result.error))) {
+        failure ??= settled ? null : result.error;
+        // The stored conversation is the record: it replaces the streamed text
+        // once it holds the answer, which may be stored after the stream ends.
+        const read = await readHistory(id);
+        if (read.ok) stored = read.data.messages;
+        else unread = read.error;
+      } else {
+        const sent = id;
+        const recovered = await recoverAnswer({
+          read: () => readHistory(sent),
+          answered: (body) => answers(body.messages, text, known),
+          started: result.opened,
+          signal,
+        });
+        stored = recovered.last?.messages ?? null;
+        // Left waiting, the message was sent all the same.
+        if (!recovered.answered && !signal.aborted) {
+          const cut = result.error && !result.opened ? result.error : INTERRUPTED;
+          failure = recovered.error ?? cut;
+        }
+      }
       const answer = streamed;
-      const ended = failure;
-      patch(at, (current) => ({
-        messages:
-          answer && current.messages.at(-1)?.role !== 'assistant'
-            ? [...current.messages, { id: `reply-${Date.now()}`, role: 'assistant', content: answer }]
-            : current.messages,
-        reply: null,
-        pending: false,
-        error: ended ?? current.error,
-      }));
+      const ended = failure ?? unread;
+      patch(at, (current) => {
+        if (current.sessionId !== id) return {};
+        const messages = stored ?? current.messages;
+        return {
+          messages:
+            answer && messages.at(-1)?.role !== 'assistant'
+              ? [...messages, { id: `reply-${Date.now()}`, role: 'assistant', content: answer }]
+              : messages,
+          reply: null,
+          pending: false,
+          error: ended,
+        };
+      });
       callbacks.current.onTurnEnded?.(id);
       return failure === null;
     },
-    [adopt, basePath, loadHistory, open, patch, view.key, view.sessionId],
+    [adopt, basePath, open, patch, readHistory, view.key, view.messages, view.sessionId],
   );
 
   const current = view.key === key;
