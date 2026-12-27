@@ -5,7 +5,13 @@ import { createCases } from './cases.js';
 import { createServiceRoutes, validateServiceProviders, type ServiceProvider } from './services.js';
 import { createChat, type ChatSession } from './chat.js';
 import { createCitationNames } from './citations.js';
-import { createCreditRoutes, readCreditsPath, type CreditsConfig } from './credits.js';
+import {
+  createCreditRoutes,
+  createWelcome,
+  readCreditsPath,
+  readWelcome,
+  type CreditsConfig,
+} from './credits.js';
 import { MIN_SECRET_LENGTH } from './crypto.js';
 import { errorResponse, json } from './errors.js';
 import { createDataRoutes } from './dataRoutes.js';
@@ -91,7 +97,8 @@ export type ExpertsConfig = {
    */
   services?: ServiceProvider[];
   /**
-   * Where the app sells credits, when the Expert names a credits ledger.
+   * What each actor gets once, and where the app sells credits, when the
+   * Expert names a credits ledger. Default: no welcome credits.
    */
   credits?: CreditsConfig;
   /**
@@ -290,6 +297,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   const onSignIn = config.onSignIn ?? (async () => {});
   const onDeleteAccount = config.onDeleteAccount ?? (async () => {});
   const creditsPath = readCreditsPath(config.credits);
+  const welcome = readWelcome(config.credits);
   const profilesMax = validateProfiles(config.profiles);
   const naturali = createNaturali({ apiKey: config.apiKey, projectId: config.projectId });
   const sessions = createSessionStore({
@@ -344,6 +352,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     expert,
     audience,
     accountProviders: [...new Set([...accountProviders, ...providers].map((item) => item.id))],
+    welcome: createWelcome({ welcome, naturali, expert }),
     onProfileCreated: config.onProfileCreated ?? (async () => {}),
     getSession: sessions.getSession,
     selectProfile: sessions.selectProfile,

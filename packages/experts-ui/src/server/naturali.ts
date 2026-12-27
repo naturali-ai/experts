@@ -546,6 +546,38 @@ export const createNaturali = (args: { apiKey: string; projectId: string }) => {
           }),
         read: (data) => (isRecord(data) ? text(data.checkout_url) : null),
       }),
+    /** Opens a ledger account; one already open stays as it is. */
+    openAccount: (args: { ledgerId: string; account: string }) =>
+      call({
+        run: () =>
+          client.ledgers.putLedgerAccount({
+            path: { ...path, ledger_id: args.ledgerId, key: args.account },
+            body: {},
+          }),
+        read: () => true as const,
+      }),
+    createTransfer: (args: {
+      ledgerId: string;
+      from: string;
+      to: string;
+      amount: string;
+      externalRef: string;
+      description: string;
+    }) =>
+      call({
+        run: () =>
+          client.ledgers.createLedgerTransfer({
+            path: { ...path, ledger_id: args.ledgerId },
+            body: {
+              from: args.from,
+              to: args.to,
+              amount: args.amount,
+              external_ref: args.externalRef,
+              description: args.description,
+            },
+          }),
+        read: () => true as const,
+      }),
     /** Deletes the actor and everything that belongs to it in the project. */
     deleteActor: (actorId: string) =>
       call({
