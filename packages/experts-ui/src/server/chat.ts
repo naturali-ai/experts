@@ -12,6 +12,8 @@ export type ChatSession = {
   lastActivityAt: string | null;
   /** The case it works on, as naturali answers it. */
   caseId: string | null;
+  /** Whether a turn runs in it, which naturali clears once the answer is stored. */
+  generating: boolean;
 };
 
 type MessageText = { id: string; role: 'user' | 'assistant'; content: string };
@@ -50,6 +52,7 @@ const readSession = (data: unknown): ChatSession | null => {
     createdAt: readTime(data.created_at),
     lastActivityAt: readTime(data.last_activity_at),
     caseId: typeof data.playbook_case_id === 'string' ? data.playbook_case_id : null,
+    generating: readTime(data.generating_at) !== null,
   };
 };
 

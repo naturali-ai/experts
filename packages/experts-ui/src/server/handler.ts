@@ -535,7 +535,11 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
           if (session instanceof Response) return session;
           const history = await chat.history(actor, session);
           if (!history.ok) return relayChat(history.refusal);
-          return json({ status: 200, body: { messages: await nameCitations(history.value) } });
+          return json({
+            status: 200,
+            // Read before the history, so an idle session's history holds its answer.
+            body: { messages: await nameCitations(history.value), generating: session.generating },
+          });
         }),
       POST: async (request, params) => {
         const body = await readJson(request);

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Chat, type ChatMessage } from '../src/react/index.js';
+import { Chat, useChat, type ChatMessage } from '../src/react/index.js';
 
 type Route = { status: number; body?: unknown } | (() => Response);
 
@@ -43,6 +43,7 @@ const controlledStream = () => {
       new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }),
     send: (event: string, data: unknown) => controller?.enqueue(frame(event, data)),
     close: () => controller?.close(),
+    cut: () => controller?.error(new TypeError('network error')),
   };
 };
 
@@ -71,9 +72,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const history = (messages: { id: string; role: string; content: string }[]) => ({
+const history = (
+  messages: { id: string; role: string; content: string }[],
+  generating = false,
+) => ({
   status: 200,
-  body: { messages },
+  body: { messages, generating },
 });
 
 describe('<Chat/>', () => {
@@ -239,5 +243,253 @@ describe('<Chat/>', () => {
       'This conversation is not available. Start a new one.',
     );
     await waitFor(() => expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('Hi'));
+  });
+});
+
+describe('after the stream of a turn is cut', () => {
+  const HISTORY = 'GET chat/sessions/sess_ana/messages';
+  const SEND = 'POST chat/sessions/sess_ana/messages';
+  const asked = { id: 'doc_1', role: 'user', content: 'What next?' };
+  const answer = { id: 'doc_2', role: 'assistant', content: 'Open your case. Then rest.' };
+  const lost = (): Response => {
+    throw new TypeError('Failed to fetch');
+  };
+  const times = <T,>(count: number, item: T): T[] => Array.from({ length: count }, () => item);
+  const reads = () => requests.filter((r) => `${r.method} ${r.path}` === HISTORY).length;
+  const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    routes['GET chat/session'] = [{ status: 200, body: { session: { id: 'sess_ana' } } }];
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const ask = async () => {
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTimeAsync(ms) });
+    const view = render(<Chat />);
+    await user.type(await screen.findByLabelText('Message'), 'What next?{Enter}');
+    return view;
+  };
+
+  it('shows the stored answer once naturali has it', async () => {
+    const turn = controlledStream();
+    routes[SEND] = [turn.route];
+    routes[HISTORY] = [
+      history([]),
+      history([asked], true),
+      history([asked], true),
+      history([asked, answer]),
+    ];
+    await ask();
+    turn.send('text', { text: 'Open your ca' });
+    expect(await screen.findByText('Open your ca')).toBeTruthy();
+    turn.cut();
+    await later(500);
+    expect(screen.getByText('Open your ca')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await later(10_000);
+
+    expect(screen.getByText('Open your case. Then rest.')).toBeTruthy();
+    expect(screen.queryByText('Open your ca')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('');
+    await later(60_000);
+    expect(reads()).toBe(4);
+  });
+
+  it.each<[string, Route]>([
+    [
+      'the handler lost naturali',
+      finished(
+        frame('text', { text: 'Open' }),
+        frame('error', { error: { code: 'STREAM_INTERRUPTED', message: 'stopped' } }),
+      ),
+    ],
+    [
+      'naturali closed a stream whose turn still runs',
+      finished(frame('text', { text: 'Open' }), frame('done', { status: 'running' })),
+    ],
+    ['a proxy closed the body', finished(frame('text', { text: 'Open' }))],
+    ['the connection dropped before the response', lost],
+    ['a gateway timed out', { status: 504 }],
+    [
+      'the handler could not reach naturali',
+      { status: 502, body: { error: { code: 'UPSTREAM_UNAVAILABLE', message: 'unreachable' } } },
+    ],
+  ])('shows the stored answer when %s', async (_, route) => {
+    routes[SEND] = [route];
+    routes[HISTORY] = [history([]), history([asked], true), history([asked, answer])];
+    await ask();
+    await later(5_000);
+    expect(screen.getByText('Open your case. Then rest.')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps reading while the connection is still down', async () => {
+    const turn = controlledStream();
+    routes[SEND] = [turn.route];
+    routes[HISTORY] = [history([]), ...times(6, lost), history([asked, answer])];
+    await ask();
+    turn.send('text', { text: 'Open' });
+    await screen.findByText('Open');
+    turn.cut();
+    await later(60_000);
+    expect(screen.getByText('Open your case. Then rest.')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows the error once naturali runs no turn and holds no answer', async () => {
+    const turn = controlledStream();
+    routes[SEND] = [turn.route];
+    routes[HISTORY] = [history([]), history([asked], true), history([asked])];
+    await ask();
+    turn.send('text', { text: 'Open' });
+    await screen.findByText('Open');
+    turn.cut();
+    await later(5_000);
+    expect(screen.getByRole('alert').textContent).toBe(
+      'The answer stopped before it finished. Try again.',
+    );
+    expect(reads()).toBe(3);
+  });
+
+  it('shows at once the error naturali ended the turn with', async () => {
+    routes[SEND] = [
+      finished(frame('error', { error: { code: 'GENERATION_FAILED', message: 'failed' } })),
+    ];
+    routes[HISTORY] = [history([]), history([asked])];
+    await ask();
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'The expert could not answer. Try again.',
+    );
+    expect(reads()).toBe(2);
+  });
+
+  it('does not take an earlier answer for this one', async () => {
+    const earlier = [
+      { id: 'doc_a', role: 'user', content: 'What next?' },
+      { id: 'doc_b', role: 'assistant', content: 'Wait.' },
+    ];
+    routes[SEND] = [lost];
+    routes[HISTORY] = times(20, history(earlier));
+    await ask();
+    await later(30_000);
+    expect(screen.getByRole('alert').textContent).toContain('could not reach the server');
+    expect(reads()).toBeLessThan(8);
+  });
+
+  it('stops reading at a refusal', async () => {
+    const turn = controlledStream();
+    routes[SEND] = [turn.route];
+    routes[HISTORY] = [
+      history([]),
+      { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'Sign in first.' } } },
+    ];
+    await ask();
+    turn.cut();
+    await later(30_000);
+    expect(screen.getByRole('alert').textContent).toBe('Sign in to chat.');
+    expect(reads()).toBe(2);
+  });
+
+  it('gives up on a turn that never ends', async () => {
+    const turn = controlledStream();
+    routes[SEND] = [turn.route];
+    routes[HISTORY] = [history([]), ...times(200, history([asked], true))];
+    await ask();
+    turn.cut();
+    await later(15 * 60_000);
+    expect(screen.getByRole('alert')).toBeTruthy();
+    const read = reads();
+    expect(read).toBeLessThan(80);
+    await later(5 * 60_000);
+    expect(reads()).toBe(read);
+  });
+
+  it('stops reading when the chat unmounts', async () => {
+    const turn = controlledStream();
+    routes[SEND] = [turn.route];
+    routes[HISTORY] = [history([]), ...times(50, history([asked], true))];
+    const { unmount } = await ask();
+    turn.cut();
+    await later(2_000);
+    const read = reads();
+    expect(read).toBeGreaterThan(1);
+    unmount();
+    await later(60_000);
+    expect(reads()).toBe(read);
+  });
+
+  it('reads nothing when the stream is cut after the chat unmounted', async () => {
+    const turn = controlledStream();
+    routes[SEND] = [turn.route];
+    routes[HISTORY] = [history([])];
+    const { unmount } = await ask();
+    unmount();
+    turn.cut();
+    await later(30_000);
+    expect(reads()).toBe(1);
+  });
+
+  it('stops reading when the view moves to another session', async () => {
+    const turn = controlledStream();
+    routes[HISTORY] = [history([]), ...times(50, history([asked], true))];
+    routes['GET chat/sessions/sess_2/messages'] = [history([])];
+    routes[SEND] = [turn.route];
+    const ended = vi.fn();
+    const { result, rerender } = renderHook(
+      (props: { sessionId: string }) => useChat({ ...props, onTurnEnded: ended }),
+      { initialProps: { sessionId: 'sess_ana' } },
+    );
+    await later(10);
+    let sent: Promise<boolean> | undefined;
+    act(() => {
+      sent = result.current.send('What next?');
+    });
+    await later(10);
+    turn.cut();
+    await later(2_000);
+    expect(result.current.pending).toBe(true);
+    rerender({ sessionId: 'sess_2' });
+    await later(10);
+    const made = requests.length;
+    await later(60_000);
+    expect(requests).toHaveLength(made);
+    expect(result.current).toMatchObject({
+      sessionId: 'sess_2',
+      messages: [],
+      pending: false,
+      error: null,
+    });
+    expect(ended).toHaveBeenCalledWith('sess_ana');
+    expect(await sent).toBe(true);
+  });
+
+  it('leaves alone a new conversation opened meanwhile', async () => {
+    const turn = controlledStream();
+    routes[HISTORY] = [history([]), ...times(50, history([asked], true))];
+    routes[SEND] = [turn.route];
+    routes['POST chat/sessions'] = [{ status: 201, body: { session: { id: 'sess_2' } } }];
+    const { result } = renderHook(() => useChat());
+    await later(10);
+    act(() => void result.current.send('What next?'));
+    await later(10);
+    turn.send('text', { text: 'Open' });
+    await later(10);
+    turn.cut();
+    await later(2_000);
+    act(() => void result.current.newConversation());
+    await later(10);
+    const made = requests.length;
+    await later(60_000);
+    expect(requests).toHaveLength(made);
+    expect(result.current).toMatchObject({
+      sessionId: 'sess_2',
+      messages: [],
+      reply: null,
+      error: null,
+    });
   });
 });

@@ -35,7 +35,7 @@ Each called as the signed-in person.
 | `GET /chat/session`                 | The person's latest open session with the agent, or `null`                                   |
 | `GET /chat/sessions`                | Their open sessions, newest first: `{ sessions, next_cursor }`; `?cursor=` for the next page |
 | `POST /chat/sessions`               | Opens a session, named by an optional `{ name }`: `{ session }`                              |
-| `GET /chat/sessions/{id}/messages`  | The history: `{ messages: [{ id, role, content, citations? }] }`                             |
+| `GET /chat/sessions/{id}/messages`  | The history: `{ messages: [{ id, role, content, citations? }], generating }` |
 | `POST /chat/sessions/{id}/messages` | Posts `{ message }` and streams the answer (`text/event-stream`)                    |
 | `GET /chat/sessions/{id}/case`      | The case the Expert is working on: `{ case: { playbook_id, case_id } }`, or `null`  |
 | `GET /chat/sessions/{id}/cases`     | The cases changed since the conversation started, and the current one: `{ cases }`  |
@@ -44,6 +44,11 @@ A session is `{ id, name, status, created_at, last_activity_at }`; a name is
 kept on one line and cut at 80 characters. The stream sends `text` events
 (`{ text }`, each step's text as it ends), then `done` (`{ status }`) or
 `error` (`{ error: { code, message } }`).
+
+A turn goes on when its stream is cut. `generating` says one is running: it
+turns `false` once the answer is stored in `messages`, or the turn ended without
+one. Cut from naturali, the stream ends with `error` `STREAM_INTERRUPTED`, or
+with `done` and `status: "running"`.
 
 The case is the session's `playbook_case_id`.
 

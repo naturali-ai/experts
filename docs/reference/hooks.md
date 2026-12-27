@@ -73,6 +73,12 @@ message's turn starts, and when it ends, answered, failed or refused.
 | `send(message)`, `newConversation()` |                                                   |
 | `pending`, `error`                   |                                                   |
 
+When a turn's stream is cut, `reply` keeps the text received and `pending` stays
+`true` while the hook reads the stored conversation, at growing intervals and
+for at most ten minutes, until it holds the answer. `error` is set only when the
+turn ended without one, or the reads ran out. Unmounting or showing another
+session stops the reads.
+
 ## Data
 
 | Hook                              | Answers                                                         |

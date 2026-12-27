@@ -670,6 +670,7 @@ describe('chat', () => {
         { id: 'doc_1', role: 'user', content: 'Hi' },
         { id: 'doc_2', role: 'assistant', content: 'Hello, Ana.' },
       ],
+      generating: false,
     });
     expect(calls.map((call) => call.url)).toEqual([
       `${NATURALI}/sessions/sess_ana`,
@@ -677,6 +678,22 @@ describe('chat', () => {
       `${NATURALI}/sessions/sess_ana/messages?limit=100&cursor=cur_2`,
     ]);
     expect(calls.every((call) => call.authorization === ACTOR_TOKEN)).toBe(true);
+  });
+
+  it('says with the history whether a turn is still running', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(
+      reply(200, sessionRecord({ generating_at: '2026-12-10T10:05:00.000Z' })),
+      reply(200, {
+        data: [{ document_id: 'doc_1', role: 'user', position: 0, content: 'Hi' }],
+        next_cursor: null,
+      }),
+    );
+    const response = await handler.handler(get('chat/sessions/sess_ana/messages', cookie));
+    expect(await response.json()).toEqual({
+      messages: [{ id: 'doc_1', role: 'user', content: 'Hi' }],
+      generating: true,
+    });
   });
 
   it('posts a message and streams the turn as it runs', async () => {
@@ -779,6 +796,7 @@ describe('chat', () => {
         },
         { id: 'doc_3', role: 'assistant', content: 'Yes.' },
       ],
+      generating: false,
     };
     expect(await read()).toEqual(expected);
     expect(await read()).toEqual(expected);

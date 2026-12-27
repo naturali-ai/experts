@@ -8,6 +8,23 @@ export type ExpertsError = {
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ExpertsError };
 
+const CONNECTION_LOST: ExpertsError = {
+  status: 0,
+  code: 'NETWORK_ERROR',
+  message: 'The connection was lost.',
+};
+
+const GATEWAY_STATUSES = new Set([502, 503, 504]);
+
+/**
+ * Whether a call failed on the way, by the network, a gateway or naturali out
+ * of the handler's reach, so what it asked for may have happened.
+ */
+export const isConnectionFailure = (error: ExpertsError): boolean =>
+  error.status === 0 ||
+  error.code === 'UPSTREAM_UNAVAILABLE' ||
+  (error.code === 'UNKNOWN_ERROR' && GATEWAY_STATUSES.has(error.status));
+
 const readError = async (response: Response): Promise<ExpertsError> => {
   try {
     const body: unknown = await response.json();
@@ -64,7 +81,11 @@ export const callExperts = async <T>(args: {
   }
   if (!response.ok) return { ok: false, error: await readError(response) };
   if (response.status === 204) return { ok: true, data: undefined as T };
-  return { ok: true, data: (await response.json()) as T };
+  try {
+    return { ok: true, data: (await response.json()) as T };
+  } catch {
+    return { ok: false, error: CONNECTION_LOST };
+  }
 };
 
 const parseFrame = (frame: string): { event: string; data: unknown } | null => {
@@ -82,13 +103,16 @@ const parseFrame = (frame: string): { event: string; data: unknown } | null => {
   }
 };
 
-/** POSTs `body` and calls `onEvent` for each server-sent event as it arrives. */
+/**
+ * POSTs `body` and calls `onEvent` for each server-sent event as it arrives.
+ * `opened` says whether the stream began, which it does once the turn runs.
+ */
 export const streamExperts = async (args: {
   basePath: string;
   path: string;
   body: unknown;
   onEvent: (event: string, data: unknown) => void;
-}): Promise<ApiResult<void>> => {
+}): Promise<{ opened: boolean; error: ExpertsError | null }> => {
   let response: Response;
   try {
     response = await fetch(`${args.basePath}/${args.path}`, {
@@ -99,11 +123,11 @@ export const streamExperts = async (args: {
     });
   } catch {
     return {
-      ok: false,
+      opened: false,
       error: { status: 0, code: 'NETWORK_ERROR', message: 'The server could not be reached.' },
     };
   }
-  if (!response.ok || !response.body) return { ok: false, error: await readError(response) };
+  if (!response.ok || !response.body) return { opened: false, error: await readError(response) };
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
@@ -121,10 +145,7 @@ export const streamExperts = async (args: {
       }
     }
   } catch {
-    return {
-      ok: false,
-      error: { status: 0, code: 'NETWORK_ERROR', message: 'The connection was lost.' },
-    };
+    return { opened: true, error: CONNECTION_LOST };
   }
-  return { ok: true, data: undefined };
+  return { opened: true, error: null };
 };
