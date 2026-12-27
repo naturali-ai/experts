@@ -2,6 +2,7 @@ import type { Admits } from './allowedEmails.js';
 import { readCookie, serializeCookie } from './cookie.js';
 import { deriveKey, seal, unseal } from './crypto.js';
 import type { Naturali, Tokens } from './naturali.js';
+import { shareRefresh } from './refreshes.js';
 
 /** An actor's tokens as the cookie keeps them. */
 type StoredTokens = {
@@ -49,7 +50,6 @@ export type SessionResult =
 const REFRESH_TOKEN_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 // Refresh slightly early so a token does not expire on its way to naturali.
 const EXPIRY_SKEW_MS = 30 * 1000;
-const SHARED_REFRESH_MS = 60 * 1000;
 
 const isStoredTokens = (value: unknown): value is StoredTokens =>
   typeof value === 'object' &&
@@ -77,21 +77,13 @@ export const createSessionStore = (args: {
   secret: string;
   cookieName: string;
   secureCookie: boolean;
+  projectId: string;
   naturali: Naturali;
   /** Whether the cookie may hold an active profile; off, a stored one is ignored. */
   profiles: boolean;
   admits: Admits;
 }) => {
   const key = deriveKey({ secret: args.secret });
-  // A refresh token works once and presenting it again revokes the actor
-  // token, so requests on this instance that carry the same refresh token
-  // share one refresh, including requests sent before the rotated cookie
-  // reached the browser.
-  const refreshes = new Map<
-    string,
-    { result: ReturnType<Naturali['refresh']>; keepUntil: number }
-  >();
-
   const clearCookie = () =>
     serializeCookie({
       name: args.cookieName,
@@ -147,20 +139,14 @@ export const createSessionStore = (args: {
       ),
     );
 
-  const refresh = (tokens: StoredTokens) => {
-    const now = Date.now();
-    for (const [token, entry] of refreshes) {
-      if (entry.keepUntil <= now) refreshes.delete(token);
-    }
-    const shared = refreshes.get(tokens.refreshToken);
-    if (shared) return shared.result;
-    const result = args.naturali.refresh({
-      refreshToken: tokens.refreshToken,
+  const refresh = (tokens: StoredTokens) =>
+    shareRefresh({
+      scope: { secret: args.secret, cookieName: args.cookieName, projectId: args.projectId },
       actorId: tokens.actorId,
+      refreshToken: tokens.refreshToken,
+      run: () =>
+        args.naturali.refresh({ refreshToken: tokens.refreshToken, actorId: tokens.actorId }),
     });
-    refreshes.set(tokens.refreshToken, { result, keepUntil: now + SHARED_REFRESH_MS });
-    return result;
-  };
 
   // The tokens, refreshed when the access token expired; `null` when that failed.
   const fresh = async (

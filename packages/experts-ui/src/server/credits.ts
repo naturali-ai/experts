@@ -1,4 +1,4 @@
-import { NaturaliClient } from '@naturali/sdk';
+import type { ClientFor } from './client.js';
 import type { CheckoutView, CreditsView, CreditTransferView } from '../shared/credits.js';
 import { errorResponse, json } from './errors.js';
 import type { ExpertIds, Naturali, TransferRead } from './naturali.js';
@@ -155,6 +155,7 @@ const packageOf = (item: TransferRead): string | null => {
 export const createCreditRoutes = (args: {
   projectId: string;
   naturali: Naturali;
+  clientFor: ClientFor;
   /** The Credits page's path. */
   path: string;
   publicOrigin: string | null;
@@ -186,7 +187,7 @@ export const createCreditRoutes = (args: {
     withLedger(request, async (actor, ledgerId) => {
       const account = await call({
         run: () =>
-          new NaturaliClient({ token: actor.accessToken }).ledgers.getLedgerAccount({
+          args.clientFor(actor.accessToken).ledgers.getLedgerAccount({
             path: {
               project_id: args.projectId,
               ledger_id: ledgerId,

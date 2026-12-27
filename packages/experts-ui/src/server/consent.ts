@@ -1,4 +1,4 @@
-import { NaturaliClient } from '@naturali/sdk';
+import type { ClientFor } from './client.js';
 import { isRecord } from './definitions.js';
 import { call } from './sdk.js';
 
@@ -30,8 +30,8 @@ const readUrl = (key: string) => (data: unknown) =>
  * the person's access token: naturali makes the grant the actor's own, or the
  * profiles' whose tokens the approval names, or every actor theirs owns.
  */
-export const createConsent = (args: { projectId: string }) => {
-  const client = (accessToken: string) => new NaturaliClient({ token: accessToken });
+export const createConsent = (args: { projectId: string; clientFor: ClientFor }) => {
+  const client = args.clientFor;
   const pathOf = (mcpServerId: string, requestId: string) => ({
     project_id: args.projectId,
     mcp_server_id: mcpServerId,

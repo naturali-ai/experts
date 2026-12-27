@@ -3,6 +3,7 @@ import { createAccountRoutes, validateAccountProviders, type AccountProvider } f
 import { createAdmits } from './allowedEmails.js';
 import { createCases } from './cases.js';
 import { createServiceRoutes, validateServiceProviders, type ServiceProvider } from './services.js';
+import { createClientFor, type NaturaliFetch } from './client.js';
 import { createChat, type ChatSession } from './chat.js';
 import { createCitationNames } from './citations.js';
 import {
@@ -118,6 +119,12 @@ export type ExpertsConfig = {
    * deletes the actor and refuses the creation.
    */
   onProfileCreated?: (event: ProfileCreatedEvent) => Promise<void>;
+  /**
+   * Sends every request the handler makes to naturali, whether it carries the
+   * project key or a person's access token. A server that reaches naturali
+   * another way rewrites the request here. Default: the global `fetch`.
+   */
+  fetch?: NaturaliFetch;
 };
 
 export type DeleteAccountEvent = { actorId: string };
@@ -299,11 +306,17 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   const creditsPath = readCreditsPath(config.credits);
   const welcome = readWelcome(config.credits);
   const profilesMax = validateProfiles(config.profiles);
-  const naturali = createNaturali({ apiKey: config.apiKey, projectId: config.projectId });
+  const clientFor = createClientFor(config.fetch);
+  const naturali = createNaturali({
+    apiKey: config.apiKey,
+    projectId: config.projectId,
+    clientFor,
+  });
   const sessions = createSessionStore({
     secret: config.sessionSecret,
     cookieName,
     secureCookie,
+    projectId: config.projectId,
     naturali,
     profiles: profilesMax !== null,
     admits,
@@ -512,7 +525,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       if (!chat) {
         const ids = await expert();
         if (!ids) return expertUnavailable();
-        chat = createChat({ projectId: config.projectId, agentId: ids.agentId });
+        chat = createChat({ projectId: config.projectId, agentId: ids.agentId, clientFor });
       }
       return run(chat, actor);
     });
@@ -623,7 +636,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     ...chatRoutes,
     ...createDataRoutes({
       naturali,
-      cases: createCases({ projectId: config.projectId }),
+      cases: createCases({ projectId: config.projectId, clientFor }),
       expert,
       withActor,
       withSession: (request, sessionId, run) =>
@@ -636,6 +649,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     ...createCreditRoutes({
       projectId: config.projectId,
       naturali,
+      clientFor,
       path: creditsPath,
       publicOrigin,
       expert,
@@ -657,7 +671,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       : {}),
     ...createMcpRoutes({
       naturali,
-      consent: createConsent({ projectId: config.projectId }),
+      consent: createConsent({ projectId: config.projectId, clientFor }),
       expert,
       withActor,
       profileTokens: profiles.tokensFor,

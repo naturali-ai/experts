@@ -1,4 +1,4 @@
-import { NaturaliClient } from '@naturali/sdk';
+import type { ClientFor } from './client.js';
 import type { CreditPackageView } from '../shared/credits.js';
 import type { CitedSource } from './citations.js';
 import { isRecord, readDefinition, readPlaybook } from './definitions.js';
@@ -328,8 +328,12 @@ const readAddress = (data: unknown): { id: string; actorId: string | null } | nu
 
 // Every call here carries the project API key; nothing else in the package
 // holds it.
-export const createNaturali = (args: { apiKey: string; projectId: string }) => {
-  const client = new NaturaliClient({ token: args.apiKey });
+export const createNaturali = (args: {
+  apiKey: string;
+  projectId: string;
+  clientFor: ClientFor;
+}) => {
+  const client = args.clientFor(args.apiKey);
   const path = { project_id: args.projectId };
   return {
     getExpert: (expertId: string) =>
