@@ -91,4 +91,5 @@ An error in what you supply stays where it happened, and the chat goes on
 ([When a view or a part throws](layout.md#when-a-view-or-a-part-throws)). It
 covers what runs inside the app, not the file itself: an error while the file
 loads, or a [view the provider refuses](layout.md#views), breaks the page that
-imports it.
+imports it. A [page without a bundler](hosting.md#when-the-screens-fail) renders the
+app without the file instead.
