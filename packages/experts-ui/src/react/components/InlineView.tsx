@@ -6,6 +6,7 @@ import {
   useContext,
   useId,
   useLayoutEffect,
+  useMemo,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -77,7 +78,7 @@ export const InlineFrame = (props: { view: ExpertsView; params: ViewParams }) =>
         </span>
       </header>
       <div className="experts-inline-frame__body">
-        <Inline params={{ ...params }} />
+        <Inline params={params} />
       </div>
       {view.panel ? (
         <button
@@ -112,6 +113,10 @@ export const InlineView = (props: InlineViewProps) => {
   const found = useViewMatch(props.url);
   const key = found?.view.inline ? viewKey(found.view.id, found.params) : null;
   const { owns, place } = useInlineClaim(key, props.offset);
+  // The same params while the message re-renders, as the side panel keeps
+  // them, so a component's effects on `params` run once per view and params:
+  // `key` names them.
+  const params = useMemo(() => found?.params ?? {}, [key]);
   if (!found || key === null || !owns) return <>{props.fallback}</>;
   const chip = (
     <InlineOwnerContext.Provider value={true}>
@@ -120,10 +125,16 @@ export const InlineView = (props: InlineViewProps) => {
   );
   return (
     // The target of the chips that cite the same view later in the chat.
-    <div className="experts-inline" ref={place} tabIndex={-1}>
+    <div
+      className="experts-inline"
+      ref={place}
+      tabIndex={-1}
+      role="group"
+      aria-label={viewLabel(found.view, params)}
+    >
       <ScreenBoundary resetKey={key} fallback={() => chip}>
         <Suspense fallback={chip}>
-          <InlineFrame view={found.view} params={found.params} />
+          <InlineFrame view={found.view} params={params} />
         </Suspense>
       </ScreenBoundary>
     </div>

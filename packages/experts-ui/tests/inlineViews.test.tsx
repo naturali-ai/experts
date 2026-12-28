@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { lazy, useState, type ComponentType, type ReactNode } from 'react';
+import { lazy, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   ExpertsProvider,
@@ -188,6 +188,27 @@ describe('inline views in the chat', () => {
     await user.click(within(screen.getByTestId('message-2')).getByRole('link', { name: 'Dataset d1' }));
     expect(scrolled).toHaveBeenCalledTimes(2);
     expect(probe()).toBeNull();
+  });
+
+  it('keeps the same params while the chat re-renders', async () => {
+    const reads: ViewParams[] = [];
+    const Reading = ({ params }: { params: ViewParams }) => {
+      useEffect(() => {
+        reads.push(params);
+      }, [params]);
+      return <p>Read {params.dataset}</p>;
+    };
+    const views = [{ ...charts, inline: Reading }];
+    const tree = (texts: string[]) => (
+      <ExpertsProvider views={views}>
+        <Messages texts={texts} />
+      </ExpertsProvider>
+    );
+    const { rerender } = render(tree([url('/datasets/d1')]));
+    await screen.findByText('Read d1');
+    rerender(tree([url('/datasets/d1'), 'More text.']));
+    await screen.findByText('More text.');
+    expect(reads).toEqual([{ dataset: 'd1' }]);
   });
 
   it('renders the chip when the component throws, and keeps the message (rule 6)', async () => {
