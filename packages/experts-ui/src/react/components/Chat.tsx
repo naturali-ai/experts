@@ -17,8 +17,9 @@ import { useBuyCredits } from './buyCredits.js';
 import { SendIcon } from './icons.js';
 import { MessageContent, type MessageContentProps } from './MessageContent.js';
 import type { ChatMessages, ErrorMessages } from './messages.js';
-import { useChatParts } from './parts.js';
+import { useChatParts, type ChatPageComponents } from './parts.js';
 import { useStickToEnd } from '../useStickToEnd.js';
+import { fillSlots } from './slots.js';
 import { ChatTextContext, errorText, useChatText } from './strings.js';
 
 export type ChatProps = Pick<UseChatOptions, 'basePath'> & {
@@ -40,6 +41,8 @@ export type ChatProps = Pick<UseChatOptions, 'basePath'> & {
   className?: string;
 };
 
+const DEFAULT_PARTS: Pick<ChatPageComponents, 'MessageContent'> = { MessageContent };
+
 /**
  * The conversation. Inside `<ExpertsProvider>` it shows the selected session
  * and selects each session it opens, and leaves the header to the page
@@ -49,7 +52,9 @@ export type ChatProps = Pick<UseChatOptions, 'basePath'> & {
 export const Chat = (props: ChatProps) => {
   const experts = useOptionalExperts();
   const parts = useChatParts();
-  const Content = props.MessageContent ?? parts.MessageContent ?? MessageContent;
+  const { MessageContent: Content } = fillSlots(DEFAULT_PARTS, {
+    MessageContent: props.MessageContent ?? parts.MessageContent ?? MessageContent,
+  });
   const chat = useChat(
     experts
       ? {

@@ -9,7 +9,7 @@ person's refresh token stay on your server.
 | Entry                             | Exports                                                                                          |
 | --------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `@naturali/experts-ui/server`     | `createExpertsHandler(config)`, `readLocale`                                                     |
-| `@naturali/experts-ui/react`      | `<ExpertsProvider>`, the hooks, `<ExpertsApp/>`, its parts, `<SignIn/>`, `<Chat/>`, the catalogs |
+| `@naturali/experts-ui/react`      | `<ExpertsProvider>`, the hooks, `<ExpertsApp/>`, `defineApp`, its parts, `<SignIn/>`, `<Chat/>`, the catalogs |
 | `@naturali/experts-ui/styles.css` | The default theme                                                                                |
 
 Three levels, each built only from the one below it:
@@ -37,6 +37,8 @@ the handler and renders `<ExpertsApp/>`.
 - [Credits](guides/credits.md): each person's balance, and the refusal once
   they run out, welcome credits, and the page selling more.
 - [`<ExpertsApp/>`](guides/experts-app.md): the whole app.
+- [Your app in one file](guides/define-app.md): `defineApp`, the app's screens,
+  parts and texts apart from where it is mounted.
 - [The layout and its slots](guides/layout.md): what each slot is for, and
   filling it with your own part or view.
 - [Navigation](guides/navigation.md): what goes in the sidebar, in a sidebar of

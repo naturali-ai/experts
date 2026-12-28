@@ -5,6 +5,7 @@ import { useOptionalExperts } from '../hooks.js';
 import { matchViewUrl, splitMessage } from '../messageLinks.js';
 import { viewLabel, type CompiledView } from '../views.js';
 import { plainClick } from './plainClick.js';
+import { Optional } from './ScreenBoundary.js';
 
 const subscribeNothing = () => () => {};
 
@@ -57,9 +58,11 @@ export const ViewLink = (props: ViewLinkProps) => {
       }}
     >
       {view.icon ? (
-        <span className="experts-view-link__icon" aria-hidden="true">
-          {view.icon}
-        </span>
+        <Optional>
+          <span className="experts-view-link__icon" aria-hidden="true">
+            {view.icon}
+          </span>
+        </Optional>
       ) : null}
       <span className="experts-view-link__title">{name}</span>
     </a>

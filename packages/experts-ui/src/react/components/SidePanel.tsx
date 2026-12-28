@@ -11,6 +11,7 @@ import { useExperts } from '../hooks.js';
 import { CloseIcon, ExpandIcon } from './icons.js';
 import type { ShellMessages } from './messages.js';
 import { plainClick } from './plainClick.js';
+import { ScreenBoundary, ViewFailed, viewKey } from './ScreenBoundary.js';
 import { useShellText } from './strings.js';
 
 export type SidePanelProps = {
@@ -47,7 +48,8 @@ const keepWidth = (width: number) => {
  * panel, with its parameters. The person resizes it by dragging its edge, and
  * the width is kept in the browser. A view that also has a page gets a link to
  * it. Focus moves into the panel when it opens or shows another view, and back
- * to where it was when it closes. Renders nothing while closed.
+ * to where it was when it closes. A panel that throws shows a message and a way
+ * to try again. Renders nothing while closed.
  */
 export const SidePanel = (props: SidePanelProps) => {
   const { sidePanel } = useExperts();
@@ -182,7 +184,12 @@ const OpenSidePanel = (props: SidePanelProps) => {
         </button>
       </header>
       <div className="experts-side-panel__body">
-        <Content params={sidePanel.params} />
+        <ScreenBoundary
+          resetKey={viewKey(view.id, sidePanel.params)}
+          fallback={(retry) => <ViewFailed messages={props.messages} onRetry={retry} />}
+        >
+          <Content params={sidePanel.params} />
+        </ScreenBoundary>
       </div>
     </aside>
   );

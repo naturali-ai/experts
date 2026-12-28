@@ -7,6 +7,7 @@ import { LinkedAccounts } from './LinkedAccounts.js';
 import { Mcp } from './Mcp.js';
 import type { ConnectionsMessages } from './messages.js';
 import { PageLayout, PageTabs } from './PageLayout.js';
+import { fillSlots } from './slots.js';
 import { useConnectionsText } from './strings.js';
 
 export type ConnectionsProps = {
@@ -18,6 +19,12 @@ export type ConnectionsProps = {
   };
   messages?: Partial<ConnectionsMessages>;
   className?: string;
+};
+
+const DEFAULT_PARTS: NonNullable<ConnectionsProps['components']> = {
+  Mcp,
+  LinkedAccounts,
+  ConnectedServices,
 };
 
 type Kind = 'mcp' | 'accounts' | 'services';
@@ -36,13 +43,11 @@ export const Connections = (props: ConnectionsProps) => {
   const { mcp } = useMcp();
   const { providers } = useLinkedAccounts();
   const { services } = useConnectedServices();
-  const McpPart = props.components?.Mcp === undefined ? Mcp : props.components.Mcp;
-  const AccountsPart =
-    props.components?.LinkedAccounts === undefined ? LinkedAccounts : props.components.LinkedAccounts;
-  const ServicesPart =
-    props.components?.ConnectedServices === undefined
-      ? ConnectedServices
-      : props.components.ConnectedServices;
+  const {
+    Mcp: McpPart = Mcp,
+    LinkedAccounts: AccountsPart = LinkedAccounts,
+    ConnectedServices: ServicesPart = ConnectedServices,
+  } = fillSlots(DEFAULT_PARTS, props.components);
   const tabs = [
     // An `Mcp` of the app's own connects to its own server: a tab even when
     // the Expert serves none.

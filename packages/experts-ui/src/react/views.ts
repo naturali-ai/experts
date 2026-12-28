@@ -22,7 +22,7 @@ export type ExpertsView = {
   title: string;
   /**
    * Names what the view shows with `params`, such as a project's name, in the
-   * chat's chips; the title when it answers nothing.
+   * chat's chips; the title when it answers nothing or throws.
    */
   label?: (params: ViewParams) => string | null | undefined;
   /** In the chat's chips and the sidebars. */
@@ -30,7 +30,8 @@ export type ExpertsView = {
   /** Beside the title in the sidebars, such as a count or "Beta". */
   badge?: ReactNode;
   /**
-   * The page's path from the site's root, such as `/projects/:project/runs`:
+   * The page's path from the site's root, or in a `defineApp` file from where
+   * the app is mounted, such as `/projects/:project/runs`:
    * each `:name` segment is a required parameter; any other parameter goes
    * in the query. Required with `page`.
    */
@@ -51,7 +52,7 @@ export type ExpertsView = {
    * required when `nav` names several.
    */
   sidebar?: string;
-  /** Checks and normalizes the parameters; `null` rejects them. */
+  /** Checks and normalizes the parameters; `null`, or throwing, rejects them. */
   parse?: (params: ViewParams) => ViewParams | null;
 };
 
@@ -166,15 +167,50 @@ export const compileViews = (
   });
 };
 
-/** The view's parameters after its `parse`, or `null` when it rejects them. */
-export const parseViewParams = (view: ExpertsView, params: ViewParams): ViewParams | null => {
-  const own = { ...params };
-  return view.parse ? view.parse(own) : own;
+/**
+ * The views of an app mounted at `mount`: each path, which the app writes from
+ * there, becomes one from the site's root.
+ */
+export const mountViews = (views: readonly ExpertsView[], mount: string): ExpertsView[] => {
+  if (!mount.startsWith('/')) throw new Error(`The mount "${mount}" must start with "/".`);
+  if (mount.includes('/:')) throw new Error(`The mount "${mount}" takes no parameters.`);
+  const base = trimPath(mount);
+  if (base === '/') return [...views];
+  return views.map((view) => {
+    if (view.path === undefined) return view;
+    // Checked before the mount hides what is wrong with it.
+    compilePath(view.id, view.path);
+    return { ...view, path: `${base}${view.path}` };
+  });
 };
 
-/** The view's name with `params`: its `label`, or its title. */
+// The functions already reported: views are matched on every render.
+const reported = new WeakSet<object>();
+
+// Calls a view's own function; one that throws answers `null`, and is logged once.
+const callOwn = <T>(view: ExpertsView, name: 'label' | 'parse', own: () => T): T | null => {
+  try {
+    return own();
+  } catch (error) {
+    const fn = view[name];
+    if (fn && !reported.has(fn)) {
+      reported.add(fn);
+      console.error(`View "${view.id}": its ${name} threw.`, error);
+    }
+    return null;
+  }
+};
+
+/** The view's parameters after its `parse`, or `null` when it rejects them or throws. */
+export const parseViewParams = (view: ExpertsView, params: ViewParams): ViewParams | null => {
+  const own = { ...params };
+  const { parse } = view;
+  return parse ? callOwn(view, 'parse', () => parse(own)) : own;
+};
+
+/** The view's name with `params`: its `label`, or its title when that is empty or throws. */
 export const viewLabel = (view: ExpertsView, params: ViewParams): string =>
-  view.label?.({ ...params }) || view.title;
+  callOwn(view, 'label', () => view.label?.({ ...params })) || view.title;
 
 /**
  * The URL of the view's page with `params`: the path's parameters filled

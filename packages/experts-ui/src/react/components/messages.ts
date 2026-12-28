@@ -94,6 +94,9 @@ export type ShellMessages = {
   backToChat: string;
   /** At the bottom of a sidebar other than the main one. */
   backToMain: string;
+  /** In place of a view that threw, and the button that renders it again. */
+  viewFailed: string;
+  retry: string;
   /** The name of the main sidebar's links to views, for screen readers. */
   pages: string;
 };

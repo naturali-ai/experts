@@ -96,7 +96,7 @@ The URL is read this way:
   library's own (`session`, `playbook`, `case`, `consent_request`). A path
   param beats a query param of the same name; of a repeated one, the first
   counts.
-- The view's `parse` gets the params. When it rejects them, the page is "Page
+- The view's `parse` gets the params. When it rejects them, or throws, the page is "Page
   not found": the URL belongs to the view that fits it best, and no other
   view is tried.
 
@@ -180,4 +180,6 @@ const Facts = () => {
 <ExpertsApp components={{ SessionDetails: Facts, Brand: Logo }} />;
 ```
 
-For a layout of your own, [compose your own page](compose.md).
+To keep the views, parts and texts of an app in one file, use
+[`defineApp`](define-app.md). For a layout of your own, [compose your own
+page](compose.md).

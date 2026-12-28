@@ -1,9 +1,11 @@
 'use client';
 
 import { useMemo, type ComponentType, type ReactNode } from 'react';
+import type { ExpertsAppDefinition } from '../defineApp.js';
 import { ExpertsProvider, useExperts, type ExpertsProviderProps } from '../hooks.js';
 import { LocaleProvider, useLocale, type LocaleProviderProps } from '../locale.js';
 import { LOCALES } from '../../shared/locales.js';
+import { mountViews } from '../views.js';
 import { AccountMenu } from './AccountMenu.js';
 import { AppShell } from './AppShell.js';
 import { Brand } from './Brand.js';
@@ -38,6 +40,7 @@ import { Sidebar } from './Sidebar.js';
 import { SidebarNav } from './SidebarNav.js';
 import { SidePanel } from './SidePanel.js';
 import { SignedIn, SignedOut } from './SignedIn.js';
+import { fillSlots } from './slots.js';
 import { SignInPage } from './SignInPage.js';
 import { ViewPage } from './ViewPage.js';
 import { MessagesContext, useShellText } from './strings.js';
@@ -104,6 +107,13 @@ export type ExpertsAppProps = Pick<
 > &
   Pick<LocaleProviderProps, 'locale' | 'initialLocale' | 'onLocaleChange'> & {
   /**
+   * An app made with `defineApp`. A prop given beside it wins: `messages`
+   * text by text, `components` slot by slot; `className` adds to the app's.
+   */
+  app?: ExpertsAppDefinition;
+  /** Where `app`'s views start, such as `/app`; default `/`. `paths` moves the library's pages. */
+  mount?: string;
+  /**
    * The locales a person may choose; by default `en`, `pt-BR` and every
    * locale `messages` names.
    */
@@ -113,6 +123,15 @@ export type ExpertsAppProps = Pick<
   /** Replaces or removes parts. */
   components?: Partial<ExpertsAppComponents>;
   className?: string;
+};
+
+// `own` over `base`, text by text.
+const mergeMessages = (base?: LocaleMessages, own?: LocaleMessages) => {
+  if (!base || !own) return own ?? base;
+  const locales = new Set([...Object.keys(base), ...Object.keys(own)]);
+  return Object.fromEntries(
+    [...locales].map((locale) => [locale, { ...base[locale], ...own[locale] }]),
+  );
 };
 
 const DEFAULT_COMPONENTS: ExpertsAppComponents = {
@@ -245,18 +264,30 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
  * `/`, `/data`, `/mcp`, `/accounts` and `/services` for the connections'
  * tabs, `/credits` and `/delete-account` by default; a view's `path`); any other path
  * shows that no page has it. The open session is the chat's `?session=`, and
- * an AI client's request to connect `?consent_request=` on any path.
+ * an AI client's request to connect `?consent_request=` on any path. What a
+ * project supplies is contained: a view that throws shows a message, a part
+ * its slot's default, and the chat goes on.
  */
 export const ExpertsApp = (props: ExpertsAppProps) => {
-  const parts = { ...DEFAULT_COMPONENTS, ...props.components };
-  const { messages } = props;
+  const { app, mount = '/' } = props;
+  const appViews = app?.views;
+  const appMessages = app?.messages;
+  const parts = fillSlots(DEFAULT_COMPONENTS, { ...app?.components, ...props.components });
+  const messages = useMemo(
+    () => mergeMessages(appMessages, props.messages),
+    [appMessages, props.messages],
+  );
+  const mounted = useMemo(
+    () => (appViews ? mountViews(appViews, mount) : undefined),
+    [appViews, mount],
+  );
   const named = props.locales?.join(',');
   const locales = useMemo(
     () => (named ? named.split(',') : [...new Set([...LOCALES, ...Object.keys(messages ?? {})])]),
     [named, messages],
   );
   const brand = parts.Brand ? <parts.Brand /> : null;
-  const className = ['experts-app', props.className].filter(Boolean).join(' ');
+  const className = ['experts-app', app?.className, props.className].filter(Boolean).join(' ');
 
   return (
     <LocaleProvider
@@ -267,14 +298,14 @@ export const ExpertsApp = (props: ExpertsAppProps) => {
     >
       <MessagesContext.Provider value={messages}>
         <ExpertsProvider
-        basePath={props.basePath}
-        onSignedIn={props.onSignedIn}
-        onSignedOut={props.onSignedOut}
-        paths={props.paths}
-        views={props.views}
-        sidebars={props.sidebars}
-        buyCreditsUrl={props.buyCreditsUrl}
-      >
+          basePath={props.basePath}
+          onSignedIn={props.onSignedIn ?? app?.onSignedIn}
+          onSignedOut={props.onSignedOut ?? app?.onSignedOut}
+          paths={props.paths}
+          views={props.views ?? mounted}
+          sidebars={props.sidebars ?? app?.sidebars}
+          buyCreditsUrl={props.buyCreditsUrl ?? app?.buyCreditsUrl}
+        >
           <Page className={className}>
             <ToastProvider>
               <Loading />
