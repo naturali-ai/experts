@@ -5,6 +5,7 @@ import type { CreditTransferView } from '../shared/credits.js';
 import { callExperts, type ApiResult, type ExpertsError } from './api.js';
 import type { ReadStatus } from './data.js';
 import { useExperts } from './ExpertsProvider.js';
+import { contextIdOf } from './context.js';
 
 /** One movement of credits, or a day's usage summed under its newest one. */
 export type CreditHistoryRow = CreditTransferView & {
@@ -27,7 +28,7 @@ export type UseCreditHistory = {
 
 type Page = { transfers: CreditTransferView[]; next_cursor: string | null };
 type Read = Page & {
-  actorId: string;
+  contextId: string;
   status: ReadStatus;
   enabled: boolean;
   error: ExpertsError | null;
@@ -107,36 +108,36 @@ const NONE: Page = { transfers: [], next_cursor: null };
  */
 export const useCreditHistory = (): UseCreditHistory => {
   const { basePath, auth, turns, creditReads } = useExperts();
-  const actorId = auth.status === 'signed-in' ? (auth.actor?.id ?? null) : null;
+  const contextId = contextIdOf(auth);
   const [read, setRead] = useState<Read | null>(null);
   const [pending, setPending] = useState(false);
   // Moves with each start, so an older page asked before it is dropped.
   const start = useRef(0);
 
   useEffect(() => {
-    if (!actorId) return;
+    if (!contextId) return;
     start.current += 1;
     const own = start.current;
     void readPages(basePath, null).then((result) => {
       if (start.current !== own) return;
       setPending(false);
       setRead((previous) => {
-        if (result.ok) return { actorId, status: 'ready', enabled: true, error: null, ...result.data };
+        if (result.ok) return { contextId, status: 'ready', enabled: true, error: null, ...result.data };
         // The handler serves no credits route without a ledger.
         if (result.error.status === 404) {
-          return { actorId, status: 'ready', enabled: false, error: null, ...NONE };
+          return { contextId, status: 'ready', enabled: false, error: null, ...NONE };
         }
         // A failed re-read keeps what is on screen.
-        const kept = previous?.actorId === actorId ? previous : { enabled: false, ...NONE };
-        return { ...kept, actorId, status: 'unavailable', error: result.error };
+        const kept = previous?.contextId === contextId ? previous : { enabled: false, ...NONE };
+        return { ...kept, contextId, status: 'unavailable', error: result.error };
       });
     });
     return () => {
       start.current += 1;
     };
-  }, [actorId, basePath, turns, creditReads]);
+  }, [contextId, basePath, turns, creditReads]);
 
-  const shown = read !== null && read.actorId === actorId ? read : null;
+  const shown = read !== null && read.contextId === contextId ? read : null;
   const cursor = shown?.next_cursor ?? null;
 
   const loadMore = useCallback(async () => {

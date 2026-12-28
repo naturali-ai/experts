@@ -10,6 +10,7 @@ import type {
 } from '../shared/cases.js';
 import { callExperts, type ExpertsError } from './api.js';
 import { useExperts } from './ExpertsProvider.js';
+import { contextIdOf } from './context.js';
 
 export type ReadStatus = 'loading' | 'ready' | 'unavailable';
 
@@ -18,8 +19,8 @@ type Read<T> = { key: string | null; status: ReadStatus; data: T | null; error: 
 // One GET per key; a key read for another actor or path is never shown.
 const useRead = <T>(path: string | null): Omit<Read<T>, 'key'> => {
   const { basePath, auth } = useExperts();
-  const actorId = auth.status === 'signed-in' ? (auth.actor?.id ?? null) : null;
-  const key = actorId && path ? `${actorId} ${path}` : null;
+  const contextId = contextIdOf(auth);
+  const key = contextId && path ? `${contextId} ${path}` : null;
   const [read, setRead] = useState<Read<T>>({ key: null, status: 'loading', data: null, error: null });
 
   useEffect(() => {
@@ -162,11 +163,11 @@ const writesOf = (counts: WriteCounts, key: string) => {
  */
 export const useCase = (args: { playbookId: string; caseId: string } | null): UseCase => {
   const { basePath, auth } = useExperts();
-  const actorId = auth.status === 'signed-in' ? (auth.actor?.id ?? null) : null;
+  const contextId = contextIdOf(auth);
   const path = args
     ? `data/playbooks/${encodeURIComponent(args.playbookId)}/cases/${encodeURIComponent(args.caseId)}`
     : null;
-  const key = actorId && path ? `${actorId} ${path}` : null;
+  const key = contextId && path ? `${contextId} ${path}` : null;
   const [state, setState] = useState<CaseState>({ key: null, status: 'loading', case: null, error: null });
   const [writing, setWriting] = useState(0);
   // Writes go one at a time; a read that overlaps one could miss it, and is dropped.
@@ -319,8 +320,8 @@ const TURN_POLL_MS = 3000;
  */
 export const useSessionCase = (): UseSessionCase => {
   const { basePath, auth, sessionId, turns, turnRunning } = useExperts();
-  const actorId = auth.status === 'signed-in' ? (auth.actor?.id ?? null) : null;
-  const key = actorId && sessionId ? `${actorId} ${sessionId}` : null;
+  const contextId = contextIdOf(auth);
+  const key = contextId && sessionId ? `${contextId} ${sessionId}` : null;
   const [found, setFound] = useState<{
     key: string;
     target: SessionCaseTarget | null;

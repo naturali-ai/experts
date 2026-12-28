@@ -1,5 +1,6 @@
 import type { ClientFor } from './client.js';
-import { UNPAYABLE_CODE, type CreditPackageView } from '../shared/credits.js';
+import { UNPAYABLE_CODE, type CreditPackageView, type CreditsView } from '../shared/credits.js';
+import type { GroupRole, GroupView } from '../shared/groups.js';
 import type { CitedSource } from './citations.js';
 import { isRecord, readDefinition, readPlaybook } from './definitions.js';
 import { call } from './sdk.js';
@@ -266,6 +267,33 @@ const readActors = (data: unknown): { actors: ActorRead[]; nextCursor: string | 
   return { actors, nextCursor: text(data.next_cursor) };
 };
 
+export type GroupMemberRead = { actorId: string; role: GroupRole };
+
+const readGroup = (data: unknown): GroupView | null => {
+  if (!isRecord(data)) return null;
+  const id = text(data.id);
+  return id ? { id, name: text(data.name) ?? id } : null;
+};
+
+const readGroups = (data: unknown): { groups: GroupView[]; nextCursor: string | null } | null => {
+  if (!isRecord(data) || !Array.isArray(data.data)) return null;
+  const groups = data.data.map(readGroup).filter((group): group is GroupView => group !== null);
+  return { groups, nextCursor: text(data.next_cursor) };
+};
+
+const readGroupMembers = (
+  data: unknown,
+): { members: GroupMemberRead[]; nextCursor: string | null } | null => {
+  if (!isRecord(data) || !Array.isArray(data.data)) return null;
+  const members = data.data.flatMap((item): GroupMemberRead[] => {
+    if (!isRecord(item)) return [];
+    const actorId = text(item.actor_id);
+    // Any role but admin reads as the one that may less.
+    return actorId ? [{ actorId, role: item.role === 'admin' ? 'admin' : 'member' }] : [];
+  });
+  return { members, nextCursor: text(data.next_cursor) };
+};
+
 /** A credit package and the ledger its credits are of. */
 export type CreditPackageRead = { view: CreditPackageView; ledgerId: string };
 
@@ -283,6 +311,15 @@ const readCreditPackage = (data: unknown): CreditPackageRead | null => {
     return null;
   }
   return { view: { id, name, credits, price, currency }, ledgerId };
+};
+
+export const readAccount = (data: unknown): CreditsView | null => {
+  if (!isRecord(data) || typeof data.balance !== 'string') return null;
+  return {
+    balance: data.balance,
+    min_balance: typeof data.min_balance === 'string' ? data.min_balance : null,
+    frozen: data.status === 'frozen',
+  };
 };
 
 /** A movement of credits between two accounts of a ledger. */
@@ -620,6 +657,14 @@ export const createNaturali = (args: {
           }),
         read: (data) => (isRecord(data) ? text(data.checkout_url) : null),
       }),
+    getAccount: (args: { ledgerId: string; account: string }) =>
+      call({
+        run: () =>
+          client.ledgers.getLedgerAccount({
+            path: { ...path, ledger_id: args.ledgerId, key: args.account },
+          }),
+        read: readAccount,
+      }),
     /** Opens a ledger account; one already open stays as it is. */
     openAccount: (args: { ledgerId: string; account: string }) =>
       call({
@@ -717,13 +762,77 @@ export const createNaturali = (args: {
           }),
         read: readActor,
       }),
+    /** The actor holding a sign-in identity, created with it when there is none. */
+    findOrCreateActor: (body: { identity: string; name: string }) =>
+      call({
+        run: () =>
+          client.actors.createActor({ path, body: { name: body.name, external_id: body.identity } }),
+        read: readActor,
+      }),
+    /** The groups an actor is a member of. */
+    listGroups: (args: { actorId: string; cursor: string | null }) =>
+      call({
+        run: () =>
+          client.actorGroups.listActorGroups({
+            path,
+            query: {
+              actor_id: args.actorId,
+              limit: 100,
+              ...(args.cursor ? { cursor: args.cursor } : {}),
+            },
+          }),
+        read: readGroups,
+      }),
+    getGroup: (groupId: string) =>
+      call({
+        run: () =>
+          client.actorGroups.getActorGroup({ path: { ...path, actor_group_id: groupId } }),
+        read: readGroup,
+      }),
+    listGroupMembers: (args: { groupId: string; limit: number; cursor: string | null }) =>
+      call({
+        run: () =>
+          client.actorGroups.listActorGroupMembers({
+            path: { ...path, actor_group_id: args.groupId },
+            query: { limit: args.limit, ...(args.cursor ? { cursor: args.cursor } : {}) },
+          }),
+        read: readGroupMembers,
+      }),
+    /** Adds an actor to a group, or changes the role it has. */
+    putGroupMember: (args: { groupId: string; actorId: string; role: GroupRole }) =>
+      call({
+        run: () =>
+          client.actorGroups.putActorGroupMember({
+            path: { ...path, actor_group_id: args.groupId, actor_id: args.actorId },
+            body: { role: args.role },
+          }),
+        read: () => true as const,
+      }),
+    removeGroupMember: (args: { groupId: string; actorId: string }) =>
+      call({
+        run: () =>
+          client.actorGroups.removeActorGroupMember({
+            path: { ...path, actor_group_id: args.groupId, actor_id: args.actorId },
+          }),
+        read: () => true as const,
+      }),
     /** Mints an actor token for `actorId`; only for an actor the server vouches is the person's. */
-    createActorToken: (body: { actorId: string; audience: string; policyIds: string[] }) =>
+    createActorToken: (body: {
+      actorId: string;
+      audience: string;
+      policyIds: string[];
+      groupId: string | null;
+    }) =>
       call({
         run: () =>
           client.actorTokens.createActorToken({
             path,
-            body: { actor_id: body.actorId, audience: body.audience, policy_ids: body.policyIds },
+            body: {
+              actor_id: body.actorId,
+              audience: body.audience,
+              policy_ids: body.policyIds,
+              ...(body.groupId ? { actor_group_id: body.groupId } : {}),
+            },
           }),
         read: (data) => readTokens({ data, actorId: body.actorId }),
       }),

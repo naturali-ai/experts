@@ -10,6 +10,8 @@ export type ChatSession = {
   status: 'open' | 'closed' | 'expired';
   createdAt: string | null;
   lastActivityAt: string | null;
+  /** The actor group its turns act in. */
+  groupId: string | null;
   /** The case it works on, as naturali answers it. */
   caseId: string | null;
   /** Whether a turn runs in it, which naturali clears once the answer is stored. */
@@ -23,6 +25,8 @@ export type ChatMessage = MessageText & { citations?: MessageCitation[] };
 /** A message as naturali stores it, its citations' sources by id. */
 export type StoredMessage = MessageText & { citations: StoredCitation[] };
 
+type ChatActor = { actorId: string; accessToken: string; groupId: string | null };
+
 /** What the browser named the request, or `undefined` when it sent no key. */
 export type IdempotencyKey = string | undefined;
 
@@ -30,6 +34,8 @@ const keyed = (key: IdempotencyKey) => (key === undefined ? {} : { idempotency_k
 
 const HISTORY_PAGE_SIZE = 100;
 const SESSIONS_PAGE_SIZE = 50;
+// How many pages of other contexts' sessions one read passes over.
+const EMPTY_PAGES_MAX = 5;
 const isStatus = (value: unknown): value is ChatSession['status'] =>
   value === 'open' || value === 'closed' || value === 'expired';
 
@@ -56,6 +62,7 @@ const readSession = (data: unknown): ChatSession | null => {
     status: isStatus(data.status) ? data.status : 'open',
     createdAt: readTime(data.created_at),
     lastActivityAt: readTime(data.last_activity_at),
+    groupId: typeof data.actor_group_id === 'string' ? data.actor_group_id : null,
     caseId: typeof data.playbook_case_id === 'string' ? data.playbook_case_id : null,
     generating: readTime(data.generating_at) !== null,
   };
@@ -98,24 +105,13 @@ export const createChat = (args: {
   projectId: string;
   agentId: string;
   clientFor: ClientFor;
+  /** Whether a person may act in a group, whose sessions stay apart from their own. */
+  groups: boolean;
 }) => {
   const path = { project_id: args.projectId };
   const client = args.clientFor;
 
-  const currentSession = (actor: { actorId: string; accessToken: string }) =>
-    call({
-      run: () =>
-        client(actor.accessToken).sessions.listSessions({
-          path,
-          query: { agent_id: args.agentId, actor_id: actor.actorId, status: ['open'], limit: 1 },
-        }),
-      read: (data) => {
-        const page = readPage({ data, read: readSession });
-        return page ? { session: page.items[0] ?? null } : null;
-      },
-    });
-
-  const listSessions = (actor: { actorId: string; accessToken: string }, cursor: string | null) =>
+  const sessionsPage = (actor: ChatActor, cursor: string | null, limit: number) =>
     call({
       run: () =>
         client(actor.accessToken).sessions.listSessions({
@@ -123,13 +119,44 @@ export const createChat = (args: {
           query: {
             agent_id: args.agentId,
             actor_id: actor.actorId,
+            ...(actor.groupId ? { actor_group_id: actor.groupId } : {}),
             status: ['open'],
-            limit: SESSIONS_PAGE_SIZE,
+            limit,
             ...(cursor ? { cursor } : {}),
           },
         }),
       read: (data) => readPage({ data, read: readSession }),
     });
+
+  /**
+   * The open sessions of the context the actor is in, newest first. naturali
+   * has no filter for those of no group, so they are told apart here, and a
+   * page of other contexts' alone is passed over.
+   */
+  const listSessions = async (
+    actor: ChatActor,
+    cursor: string | null,
+    limit = SESSIONS_PAGE_SIZE,
+  ): Promise<Outcome<{ items: ChatSession[]; nextCursor: string | null }>> => {
+    if (!args.groups) return sessionsPage(actor, cursor, limit);
+    let at = cursor;
+    for (let count = 1; ; count += 1) {
+      const page: Awaited<ReturnType<typeof sessionsPage>> = await sessionsPage(actor, at, SESSIONS_PAGE_SIZE);
+      if (!page.ok) return page;
+      const items = page.value.items.filter((session) => session.groupId === actor.groupId);
+      at = page.value.nextCursor;
+      if (items.length || !at || count === EMPTY_PAGES_MAX) {
+        return { ok: true, value: { items, nextCursor: at } };
+      }
+    }
+  };
+
+  const currentSession = async (
+    actor: ChatActor,
+  ): Promise<Outcome<{ session: ChatSession | null }>> => {
+    const listed = await listSessions(actor, null, 1);
+    return listed.ok ? { ok: true, value: { session: listed.value.items[0] ?? null } } : listed;
+  };
 
   const openSession = (
     actor: { actorId: string; accessToken: string },

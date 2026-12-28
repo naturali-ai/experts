@@ -18,6 +18,7 @@ import type {
   ShellMessages,
   SignInMessages,
   ProfilesMessages,
+  GroupsMessages,
 } from './messages.js';
 import {
   chatErrors,
@@ -34,6 +35,7 @@ import {
   signInErrors,
   signInText,
   profilesText,
+  groupsText,
 } from './text.js';
 
 /** The app's messages by locale, over the shipped catalogs. */
@@ -64,6 +66,7 @@ export const useConnectedServicesText = (own?: Partial<ConnectedServicesMessages
   usePart(connectedServicesText, own);
 export const useProfilesText = (own?: Partial<ProfilesMessages>) =>
   usePart(profilesText, own);
+export const useGroupsText = (own?: Partial<GroupsMessages>) => usePart(groupsText, own);
 export const useCreditsText = (own?: Partial<CreditsMessages>) => usePart(creditsText, own);
 export const useDeleteAccountText = (own?: Partial<DeleteAccountMessages>) =>
   usePart(deleteAccountText, own);

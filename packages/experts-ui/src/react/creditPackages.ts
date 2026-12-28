@@ -5,6 +5,7 @@ import type { CreditPackageView } from '../shared/credits.js';
 import { callExperts, type ExpertsError } from './api.js';
 import type { ReadStatus } from './data.js';
 import { useExperts, useOptionalExperts } from './ExpertsProvider.js';
+import { contextIdOf } from './context.js';
 
 export type UseCreditPackages = {
   status: ReadStatus;
@@ -17,7 +18,7 @@ export type UseCreditPackages = {
   refresh: () => void;
 };
 
-type Read = Omit<UseCreditPackages, 'refresh'> & { actorId: string };
+type Read = Omit<UseCreditPackages, 'refresh'> & { contextId: string };
 
 const NONE: CreditPackageView[] = [];
 
@@ -26,12 +27,12 @@ export const usePackagesWhen = (wanted: boolean): UseCreditPackages => {
   const experts = useOptionalExperts();
   const basePath = experts?.basePath;
   const auth = experts?.auth;
-  const actorId = auth?.status === 'signed-in' ? (auth.actor?.id ?? null) : null;
+  const contextId = auth ? contextIdOf(auth) : null;
   const [version, setVersion] = useState(0);
   const [read, setRead] = useState<Read | null>(null);
 
   useEffect(() => {
-    if (!wanted || basePath === undefined || !actorId) return;
+    if (!wanted || basePath === undefined || !contextId) return;
     let live = true;
     void callExperts<{ packages: CreditPackageView[] }>({
       basePath,
@@ -41,16 +42,16 @@ export const usePackagesWhen = (wanted: boolean): UseCreditPackages => {
       if (!live) return;
       setRead((previous) => {
         if (result.ok) {
-          return { actorId, status: 'ready', enabled: true, packages: result.data.packages, error: null };
+          return { contextId, status: 'ready', enabled: true, packages: result.data.packages, error: null };
         }
         // The handler serves no credits route without a ledger.
         if (result.error.status === 404) {
-          return { actorId, status: 'ready', enabled: false, packages: NONE, error: null };
+          return { contextId, status: 'ready', enabled: false, packages: NONE, error: null };
         }
         // A failed re-read keeps what is on screen.
-        const kept = previous?.actorId === actorId ? previous : null;
+        const kept = previous?.contextId === contextId ? previous : null;
         return {
-          actorId,
+          contextId,
           status: 'unavailable',
           enabled: kept?.enabled ?? false,
           packages: kept?.packages ?? NONE,
@@ -61,10 +62,10 @@ export const usePackagesWhen = (wanted: boolean): UseCreditPackages => {
     return () => {
       live = false;
     };
-  }, [actorId, basePath, version, wanted]);
+  }, [contextId, basePath, version, wanted]);
 
   const refresh = useCallback(() => setVersion((count) => count + 1), []);
-  const shown = read !== null && read.actorId === actorId ? read : null;
+  const shown = read !== null && read.contextId === contextId ? read : null;
   return {
     status: shown?.status ?? 'loading',
     enabled: shown?.enabled ?? false,

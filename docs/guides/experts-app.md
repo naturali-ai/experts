@@ -26,7 +26,8 @@ import '@naturali/experts-ui/styles.css';
   sidebar, the details and the side panel are drawers.
 - **Each page has its path**, so a page can be linked to and reloaded: the
   chat at `/`, the person's data at `/data`, the connections' tabs at `/mcp`,
-  `/accounts` and `/services`, their credits at `/credits`, deleting the account at `/delete-account`, and
+  `/accounts` and `/services`, their credits at `/credits`, the
+  active group's members at `/group-members`, deleting the account at `/delete-account`, and
   each view's page at the view's `path` ([Paths](#paths)). Any other path
   shows "Page not found", with a link back to the chat.
 - **Signed out on any page**, the person signs in and lands on the same URL,
@@ -78,6 +79,11 @@ no MCP on the Expert, give `ConnectionsLink` your own item too, which calls
 `/credits` shows the person's balance and the packages of credits on sale, when
 the Expert names a credits ledger ([Credits](credits.md)).
 
+### Group members
+
+`/group-members` shows the members of the group the person acts in, and lets an
+admin manage them ([Groups](groups.md#the-members-page)).
+
 ### View pages
 
 A [view](layout.md#views) with a `page` is a page of the app's own at the
@@ -127,6 +133,7 @@ keeps its default.
     accounts: '/app/accounts',
     services: '/app/services',
     credits: '/app/credits',
+    groupMembers: '/app/members',
     deleteAccount: '/app/delete',
   }}
 />

@@ -1,4 +1,5 @@
 import type { Admits } from './allowedEmails.js';
+import type { GroupView } from '../shared/groups.js';
 import { readCookie, serializeCookie } from './cookie.js';
 import { deriveKey, seal, unseal } from './crypto.js';
 import type { Naturali, Tokens } from './naturali.js';
@@ -13,6 +14,9 @@ type StoredTokens = {
   refreshExpiresAt: number;
 };
 
+/** The person's own tokens in the group they act in. */
+type StoredGroup = StoredTokens & { group: GroupView };
+
 export type StoredSession = StoredTokens & {
   v: 1;
   /** The address the person signed in with. */
@@ -21,6 +25,8 @@ export type StoredSession = StoredTokens & {
   name?: string;
   /** The active profile, another actor the person owns; absent, the person's own. */
   profile?: StoredTokens;
+  /** The active group; never beside a profile, which is another actor. */
+  group?: StoredGroup;
 };
 
 /** Who a sign-in or a profile selection opens the session as. */
@@ -37,6 +43,8 @@ export type SessionResult =
       personActorId: string;
       email: string | null;
       name: string | null;
+      /** The group the person acts in, `null` for none; a profile acts in none. */
+      group: GroupView | null;
       accessToken: string;
       /** A `Set-Cookie` value to send back, when the tokens were refreshed. */
       setCookie: string | null;
@@ -84,13 +92,32 @@ const isStoredTokens = (value: unknown): value is StoredTokens =>
   'refreshExpiresAt' in value &&
   typeof value.refreshExpiresAt === 'number';
 
+const isStoredGroup = (value: unknown): value is StoredGroup =>
+  isStoredTokens(value) &&
+  'group' in value &&
+  typeof value.group === 'object' &&
+  value.group !== null &&
+  'id' in value.group &&
+  typeof value.group.id === 'string' &&
+  'name' in value.group &&
+  typeof value.group.name === 'string';
+
+/** The session acting as `next`: with the active tokens replaced, or on the person's own. */
+const actingAs = (session: StoredSession, next: StoredTokens | null): StoredSession => {
+  const { profile, group, ...person } = session;
+  if (!next) return person;
+  if (group) return { ...person, group: { ...next, group: group.group } };
+  return profile ? { ...person, profile: next } : person;
+};
+
 const isStoredSession = (value: unknown): value is StoredSession =>
   isStoredTokens(value) &&
   'v' in value &&
   value.v === 1 &&
   (!('email' in value) || typeof value.email === 'string') &&
   (!('name' in value) || typeof value.name === 'string') &&
-  (!('profile' in value) || isStoredTokens(value.profile));
+  (!('profile' in value) || isStoredTokens(value.profile)) &&
+  (!('group' in value) || isStoredGroup(value.group));
 
 export const createSessionStore = (args: {
   secret: string;
@@ -100,6 +127,8 @@ export const createSessionStore = (args: {
   naturali: Naturali;
   /** Whether the cookie may hold an active profile; off, a stored one is ignored. */
   profiles: boolean;
+  /** The same, for an active group. */
+  groups: boolean;
   admits: Admits;
 }) => {
   const key = deriveKey({ secret: args.secret });
@@ -124,11 +153,11 @@ export const createSessionStore = (args: {
 
   const sealSession = async (session: StoredSession): Promise<string> => {
     const value = await seal({ key: await key, value: session, context: args.cookieName });
-    const profileExpiry = session.profile?.refreshExpiresAt ?? Infinity;
+    const activeExpiry = (session.group ?? session.profile)?.refreshExpiresAt ?? Infinity;
     return serializeCookie({
       name: args.cookieName,
       value,
-      maxAgeSeconds: (Math.min(session.refreshExpiresAt, profileExpiry) - Date.now()) / 1000,
+      maxAgeSeconds: (Math.min(session.refreshExpiresAt, activeExpiry) - Date.now()) / 1000,
       secure: args.secureCookie,
     });
   };
@@ -184,67 +213,84 @@ export const createSessionStore = (args: {
         session: StoredSession;
         changed: boolean;
         /** Whose tokens this request refreshed, whose refresh token is then spent. */
-        refreshed: { person: boolean; profile: boolean };
+        refreshed: { person: boolean; active: boolean };
       }
     | { signedIn: false; setCookie: string | null };
 
-  // Person and profile refresh each on their own; a refused profile falls back
-  // to the person's own. An unanswered refresh throws with what did rotate
-  // sealed, since a rotated refresh token works once.
+  // Person and active tokens refresh each on their own; refused active ones,
+  // a profile's or a group's, fall back to the person's own. An unanswered
+  // refresh throws with what did rotate sealed, since a rotated refresh token
+  // works once.
   const load = async (request: Request): Promise<Loaded> => {
     const sealed = readCookie({ request, name: args.cookieName });
     if (!sealed) return { signedIn: false, setCookie: null };
     const stored = await unseal({ key: await key, sealed, context: args.cookieName });
     if (!isStoredSession(stored) || !args.admits(stored.email ?? null)) return { signedIn: false, setCookie: clearCookie() };
     const now = Date.now();
-    const storedProfile = args.profiles ? (stored.profile ?? null) : null;
-    const [person, profile] = await Promise.all([
-      fresh(stored, now),
-      storedProfile ? fresh(storedProfile, now) : Promise.resolve(null),
+    const { profile, group, ...own } = stored;
+    const opened: StoredSession = {
+      ...own,
+      ...(group && args.groups ? { group } : profile && args.profiles ? { profile } : {}),
+    };
+    const storedActive = opened.group ?? opened.profile ?? null;
+    const [person, active] = await Promise.all([
+      fresh(opened, now),
+      storedActive ? fresh(storedActive, now) : Promise.resolve(null),
     ]);
     if (person.kind === 'refused') return { signedIn: false, setCookie: clearCookie() };
-    const kept = (tokens: StoredTokens, result: Fresh): StoredTokens | null =>
-      result.kind === 'fresh' ? result.tokens : result.kind === 'unanswered' ? tokens : null;
-    const profileTokens = storedProfile && profile ? kept(storedProfile, profile) : null;
-    const identity = { email: stored.email ?? null, name: stored.name ?? null };
-    const session = build(person.kind === 'fresh' ? person.tokens : stored, profileTokens, identity);
+    const activeTokens =
+      active?.kind === 'fresh' ? active.tokens : active?.kind === 'unanswered' ? storedActive : null;
+    // An unrefreshed `person.tokens` is `opened` itself, so what is active comes last.
+    const session = actingAs(
+      { ...opened, ...(person.kind === 'fresh' ? person.tokens : {}) },
+      activeTokens,
+    );
     const changed =
       (person.kind === 'fresh' && person.changed) ||
-      (profile?.kind === 'fresh' && profile.changed) ||
-      (storedProfile !== null && profileTokens === null);
-    if (person.kind === 'unanswered' || profile?.kind === 'unanswered') {
+      (active?.kind === 'fresh' && active.changed) ||
+      (storedActive !== null && activeTokens === null);
+    if (person.kind === 'unanswered' || active?.kind === 'unanswered') {
       throw new SessionUnavailableError(changed ? await sealSession(session) : null);
     }
     const refreshed = {
       person: person.kind === 'fresh' && person.changed,
-      profile: profile?.kind === 'fresh' && profile.changed,
+      active: active?.kind === 'fresh' && active.changed,
     };
     return { signedIn: true, session, changed, refreshed };
   };
 
-  const resultOf = async (loaded: Loaded): Promise<SessionResult> => {
+  /** `own` leaves an active group out: the call is the person's in no group. */
+  type OpenOptions = { own?: boolean };
+
+  const activeOf = (session: StoredSession, options: OpenOptions): StoredTokens | null =>
+    session.group ? (options.own ? null : session.group) : (session.profile ?? null);
+
+  const resultOf = async (loaded: Loaded, options: OpenOptions): Promise<SessionResult> => {
     if (!loaded.signedIn) return loaded;
     const { session } = loaded;
-    const active = session.profile ?? session;
+    const active = activeOf(session, options) ?? session;
     return {
       signedIn: true,
       actorId: active.actorId,
       personActorId: session.actorId,
       email: session.email ?? null,
       name: session.name ?? null,
+      group: options.own ? null : (session.group?.group ?? null),
       accessToken: active.accessToken,
       setCookie: loaded.changed ? await sealSession(session) : null,
     };
   };
 
-  const getSession = async (request: Request): Promise<SessionResult> => resultOf(await load(request));
+  const getSession = async (request: Request): Promise<SessionResult> =>
+    resultOf(await load(request), {});
 
   /**
    * The session, and what to do once naturali answered `401` to its access
    * token: refresh the active tokens once, unless this request already did. A
-   * refused person is signed out; a refused profile falls back to the person.
+   * refused person is signed out; a refused profile or group falls back to the
+   * person.
    */
-  const open = async (request: Request) => {
+  const open = async (request: Request, options: OpenOptions = {}) => {
     const loaded = await load(request);
     const refuse = async (): Promise<{ signedIn: boolean; setCookie: string }> => {
       if (!loaded.signedIn) return { signedIn: false, setCookie: clearCookie() };
@@ -256,35 +302,44 @@ export const createSessionStore = (args: {
         if (isRefusedRefresh(refreshed.refusal)) return null;
         throw new SessionUnavailableError(loaded.changed ? await sealSession(session) : null);
       };
-      if (session.profile) {
-        const profile = await retried(session.profile, loaded.refreshed.profile);
-        const next: StoredSession = { ...session };
-        delete next.profile;
-        if (profile) next.profile = profile;
+      const active = activeOf(session, options);
+      if (active) {
+        const next = actingAs(session, await retried(active, loaded.refreshed.active));
         return { signedIn: true, setCookie: await sealSession(next) };
       }
       const person = await retried(session, loaded.refreshed.person);
       if (!person) return { signedIn: false, setCookie: clearCookie() };
       return { signedIn: true, setCookie: await sealSession({ ...session, ...person }) };
     };
-    return { session: await resultOf(loaded), refuse };
+    return { session: await resultOf(loaded, options), refuse };
   };
 
-  /**
-   * The cookie with `profile` active, or the person's own actor with `null`;
-   * `null` when nobody is signed in.
-   */
-  const selectProfile = async (
+  /** The cookie with `active` in place of what was; `null` when nobody is signed in. */
+  const select = async (
     request: Request,
-    profile: Tokens | null,
+    active: Pick<StoredSession, 'profile' | 'group'>,
   ): Promise<string | null> => {
     const loaded = await load(request);
-    if (!loaded.signedIn) return null;
-    const next: StoredSession = { ...loaded.session };
-    delete next.profile;
-    if (profile && args.profiles) next.profile = storedTokens(profile);
-    return sealSession(next);
+    return loaded.signedIn
+      ? sealSession({ ...actingAs(loaded.session, null), ...active })
+      : null;
   };
 
-  return { getSession, open, sessionCookie, selectProfile, clearCookie };
+  /** The cookie with `profile` active, or the person's own actor with `null`. */
+  const selectProfile = (request: Request, profile: Tokens | null): Promise<string | null> =>
+    select(request, profile && args.profiles ? { profile: storedTokens(profile) } : {});
+
+  /** The cookie with the person acting in a group, or in none with `null`. */
+  const selectGroup = (
+    request: Request,
+    active: { group: GroupView; tokens: Tokens } | null,
+  ): Promise<string | null> =>
+    select(
+      request,
+      active && args.groups
+        ? { group: { ...storedTokens(active.tokens), group: active.group } }
+        : {},
+    );
+
+  return { getSession, open, sessionCookie, selectProfile, selectGroup, clearCookie };
 };
