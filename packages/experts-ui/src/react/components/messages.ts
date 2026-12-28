@@ -315,6 +315,46 @@ export type LinkedAccountsMessages = {
   };
   linkFailed: string;
   unlinkFailed: string;
+  /** One linked chat, by what it is called there. */
+  linkedAs: (name: string) => string;
+  /** Beside a linked chat, what unlinking it does. */
+  unlinkErases: string;
+  /** The choice to move the chat's cases to the account, before the code. */
+  bringCases: string;
+  /** What leaving `bringCases` unchecked does. */
+  bringCasesHelp: string;
+  /** Goes on to the code. */
+  goOn: string;
+  /** While a code is asked for. */
+  gettingCode: string;
+  /** The link that opens the chat with the code written. */
+  openChat: (provider: string) => string;
+  /** Before the link that opens the chat. */
+  openChatSteps: (provider: string) => string;
+  /** Beside the QR code of the same link. */
+  scan: string;
+  /** What the QR code is, for who cannot see it. */
+  qrCode: (provider: string) => string;
+  /** Where to send a code no link writes. */
+  sendCodeTo: (contact: string, provider: string) => string;
+  /** The same, when the app names no contact. */
+  sendCode: (provider: string) => string;
+  /** The code field’s label. */
+  codeLabel: string;
+  copy: string;
+  copied: string;
+  /** What linking a chat does to what it held before. */
+  codeErases: string;
+  /** Why the code is not to be shared. */
+  codePrivate: string;
+  /** While the chat is not linked yet. */
+  waiting: string;
+  codeExpired: string;
+  newCode: string;
+  cancel: string;
+  codeFailed: string;
+  /** The person got every code of the day. */
+  codeLimit: string;
   /** The account is the only way the person signs in. */
   signInOnly: string;
   formatDate: (iso: string) => string;

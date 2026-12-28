@@ -33,8 +33,8 @@ the handler and renders `<ExpertsApp/>`.
 - [The handler](guides/handler.md): the server routes every level calls.
 - [Sign-in](guides/sign-in.md): email codes, OAuth providers, and calling
   naturali as the person.
-- [Linked accounts](guides/linked-accounts.md): a person's Discord account,
-  or another provider's, speaking as their actor on the Expert's bot.
+- [Linked accounts](guides/linked-accounts.md): a person's WhatsApp, X or
+  Discord speaking as their actor on the Expert's channels.
 - [Connected services](guides/connected-services.md): a person's account at
   a service the Expert's tools reach as them.
 - [Profiles](guides/profiles.md): one person working as one of several

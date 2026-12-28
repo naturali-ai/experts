@@ -152,14 +152,28 @@ without.
 
 | Route                                    | Does                                                                                  |
 | ---------------------------------------- | ------------------------------------------------------------------------------------- |
-| `GET /accounts`                          | `{ accounts: [{ id, name, accounts: [{ account_id, linked_at }], missing_scopes }] }` |
+| `GET /accounts`                          | `{ accounts: [{ id, name, method, contact, accounts: [{ account_id, name, linked_at }], missing_scopes }] }` |
 | `POST /accounts/{provider}/link`         | `{ next }`: sets the flow cookie and answers `{ authorize_url }`                      |
 | `GET /accounts/{provider}/link/callback` | naturali's return: binds the addresses, back to `next` with the outcome               |
+| `POST /accounts/{provider}/code`         | `{ language?, bring_cases? }`: answers `201 { code, url, expires_in }`, the code that links the chat it is sent from |
 | `POST /accounts/{provider}/unlink`       | Releases the addresses and unlinks the person's accounts at the provider              |
 
 `missing_scopes` names the scopes the provider's OAuth client requests that
 the person's connection was not granted; `POST /accounts/{provider}/link` on a
 linked account reconnects it.
+
+`method` is `oauth` or `chat`, and says which of `link` and `code` serves the
+account; the other is `404`. For a linked chat, `account_id` is the person's id
+on the channel, `name` what they are called there and `linked_at` `null`; for
+an account linked by OAuth, `name` is `null`. `contact` is the handler's own.
+
+`language` is a tag such as `pt-BR`, the language the chat asks in, else
+`400 VALIDATION_FAILED`. `bring_cases` says whether the chat's cases move to
+the person's account, as naturali does when it is absent; `false` deletes them,
+and a value that is no boolean is `400 VALIDATION_FAILED` too. `url` opens the
+chat with the code written, `null` for a channel with no such link;
+`expires_in` is in seconds. Past the person's codes of the day the route is
+`429 CHANNEL_LINK_CODE_LIMIT`.
 
 A provider the handler does not serve is `404`. Unlinking the last
 account of the person's own actor is `409 ACCOUNT_SIGN_IN_ONLY`; a refused

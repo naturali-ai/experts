@@ -371,6 +371,26 @@ const isUnpaid = (run: unknown): boolean =>
   isRecord(run.error) &&
   run.error.code === UNPAYABLE_CODE;
 
+/** An address of the project's channels that speaks as an actor. */
+export type ActorAddressRead = {
+  id: string;
+  actorId: string | null;
+  /** The kind of channel it writes from, such as `whatsapp`. */
+  kind: string;
+  /** The provider's own id of the person there. */
+  place: string;
+  name: string | null;
+};
+
+// An identifier is `<kind>:<place_prefix>:<place>`.
+const readActorAddress = (data: unknown): ActorAddressRead[] => {
+  const address = readAddress(data);
+  const identifier = isRecord(data) ? text(data.identifier) : null;
+  if (!address || !identifier || !isRecord(data)) return [];
+  const [kind = '', , ...place] = identifier.split(':');
+  return [{ ...address, kind, place: place.join(':'), name: text(data.display_name) }];
+};
+
 type CaseOf = { caseId: string; actorId: string; playbookId: string };
 
 // Every call here carries the project API key; nothing else in the package
@@ -569,6 +589,18 @@ export const createNaturali = (args: {
           const address = readAddress(first);
           return address && { address };
         },
+      }),
+    /**
+     * The addresses that speak as the actor, 100 at most. Each names the actor
+     * it is bound to: check it before showing or releasing one.
+     */
+    listActorAddresses: (actorId: string) =>
+      call({
+        run: () => client.addresses.listAddresses({ path, query: { actor_id: actorId, limit: 100 } }),
+        read: (data) =>
+          isRecord(data) && Array.isArray(data.data)
+            ? data.data.flatMap(readActorAddress)
+            : null,
       }),
     /** Finds or creates the address: one already there answers with the actor it has. */
     createAddress: (args: { identifier: string; actorId: string }) =>

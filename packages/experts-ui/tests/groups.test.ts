@@ -193,6 +193,19 @@ describe('the active group', () => {
     });
   });
 
+  it('is left out of the code that links a chat, which is the person’s alone', async () => {
+    const accounts = [{ id: 'x', name: 'X', channelId: 'chan_x' }];
+    const { handler, cookie } = await inGroup(experts({ accounts }));
+    on(
+      'POST',
+      '/actor-auth/link/channel-code',
+      reply(201, { channel_id: 'chan_x', code: 'LINK-1', url: null, expires_at: '2099-01-01T00:00:00Z' }),
+    );
+    const response = await handler.handler(post('accounts/x/code', {}, cookie));
+    expect(response.status).toBe(201);
+    expect(calls.map((call) => call.authorization)).toEqual([`Bearer access_${PERSON}_1`]);
+  });
+
   it('goes back to the person’s own token with null', async () => {
     const { handler, cookie } = await inGroup();
     const response = await handler.handler(post('groups/select', { group_id: null }, cookie));

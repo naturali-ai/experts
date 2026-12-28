@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { useMcp, type McpClientView } from '../hooks.js';
+import { CopyField } from './CopyField.js';
 import { readable } from './Data.js';
-import { CopyIcon } from './icons.js';
 import type { McpMessages } from './messages.js';
 import { PageSection, PageTabs } from './PageLayout.js';
 import { useMcpText } from './strings.js';
@@ -15,44 +15,16 @@ export type McpProps = {
   className?: string;
 };
 
-const Address = (props: { url: string; text: McpMessages }) => {
-  const { url, text } = props;
-  const [copied, setCopied] = useState(false);
-  const id = useId();
-
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
-
-  return (
-    <PageSection>
-      <label className="experts-label" htmlFor={id}>
-        {text.address}
-      </label>
-      <div className="experts-mcp__address">
-        <input
-          id={id}
-          className="experts-mcp__url"
-          readOnly
-          value={url}
-          onFocus={(event) => event.currentTarget.select()}
-        />
-        <button
-          type="button"
-          className="experts-button experts-mcp__copy"
-          onClick={() => {
-            void navigator.clipboard?.writeText(url).then(() => setCopied(true));
-          }}
-        >
-          <CopyIcon />
-          <span aria-live="polite">{copied ? text.copied : text.copy}</span>
-        </button>
-      </div>
-    </PageSection>
-  );
-};
+const Address = (props: { url: string; text: McpMessages }) => (
+  <PageSection>
+    <CopyField
+      label={props.text.address}
+      value={props.url}
+      copy={props.text.copy}
+      copied={props.text.copied}
+    />
+  </PageSection>
+);
 
 const Guides = (props: { url: string; text: McpMessages }) => {
   const { url, text } = props;

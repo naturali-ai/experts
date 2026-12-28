@@ -34,6 +34,10 @@ const on = (method: string, path: string, ...responses: Response[]) => {
   answers.set(key, [...(answers.get(key) ?? []), ...responses]);
 };
 
+// The person and a profile refresh at once, in either order: each has its own answer.
+const onRefresh = (actorId: string, response: Response) =>
+  on('POST', `/actor-tokens/refresh asrt_${actorId}_1`, response);
+
 beforeEach(() => {
   calls = [];
   answers = new Map();
@@ -42,14 +46,16 @@ beforeEach(() => {
     vi.fn(async (input: Request | string, init?: RequestInit) => {
       const request = input instanceof Request ? input : new Request(input, init);
       const text = await request.text();
+      const body = text ? (JSON.parse(text) as Record<string, unknown>) : undefined;
       calls.push({
         url: request.url,
         method: request.method,
         authorization: request.headers.get('authorization'),
-        body: text ? (JSON.parse(text) as unknown) : undefined,
+        body,
       });
       const url = new URL(request.url);
-      const next = answers.get(`${request.method} ${url.origin}${url.pathname}`)?.shift();
+      const key = `${request.method} ${url.origin}${url.pathname}`;
+      const next = answers.get(`${key} ${String(body?.refresh_token)}`)?.shift() ?? answers.get(key)?.shift();
       if (!next) throw new Error(`unexpected naturali call: ${request.method} ${request.url}`);
       return next;
     }),
@@ -479,7 +485,8 @@ describe('profiles', () => {
     const { handler, cookie } = await signIn();
     const selected = await select(handler, cookie, BRAND);
     vi.setSystemTime(Date.now() + 601 * 1000);
-    on('POST', '/actor-tokens/refresh', reply(200, tokens(PERSON, 2)), reply(200, tokens(BRAND, 2)));
+    onRefresh(PERSON, reply(200, tokens(PERSON, 2)));
+    onRefresh(BRAND, reply(200, tokens(BRAND, 2)));
     const session = await handler.getSession(get('session', selected));
     expect(session).toMatchObject({ actorId: BRAND, accessToken: `access_${BRAND}_2` });
     expect(calls.map((call) => call.body)).toEqual(
@@ -495,7 +502,8 @@ describe('profiles', () => {
     const { handler, cookie } = await signIn();
     const selected = await select(handler, cookie, BRAND);
     vi.setSystemTime(Date.now() + 601 * 1000);
-    on('POST', '/actor-tokens/refresh', reply(200, tokens(PERSON, 2)), refusal(401, 'ACTOR_TOKEN_INVALID'));
+    onRefresh(PERSON, reply(200, tokens(PERSON, 2)));
+    onRefresh(BRAND, refusal(401, 'ACTOR_TOKEN_INVALID'));
     const session = await handler.getSession(get('session', selected));
     expect(session).toMatchObject({
       signedIn: true,
@@ -536,7 +544,8 @@ describe('profiles', () => {
     const { handler, cookie } = await signIn();
     const selected = await select(handler, cookie, BRAND);
     vi.setSystemTime(Date.now() + 601 * 1000);
-    on('POST', '/actor-tokens/refresh', reply(200, tokens(PERSON, 2)), refusal(503, 'SERVICE_UNAVAILABLE'));
+    onRefresh(PERSON, reply(200, tokens(PERSON, 2)));
+    onRefresh(BRAND, refusal(503, 'SERVICE_UNAVAILABLE'));
     const response = await handler.handler(get('session', selected));
     expect(response.status).toBe(503);
     const kept = cookieOf(response);
@@ -555,7 +564,8 @@ describe('profiles', () => {
     const { handler, cookie } = await signIn();
     const selected = await select(handler, cookie, BRAND);
     vi.setSystemTime(Date.now() + 601 * 1000);
-    on('POST', '/actor-tokens/refresh', refusal(500, 'INTERNAL_ERROR'), reply(200, tokens(BRAND, 2)));
+    onRefresh(PERSON, refusal(500, 'INTERNAL_ERROR'));
+    onRefresh(BRAND, reply(200, tokens(BRAND, 2)));
     const response = await handler.handler(get('session', selected));
     expect(response.status).toBe(503);
     const kept = cookieOf(response);

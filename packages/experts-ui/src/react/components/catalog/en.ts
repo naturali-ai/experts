@@ -269,6 +269,37 @@ export const EN = {
   'experts.accounts.errors.ACCOUNT_LINK_UNAVAILABLE': 'The account could not be linked. Try again later.',
   'experts.accounts.linkFailed': 'The link could not start. Try again.',
   'experts.accounts.unlinkFailed': 'The account could not be unlinked. Try again.',
+  'experts.accounts.linkedAs': 'Linked as {name}',
+  'experts.accounts.unlinkErases':
+    'Unlinking erases what was said in that chat. Your cases stay here.',
+  'experts.accounts.bringCases': 'Bring the cases from this chat to my account',
+  'experts.accounts.bringCasesHelp':
+    'If you leave this unchecked, the cases and what was saved in that chat are deleted.',
+  'experts.accounts.goOn': 'Continue',
+  'experts.accounts.gettingCode': 'Getting a code…',
+  'experts.accounts.openChat': 'Open {provider}',
+  'experts.accounts.openChatSteps':
+    'Open {provider} and send the message that is already written. Then answer YES in the chat.',
+  'experts.accounts.scan': 'To use your phone, scan this code with its camera.',
+  'experts.accounts.qrCode': 'QR code that opens {provider}',
+  'experts.accounts.sendCodeTo':
+    'Send this code in a direct message to {contact} on {provider}. Then answer YES in the chat.',
+  'experts.accounts.sendCode':
+    'Send this code to us in a direct message on {provider}. Then answer YES in the chat.',
+  'experts.accounts.codeLabel': 'Code',
+  'experts.accounts.copy': 'Copy',
+  'experts.accounts.copied': 'Copied',
+  'experts.accounts.codeErases':
+    'When you answer YES, what was said before in that chat is erased.',
+  'experts.accounts.codePrivate':
+    'Do not share this code: it links the chat it is sent from to your account.',
+  'experts.accounts.waiting': 'Waiting for your answer in the chat…',
+  'experts.accounts.codeExpired':
+    'This code expired. If you already sent it, answer in the chat. If not, get a new one.',
+  'experts.accounts.newCode': 'Get a new code',
+  'experts.accounts.cancel': 'Cancel',
+  'experts.accounts.codeFailed': 'We could not get a code. Try again later.',
+  'experts.accounts.codeLimit': 'You asked for too many codes today. Try again tomorrow.',
   'experts.accounts.signInOnly': 'You sign in with this account, so it cannot be unlinked.',
   'experts.deleteAccount.link': 'Delete account',
   'experts.deleteAccount.title': 'Delete your account',

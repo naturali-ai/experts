@@ -2313,6 +2313,66 @@ a.experts-nav-item {
   gap: var(--experts-space);
 }
 
+/* The code takes the row under the provider's name. */
+.experts-accounts__provider:has(> .experts-accounts__code) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.experts-accounts__code {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding-bottom: 8px;
+}
+
+.experts-accounts__code p {
+  margin: 0;
+}
+
+.experts-accounts__choice {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.experts-accounts__open {
+  text-decoration: none;
+}
+
+.experts-accounts__scan {
+  display: flex;
+  align-items: center;
+  gap: var(--experts-space);
+}
+
+.experts-accounts__qr {
+  flex-shrink: 0;
+  width: 168px;
+  height: 168px;
+}
+
+/* A phone opens the link itself. */
+@media (pointer: coarse) {
+  .experts-accounts__scan {
+    display: none;
+  }
+}
+
+.experts-accounts__field {
+  display: grid;
+  gap: 8px;
+}
+
+/* The whole code shows: on a phone the button goes under it. */
+.experts-accounts__field .experts-mcp__address {
+  flex-wrap: wrap;
+}
+
+.experts-accounts__field .experts-mcp__url {
+  min-width: min(100%, 18rem);
+}
+
 .experts-accounts__name,
 .experts-services__name {
   margin: 0;

@@ -1,7 +1,14 @@
-import type { AccountLinkError, AccountProviderView, LinkedAccountView } from '../shared/accounts.js';
+import {
+  CODE_LIMIT,
+  type AccountCodeView,
+  type AccountLinkError,
+  type AccountProviderView,
+  type LinkedAccountView,
+} from '../shared/accounts.js';
+import type { RequestChannelCode } from './channelCodes.js';
 import { errorResponse, json } from './errors.js';
 import { createFlowCookie, redirect, returnTo } from './flow.js';
-import type { IdentityRead, Naturali } from './naturali.js';
+import type { ActorAddressRead, IdentityRead, Naturali } from './naturali.js';
 import { safeNext } from './oauthSignIn.js';
 import type { Outcome, Refusal } from './sdk.js';
 import type { SessionResult } from './session.js';
@@ -11,7 +18,7 @@ import type { SessionResult } from './session.js';
  * an OAuth client of the project that declares `identity`, so the channel
  * addresses of that account speak as the person.
  */
-export type AccountProvider = {
+export type OauthAccountProvider = {
   /**
    * The `provider` of the OAuth client's `identity`, such as `discord`: the
    * prefix of the identity it links, `<provider>:<account id>`. Also the
@@ -27,7 +34,33 @@ export type AccountProvider = {
    * the account is linked, such as `` (id) => [`discord:dm:${id}`] ``.
    */
   addresses?: (accountId: string) => string[];
+  channelId?: undefined;
 };
+
+/**
+ * A chat the signed-in person links to their actor by sending a code from it,
+ * on a channel of any kind.
+ */
+export type ChatAccountProvider = {
+  /** The channel's kind, such as `whatsapp`: how its addresses start. Also the route segment. */
+  id: string;
+  /** What the page calls it, such as `WhatsApp`. */
+  name: string;
+  /** The channel (`chan_…`) the person writes to. */
+  channelId: string;
+  /**
+   * How the person finds the channel there, such as `@acme`. The page says it
+   * for a kind with no link that opens the chat, such as X.
+   */
+  contact?: string;
+  oauthClientId?: undefined;
+};
+
+/**
+ * An account the signed-in person links to their actor, by OAuth or by a code
+ * sent from a chat. Each `id` is listed once, so an account links one way.
+ */
+export type AccountProvider = OauthAccountProvider | ChatAccountProvider;
 
 type Serve = (request: Request, params: Record<string, string>) => Promise<Response>;
 type Actor = { actorId: string; accessToken: string; personActorId: string };
@@ -35,6 +68,12 @@ type Actor = { actorId: string; accessToken: string; personActorId: string };
 const PROVIDER_ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 // A person links a handful of identities; past this many pages the list is cut.
 const IDENTITY_PAGES_MAX = 5;
+// A BCP 47 tag, such as `pt-BR`.
+const LANGUAGE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
+
+const isChat = (provider: AccountProvider): provider is ChatAccountProvider =>
+  provider.channelId !== undefined;
+const isOauth = (provider: AccountProvider): provider is OauthAccountProvider => !isChat(provider);
 
 export const validateAccountProviders = (providers: AccountProvider[]): void => {
   const seen = new Set<string>();
@@ -44,9 +83,9 @@ export const validateAccountProviders = (providers: AccountProvider[]): void => 
         `createExpertsHandler: account provider ids must be unique and match ${PROVIDER_ID}.`,
       );
     }
-    if (!provider.name || !provider.oauthClientId) {
+    if (!provider.name || !provider.oauthClientId === !provider.channelId) {
       throw new Error(
-        `createExpertsHandler: account provider \`${provider.id}\` needs \`name\` and \`oauthClientId\`.`,
+        `createExpertsHandler: account provider \`${provider.id}\` needs \`name\` and one of \`oauthClientId\` and \`channelId\`.`,
       );
     }
     seen.add(provider.id);
@@ -68,7 +107,7 @@ const logged = (refusal: Refusal, what: string) => {
   return unavailable();
 };
 
-const accountIdOf = (provider: AccountProvider, identity: IdentityRead): string | null => {
+const accountIdOf = (provider: OauthAccountProvider, identity: IdentityRead): string | null => {
   const prefix = `${provider.id}:`;
   return identity.identity.startsWith(prefix) ? identity.identity.slice(prefix.length) : null;
 };
@@ -82,12 +121,15 @@ const accountIdOf = (provider: AccountProvider, identity: IdentityRead): string 
  * linked account again re-authorizes its connection with the client's
  * scopes. `POST accounts/{provider}/unlink` releases the addresses and
  * unlinks the accounts, a profile's only one too: its owner signs in as
- * their own actor. Every naturali call carries the project key, always for
+ * their own actor. `POST accounts/{provider}/code` answers a code that links
+ * the chat it is sent from; the chat confirms and naturali binds it. That call
+ * carries the person's own token, every other one the project key, always for
  * the session's active actor.
  */
 export const createAccountRoutes = (args: {
   providers: AccountProvider[];
   naturali: Naturali;
+  requestCode: RequestChannelCode;
   secret: string;
   cookieName: string;
   secureCookie: boolean;
@@ -105,7 +147,8 @@ export const createAccountRoutes = (args: {
     path: flowPath,
     secureCookie: args.secureCookie,
   });
-  const byId = new Map(args.providers.map((provider) => [provider.id, provider]));
+  const byId = new Map(args.providers.filter(isOauth).map((provider) => [provider.id, provider]));
+  const chatsById = new Map(args.providers.filter(isChat).map((provider) => [provider.id, provider]));
   const { naturali } = args;
 
   const readIdentities = async (actorId: string): Promise<Outcome<IdentityRead[]>> => {
@@ -121,10 +164,10 @@ export const createAccountRoutes = (args: {
     return { ok: true, value: identities };
   };
 
-  const linkedOf = (provider: AccountProvider, identities: IdentityRead[]): LinkedAccountView[] =>
+  const linkedOf = (provider: OauthAccountProvider, identities: IdentityRead[]): LinkedAccountView[] =>
     identities.flatMap((identity) => {
       const accountId = accountIdOf(provider, identity);
-      return accountId ? [{ account_id: accountId, linked_at: identity.createdAt }] : [];
+      return accountId ? [{ account_id: accountId, name: null, linked_at: identity.createdAt }] : [];
     });
 
   /**
@@ -137,6 +180,18 @@ export const createAccountRoutes = (args: {
     if (boundId === actorId) return { ok: true, value: true };
     const read = await naturali.getActor(actorId);
     return read.ok ? { ok: true, value: read.value.id === boundId } : read;
+  };
+
+  /** The addresses bound to the person's actor: another's is never theirs to see or release. */
+  const readAddresses = async (actorId: string): Promise<Outcome<ActorAddressRead[]>> => {
+    const read = await naturali.listActorAddresses(actorId);
+    if (!read.ok) return read;
+    if (read.value.every((address) => address.actorId === actorId)) return read;
+    const actor = await naturali.getActor(actorId);
+    if (!actor.ok) return actor;
+    const mine = (address: ActorAddressRead) =>
+      address.actorId === actorId || address.actorId === actor.value.id;
+    return { ok: true, value: read.value.filter(mine) };
   };
 
   const bindAddress = async (identifier: string, actorId: string): Promise<Outcome<true>> => {
@@ -160,7 +215,7 @@ export const createAccountRoutes = (args: {
    * bound to it. `false` when naturali refused one; the refusal is logged.
    */
   const bindAddresses = async (
-    provider: AccountProvider,
+    provider: OauthAccountProvider,
     actorId: string,
     accountId: string,
   ): Promise<boolean> => {
@@ -178,7 +233,7 @@ export const createAccountRoutes = (args: {
 
   // Releases only an address bound to this actor: another binding is not the person's.
   const releaseAddresses = async (
-    provider: AccountProvider,
+    provider: OauthAccountProvider,
     actorId: string,
     accountId: string,
   ): Promise<Outcome<true>> => {
@@ -198,7 +253,7 @@ export const createAccountRoutes = (args: {
 
   // The client's scopes are read on every list: an app widens them without telling the handler.
   const missingScopes = async (
-    provider: AccountProvider,
+    provider: OauthAccountProvider,
     actorId: string,
   ): Promise<Outcome<string[]>> => {
     const requested = await naturali.getClientScopes(provider.oauthClientId);
@@ -217,23 +272,110 @@ export const createAccountRoutes = (args: {
     return { ok: true, value: [...missing] };
   };
 
+  const oauthView = async (
+    provider: OauthAccountProvider,
+    actorId: string,
+    identities: IdentityRead[],
+  ): Promise<Outcome<AccountProviderView>> => {
+    const linked = linkedOf(provider, identities);
+    const missing = linked.length ? await missingScopes(provider, actorId) : null;
+    if (missing && !missing.ok) return missing;
+    return {
+      ok: true,
+      value: {
+        id: provider.id,
+        name: provider.name,
+        method: 'oauth',
+        contact: null,
+        accounts: linked,
+        missing_scopes: missing?.value ?? [],
+      },
+    };
+  };
+
+  const chatView = (
+    provider: ChatAccountProvider,
+    addresses: ActorAddressRead[],
+  ): AccountProviderView => ({
+    id: provider.id,
+    name: provider.name,
+    method: 'chat',
+    contact: provider.contact ?? null,
+    accounts: addresses
+      .filter((address) => address.kind === provider.id)
+      .map((address) => ({ account_id: address.place, name: address.name, linked_at: null })),
+    missing_scopes: [],
+  });
+
   const list: Serve = (request) =>
     args.withActor(request, async (actor) => {
-      const identities = await readIdentities(actor.actorId);
-      if (!identities.ok) return logged(identities.refusal, 'the actor’s identities could not be listed');
+      const [identities, addresses] = await Promise.all([
+        byId.size ? readIdentities(actor.actorId) : null,
+        chatsById.size ? readAddresses(actor.actorId) : null,
+      ]);
+      if (identities && !identities.ok) {
+        return logged(identities.refusal, 'the actor’s identities could not be listed');
+      }
+      if (addresses && !addresses.ok) {
+        return logged(addresses.refusal, 'the actor’s addresses could not be listed');
+      }
       const accounts: AccountProviderView[] = [];
       for (const provider of args.providers) {
-        const linked = linkedOf(provider, identities.value);
-        let missing: string[] = [];
-        if (linked.length) {
-          const read = await missingScopes(provider, actor.actorId);
-          if (!read.ok) return logged(read.refusal, `the ${provider.id} connection could not be read`);
-          missing = read.value;
+        if (isChat(provider)) {
+          accounts.push(chatView(provider, addresses?.value ?? []));
+          continue;
         }
-        accounts.push({ id: provider.id, name: provider.name, accounts: linked, missing_scopes: missing });
+        const view = await oauthView(provider, actor.actorId, identities?.value ?? []);
+        if (!view.ok) return logged(view.refusal, `the ${provider.id} connection could not be read`);
+        accounts.push(view.value);
       }
       return json({ status: 200, body: { accounts } });
     });
+
+  const code: Serve = async (request, params) => {
+    const body = await args.readJson(request);
+    if (body instanceof Response) return body;
+    const { language, bring_cases: bringCases } = body;
+    if (language !== undefined && (typeof language !== 'string' || !LANGUAGE.test(language))) {
+      return errorResponse({
+        status: 400,
+        code: 'VALIDATION_FAILED',
+        message: '`language` must be a language tag such as `pt-BR`.',
+      });
+    }
+    // Refused, never guessed: `false` deletes the chat's cases.
+    if (bringCases !== undefined && typeof bringCases !== 'boolean') {
+      return errorResponse({
+        status: 400,
+        code: 'VALIDATION_FAILED',
+        message: '`bring_cases` must be a boolean.',
+      });
+    }
+    return args.withActor(request, async (actor) => {
+      const provider = chatsById.get(params.provider ?? '');
+      if (!provider) return providerNotFound();
+      const issued = await args.requestCode({
+        accessToken: actor.accessToken,
+        channelId: provider.channelId,
+        language: language ?? null,
+        bringCases: bringCases ?? null,
+      });
+      if (!issued.ok) {
+        const { refusal } = issued;
+        if (refusal.code === CODE_LIMIT) {
+          return errorResponse({ status: refusal.status, code: refusal.code, message: refusal.message });
+        }
+        return logged(refusal, `naturali refused a ${provider.id} link code`);
+      }
+      const { expiresAt, ...value } = issued.value;
+      // Seconds, not a time: the browser's clock may be wrong.
+      const expiresIn = Math.max(0, Math.round((expiresAt - Date.now()) / 1000));
+      return json({
+        status: 201,
+        body: { ...value, expires_in: expiresIn } satisfies AccountCodeView,
+      });
+    });
+  };
 
   const start: Serve = async (request, params) => {
     const body = await args.readJson(request);
@@ -305,10 +447,26 @@ export const createAccountRoutes = (args: {
     return back('account_linked', provider.id, kept);
   };
 
+  const unlinkChats = async (provider: ChatAccountProvider, actorId: string): Promise<Response> => {
+    const addresses = await readAddresses(actorId);
+    if (!addresses.ok) {
+      return logged(addresses.refusal, 'the actor’s addresses could not be listed');
+    }
+    for (const address of addresses.value.filter((item) => item.kind === provider.id)) {
+      const released = await naturali.setAddressActor({ addressId: address.id, actorId: null });
+      if (!released.ok && released.refusal.status !== 404) {
+        return logged(released.refusal, `a ${provider.id} address could not be released`);
+      }
+    }
+    return json({ status: 204 });
+  };
+
   const unlink: Serve = async (request, params) => {
     const body = await args.readJson(request);
     if (body instanceof Response) return body;
     return args.withActor(request, async (actor) => {
+      const chat = chatsById.get(params.provider ?? '');
+      if (chat) return unlinkChats(chat, actor.actorId);
       const provider = byId.get(params.provider ?? '');
       if (!provider) return providerNotFound();
       const identities = await readIdentities(actor.actorId);
@@ -375,6 +533,7 @@ export const createAccountRoutes = (args: {
       accounts: { GET: list },
       'accounts/:provider/link': { POST: start },
       'accounts/:provider/link/callback': { GET: callback },
+      'accounts/:provider/code': { POST: code },
       'accounts/:provider/unlink': { POST: unlink },
     } as Record<string, Partial<Record<string, Serve>>>,
   };
