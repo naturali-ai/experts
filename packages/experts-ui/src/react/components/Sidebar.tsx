@@ -5,6 +5,7 @@ import { useExperts } from '../hooks.js';
 import { MAIN_SIDEBAR } from '../sidebars.js';
 import { BackIcon } from './icons.js';
 import type { ShellMessages } from './messages.js';
+import { Optional, viewKey } from './ScreenBoundary.js';
 import { SidebarNav } from './SidebarNav.js';
 import { useShellText } from './strings.js';
 
@@ -35,6 +36,7 @@ export const Sidebar = (props: SidebarProps) => {
     if (!active || active === document.body) root.current?.focus({ preventScroll: true });
   }, [sidebar.id]);
 
+  const params = page.kind === 'view' ? page.params : {};
   const className = ['experts-sidebar', props.className].filter(Boolean).join(' ');
   return (
     <div ref={root} className={className} tabIndex={-1}>
@@ -44,9 +46,11 @@ export const Sidebar = (props: SidebarProps) => {
         <>
           <h2 className="experts-sidebar__title">{sidebar.title}</h2>
           {sidebar.header ? (
-            <div className="experts-sidebar__header">
-              <sidebar.header params={page.kind === 'view' ? page.params : {}} />
-            </div>
+            <Optional resetKey={viewKey(sidebar.id, params)}>
+              <div className="experts-sidebar__header">
+                <sidebar.header params={params} />
+              </div>
+            </Optional>
           ) : null}
           <SidebarNav key={sidebar.id} />
           <div className="experts-sidebar__back">

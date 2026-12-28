@@ -1985,6 +1985,21 @@ a.experts-nav-item {
   margin-top: 8px;
 }
 
+.experts-view-failed {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  color: var(--experts-color-muted);
+}
+
+.experts-view-failed > p {
+  margin: 0;
+}
+
+.experts-view-failed > .experts-link {
+  text-decoration: underline;
+}
+
 .experts-data__error {
   margin: 0;
   padding-left: 12px;

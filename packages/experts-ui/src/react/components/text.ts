@@ -111,6 +111,8 @@ export const shellText = ({ t, locale }: Catalog): ShellMessages => {
     notFoundIntro: t('experts.shell.notFoundIntro'),
     backToChat: t('experts.shell.backToChat'),
     backToMain: t('experts.shell.backToMain'),
+    viewFailed: t('experts.shell.viewFailed'),
+    retry: t('experts.shell.retry'),
     pages: t('experts.shell.pages'),
   };
 };

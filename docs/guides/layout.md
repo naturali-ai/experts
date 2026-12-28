@@ -477,7 +477,7 @@ const runsView: ExpertsView = {
 | `label` | Optional: names what the view shows with its params, such as a project's name, in the chat's chips   |
 | `icon`  | Optional, in a [view link](#view-links) and the sidebars                                             |
 | `badge` | Optional: beside the title in the sidebars, such as a count or "Beta"                                |
-| `path`  | The page's URL from the site's root; required with `page`. `:name` segments are required params      |
+| `path`  | The page's URL from the site's root, or from the [mount](define-app.md#where-it-is-mounted) in a `defineApp` file; required with `page`. `:name` segments are required params      |
 | `panel` | Renders the view in the side panel; gets `{ params }`                                                |
 | `page`  | Renders the view as a page of its own; gets `{ params }`                                             |
 | `ownLayout` | Optional: `true` when `page` draws its own `<PageLayout/>` ([detail pages](navigation.md#detail-pages)) |
@@ -524,6 +524,28 @@ matching any segment; or two paths have the same shape, every `:param` alike
 
 The open view is `sidePanel`: `{ viewId, params }`, or `null` when the side
 panel is closed. It stays open when the person changes conversation.
+
+#### When a view or a part throws
+
+An error thrown while your code renders, or in an effect, stays where it
+happened, and the rest of the app works: the chat, the sidebar and the other
+pages.
+
+| What throws                                         | Shows in its place                                                |
+| --------------------------------------------------- | ----------------------------------------------------------------- |
+| A view's `page` or `panel`                          | "This content could not be shown." and "Try again" (`experts.shell.viewFailed`, `experts.shell.retry`) |
+| A component in `components`, or `<Chat/>`'s `MessageContent` | The slot's default part, until the slot leaves the screen |
+| An `icon`, a `badge` or a sidebar's `header`        | Nothing                                                           |
+| A view's `label`                                    | The view's `title`                                                |
+| A view's `parse`                                    | As if it rejected the params: "Page not found"                    |
+
+- **"Try again"** renders the view again. So does going to another view, or to
+  the same one with other params.
+- **The error is still reported** in the browser's console.
+- **Not caught:** an error in an event handler or in a promise, which React
+  leaves alone and the page survives. Show those in your view: what failed, with
+  a way to try again ([Empty pages](navigation.md#empty-pages)).
+- **`redirect()` and `notFound()`** of Next.js keep working in a view.
 
 ## Main: the other pages
 

@@ -1,0 +1,25 @@
+.notes {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notes li {
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+}
+
+.note {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 16px;
+  border-left: 3px solid rgb(0, 128, 96);
+}
+
+.note p {
+  margin: 0;
+}

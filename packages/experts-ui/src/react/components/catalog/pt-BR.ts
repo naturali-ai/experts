@@ -109,6 +109,8 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.shell.notFoundIntro': 'Este endereço não é uma página do app. O link pode estar errado ou desatualizado.',
   'experts.shell.backToChat': 'Voltar à conversa',
   'experts.shell.backToMain': 'Voltar ao app principal',
+  'experts.shell.viewFailed': 'Não foi possível mostrar este conteúdo.',
+  'experts.shell.retry': 'Tentar de novo',
   'experts.shell.pages': 'Páginas',
 
   'experts.data.title': 'Seus dados',

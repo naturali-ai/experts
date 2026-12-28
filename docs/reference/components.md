@@ -6,6 +6,8 @@ From `@naturali/experts-ui/react`, with `@naturali/experts-ui/styles.css`.
 
 | Prop                                                               | Is                                                               |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| `app`                                                              | An app made with [`defineApp`](#defineapp)                       |
+| `mount`                                                            | Where the views of `app` start; default `/` ([mount](../guides/define-app.md#where-it-is-mounted)) |
 | `basePath`                                                         | Where the handler is mounted                                     |
 | `onSignedIn`, `onSignedOut`                                        |                                                                  |
 | `locale`, `initialLocale`, `locales`, `onLocaleChange`, `messages` | [Languages](../guides/languages.md)                              |
@@ -15,6 +17,14 @@ From `@naturali/experts-ui/react`, with `@naturali/experts-ui/styles.css`.
 | `paths`                                                            | Where each page lives ([paths](../guides/experts-app.md#paths))  |
 | `buyCreditsUrl`                                                    | Where a person buys credits; default the Credits page when packages are on sale ([Credits](../guides/credits.md#where-buy-credits-goes)) |
 | `className`                                                        |                                                                  |
+
+## `defineApp`
+
+`defineApp(app)` checks the type of an app, an `ExpertsAppDefinition`, and
+answers it as is, for `<ExpertsApp app/>`
+([Your app in one file](../guides/define-app.md)). It takes `views`,
+`sidebars`, `components`, `messages`, `className`, `onSignedIn`, `onSignedOut`
+and `buyCreditsUrl`; the other props of `<ExpertsApp/>` are type errors.
 
 ## Standalone
 
@@ -48,7 +58,7 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<ViewLink/>` | One URL: the chip of the view whose page it is, named `label`, else `fallback` (by default the URL as text); takes `url`, `label` and `fallback` |
 | `<SessionDetails/>`         | What the open session is about: `<SessionCase/>`, then its facts; takes `children`                                                                        |
 | `<SessionCase/>` | [The case beside the chat](../guides/layout.md#the-case-beside-the-chat); takes `read`, from `useSessionCase()`, and `messages` |
-| `<SidePanel/>`              | The side panel: the open view's panel, with a link to its page if it has one                                               |
+| `<SidePanel/>`              | The side panel: the open view's panel, with a link to its page if it has one; a panel that throws shows a message with "Try again"                                               |
 | `<Credits/>`                | The active actor's balance and "Buy credits"; takes `buyUrl` and `messages`; nothing without credits ([Credits](../guides/credits.md))          |
 | `<CreditsPage/>`            | The Credits page: the balance, then `<CreditPackages/>` and `<CreditHistory/>`; takes `components` and `messages` |
 | `<CreditPackages/>`         | The packages of credits on sale, each with a "Buy" button that opens its checkout; takes `messages` |
@@ -62,7 +72,7 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<LinkedAccounts/>`         | The "Accounts" tab: linking, reconnecting and unlinking accounts at other providers                                                                       |
 | `<ConnectedServices/>`      | The "Services" tab: connecting and disconnecting the person's account at services                                                                         |
 | `<DeleteAccountLink/>`, `<DeleteAccount/>` | "Delete account", and the page confirming it                                                                                               |
-| `<ViewPage/>`               | The page of the view the URL names, under its title or in its `ownLayout`; nothing on any other page ([view pages](../guides/experts-app.md#view-pages))         |
+| `<ViewPage/>`               | The page of the view the URL names, under its title or in its `ownLayout`; nothing on any other page ([view pages](../guides/experts-app.md#view-pages)). A page that throws shows a message with "Try again" ([errors](../guides/layout.md#when-a-view-or-a-part-throws))         |
 | `<NotFound/>`               | "Page not found", with a link back to the chat                                                                                            |
 | `<McpConsent/>`             | The card where a person allows an AI client, with a checkbox per profile it may reach; `navigate` takes the URL to go to                                |
 | `<McpConsentPage/>`         | The brand above `<McpConsent/>`                                                                                                                           |

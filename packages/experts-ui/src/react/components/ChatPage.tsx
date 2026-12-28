@@ -8,6 +8,7 @@ import { MessageContent } from './MessageContent.js';
 import { ChatPartsContext, useChatParts, type ChatPageComponents } from './parts.js';
 import { SessionDetails } from './SessionDetails.js';
 import { SidePanel } from './SidePanel.js';
+import { fillSlots } from './slots.js';
 
 export type ChatPageProps = {
   /** Replaces or removes the chat page's slots. */
@@ -33,7 +34,7 @@ export const ChatPage = (props: ChatPageProps) => {
   const around = useChatParts();
   const own = props.components;
   const parts = useMemo<ChatPageComponents>(
-    () => ({ ...DEFAULT_PARTS, ...around, ...own }),
+    () => fillSlots(DEFAULT_PARTS, { ...around, ...own }),
     [around, own],
   );
   const side = parts.SidePanel && experts.sidePanel !== null;

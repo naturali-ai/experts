@@ -6,6 +6,7 @@ import { CreditHistory } from './CreditHistory.js';
 import { CreditPackages } from './CreditPackages.js';
 import type { CreditsMessages } from './messages.js';
 import { PageLayout, PageSection } from './PageLayout.js';
+import { fillSlots } from './slots.js';
 import { useCreditsText } from './strings.js';
 
 /** The Credits page's slots; `null` leaves one out. */
@@ -21,6 +22,8 @@ export type CreditsPageProps = {
   messages?: Partial<CreditsMessages>;
   className?: string;
 };
+
+const DEFAULT_PARTS: CreditsPageComponents = { CreditPackages, CreditHistory };
 
 const CheckoutReturn = (props: { text: CreditsMessages }) => {
   const { text } = props;
@@ -53,10 +56,8 @@ const CheckoutReturn = (props: { text: CreditsMessages }) => {
 export const CreditsPage = (props: CreditsPageProps) => {
   const { status, enabled, credits } = useCredits();
   const text = useCreditsText(props.messages);
-  const Packages =
-    props.components?.CreditPackages === undefined ? CreditPackages : props.components.CreditPackages;
-  const History =
-    props.components?.CreditHistory === undefined ? CreditHistory : props.components.CreditHistory;
+  const { CreditPackages: Packages = CreditPackages, CreditHistory: History = CreditHistory } =
+    fillSlots(DEFAULT_PARTS, props.components);
   const className = ['experts-credits-page', props.className].filter(Boolean).join(' ');
   if (status === 'ready' && !enabled) {
     return (

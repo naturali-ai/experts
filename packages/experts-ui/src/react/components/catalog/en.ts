@@ -108,6 +108,8 @@ export const EN = {
   'experts.shell.notFoundIntro': 'This address is not a page of the app. The link may be wrong or out of date.',
   'experts.shell.backToChat': 'Back to the chat',
   'experts.shell.backToMain': 'Back to main app',
+  'experts.shell.viewFailed': 'This content could not be shown.',
+  'experts.shell.retry': 'Try again',
   'experts.shell.pages': 'Pages',
 
   'experts.data.title': 'Your data',

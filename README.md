@@ -36,6 +36,7 @@ pnpm install
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
 cp examples/next/.env.example examples/next/.env.local  # then fill it in
 pnpm --filter experts-example-next dev
+pnpm --filter experts-example-next test:browser  # with Playwright on the machine
 ```
 
 ## License

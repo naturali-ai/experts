@@ -6,6 +6,7 @@ import { MAIN_SIDEBAR, pathParams, type SidebarGroup, type SidebarItem } from '.
 import { ChevronIcon } from './icons.js';
 import type { ShellMessages } from './messages.js';
 import { plainClick } from './plainClick.js';
+import { Optional } from './ScreenBoundary.js';
 import { useShellText } from './strings.js';
 
 export type SidebarNavProps = {
@@ -51,12 +52,18 @@ const NavLink = (props: { link: Link }) => {
       }}
     >
       {view.icon ? (
-        <span className="experts-nav-item__icon" aria-hidden="true">
-          {view.icon}
-        </span>
+        <Optional>
+          <span className="experts-nav-item__icon" aria-hidden="true">
+            {view.icon}
+          </span>
+        </Optional>
       ) : null}
       <span className="experts-nav-item__label">{view.title}</span>
-      {view.badge ? <span className="experts-nav-item__badge">{view.badge}</span> : null}
+      {view.badge ? (
+        <Optional>
+          <span className="experts-nav-item__badge">{view.badge}</span>
+        </Optional>
+      ) : null}
     </a>
   );
 };
@@ -83,9 +90,11 @@ const Section = (props: { group: SidebarGroup; links: Link[] }) => {
         onClick={() => setOpen(!open)}
       >
         {section.icon ? (
-          <span className="experts-nav-item__icon" aria-hidden="true">
-            {section.icon}
-          </span>
+          <Optional>
+            <span className="experts-nav-item__icon" aria-hidden="true">
+              {section.icon}
+            </span>
+          </Optional>
         ) : null}
         <span className="experts-nav-item__label">{section.title}</span>
         <ChevronIcon />
