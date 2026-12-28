@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GroupView } from '../shared/groups.js';
 import { callExperts, onUnauthenticated, type ExpertsError } from './api.js';
+import { useHandler, type ExpertsFetch } from './handler.js';
 
 export type SignInStatus = 'loading' | 'signed-out' | 'code-sent' | 'signed-in';
 
@@ -24,6 +25,8 @@ export type SignInMethods = { email: boolean; providers: SignInProviderOption[] 
 export type UseSignInOptions = {
   /** Where `createExpertsHandler` is mounted. Default `/api/experts`. */
   basePath?: string;
+  /** Sends the calls in place of the global `fetch`. */
+  fetch?: ExpertsFetch;
   onSignedIn?: (actor: SignedInActor) => void;
   onSignedOut?: () => void;
 };
@@ -67,7 +70,7 @@ const takeReturnedError = (): ExpertsError | null => {
 };
 
 export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
-  const basePath = (options.basePath ?? '/api/experts').replace(/\/+$/, '');
+  const handler = useHandler({ basePath: options.basePath, fetch: options.fetch });
   const [status, setStatus] = useState<SignInStatus>('loading');
   const [email, setEmail] = useState('');
   const [actor, setActor] = useState<SignedInActor | null>(null);
@@ -80,11 +83,11 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
   });
 
   const reload = useCallback(async () => {
-    const result = await callExperts<SessionBody>({ basePath, path: 'session', method: 'GET' });
+    const result = await callExperts<SessionBody>({ handler, path: 'session', method: 'GET' });
     if (!result.ok) return;
     setActor(result.data.actor);
     setStatus(result.data.actor ? 'signed-in' : 'signed-out');
-  }, [basePath]);
+  }, [handler]);
 
   // A 401 may mean naturali refused the person's token: the session says whether it ended.
   const signedIn = useRef(false);
@@ -94,9 +97,9 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
   useEffect(
     () =>
       onUnauthenticated(async (from) => {
-        if (from !== basePath || !signedIn.current) return;
+        if (from !== handler.basePath || !signedIn.current) return;
         signedIn.current = false;
-        const result = await callExperts<SessionBody>({ basePath, path: 'session', method: 'GET' });
+        const result = await callExperts<SessionBody>({ handler, path: 'session', method: 'GET' });
         if (!result.ok || result.data.actor) {
           signedIn.current = true;
           return;
@@ -105,7 +108,7 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
         setStatus('signed-out');
         callbacks.current.onSignedOut?.();
       }),
-    [basePath],
+    [handler],
   );
 
   useEffect(() => {
@@ -113,7 +116,7 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
     let retry: ReturnType<typeof setTimeout> | undefined;
     const returned = takeReturnedError();
     const read = async () => {
-      const result = await callExperts<SessionBody>({ basePath, path: 'session', method: 'GET' });
+      const result = await callExperts<SessionBody>({ handler, path: 'session', method: 'GET' });
       if (!active) return;
       // The cookie is kept while naturali cannot check it: the person is not known yet.
       if (!result.ok && result.error.code === 'SESSION_UNAVAILABLE') {
@@ -134,7 +137,7 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
       active = false;
       clearTimeout(retry);
     };
-  }, [basePath]);
+  }, [handler]);
 
   const sendTo = useCallback(
     async (address: string) => {
@@ -143,7 +146,7 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
       setPending(true);
       setError(null);
       const result = await callExperts<void>({
-        basePath,
+        handler,
         path: 'sign-in/code',
         method: 'POST',
         body: { email: trimmed },
@@ -156,7 +159,7 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
       setStatus('code-sent');
       return true;
     },
-    [basePath],
+    [handler],
   );
 
   const verifyCode = useCallback(
@@ -164,7 +167,7 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
       setPending(true);
       setError(null);
       const result = await callExperts<ActorBody>({
-        basePath,
+        handler,
         path: 'sign-in/verify',
         method: 'POST',
         body: { email, code },
@@ -183,7 +186,7 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
       callbacks.current.onSignedIn?.(result.data.actor);
       return true;
     },
-    [basePath, email],
+    [handler, email],
   );
 
   const resendCode = useCallback(() => sendTo(email), [sendTo, email]);
@@ -204,10 +207,10 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
       setError(null);
       const next = `${window.location.pathname}${window.location.search}`;
       window.location.assign(
-        `${basePath}/sign-in/oauth/${encodeURIComponent(providerId)}?next=${encodeURIComponent(next)}`,
+        `${handler.basePath}/sign-in/oauth/${encodeURIComponent(providerId)}?next=${encodeURIComponent(next)}`,
       );
     },
-    [basePath],
+    [handler],
   );
 
   const changeEmail = useCallback(() => {
@@ -218,17 +221,17 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
   const signOut = useCallback(async () => {
     setPending(true);
     setError(null);
-    await callExperts<void>({ basePath, path: 'sign-out', method: 'POST' });
+    await callExperts<void>({ handler, path: 'sign-out', method: 'POST' });
     setPending(false);
     setActor(null);
     setStatus('signed-out');
     callbacks.current.onSignedOut?.();
-  }, [basePath]);
+  }, [handler]);
 
   const deleteAccount = useCallback(async () => {
     setPending(true);
     setError(null);
-    const result = await callExperts<void>({ basePath, path: 'account/delete', method: 'POST' });
+    const result = await callExperts<void>({ handler, path: 'account/delete', method: 'POST' });
     setPending(false);
     if (!result.ok) {
       setError(result.error);
@@ -238,7 +241,7 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
     setStatus('signed-out');
     callbacks.current.onSignedOut?.();
     return true;
-  }, [basePath]);
+  }, [handler]);
 
   return {
     status,

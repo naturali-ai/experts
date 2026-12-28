@@ -43,7 +43,7 @@ type Read = {
 
 /** The profiles of the signed-in person: one actor each, one active at a time. */
 export const useProfiles = (): UseProfiles => {
-  const { basePath, auth, page, sessionId, selectSession, openData } = useExperts();
+  const { handler, auth, page, sessionId, selectSession, openData } = useExperts();
   const actorId = auth.status === 'signed-in' ? (auth.actor?.id ?? null) : null;
   const [read, setRead] = useState<Read | null>(null);
   const [version, setVersion] = useState(0);
@@ -54,7 +54,7 @@ export const useProfiles = (): UseProfiles => {
   useEffect(() => {
     if (!actorId || !key) return;
     let live = true;
-    void callExperts<ProfilesView>({ basePath, path: 'profiles', method: 'GET' }).then(
+    void callExperts<ProfilesView>({ handler, path: 'profiles', method: 'GET' }).then(
       (result) => {
         if (!live) return;
         // The handler serves no `profiles` route when the app has them off.
@@ -72,14 +72,14 @@ export const useProfiles = (): UseProfiles => {
     return () => {
       live = false;
     };
-  }, [actorId, basePath, key]);
+  }, [actorId, handler, key]);
 
   const create = useCallback(
     async (name: string) => {
       setPending('create');
       setActionError(null);
       const result = await callExperts<{ profile: ProfileView }>({
-        basePath,
+        handler,
         path: 'profiles',
         method: 'POST',
         body: { name },
@@ -92,7 +92,7 @@ export const useProfiles = (): UseProfiles => {
       setVersion((current) => current + 1);
       return result.data.profile;
     },
-    [basePath],
+    [handler],
   );
 
   const rename = useCallback(
@@ -100,7 +100,7 @@ export const useProfiles = (): UseProfiles => {
       setPending(profileId);
       setActionError(null);
       const result = await callExperts<{ profile: ProfileView }>({
-        basePath,
+        handler,
         path: `profiles/${encodeURIComponent(profileId)}`,
         method: 'PATCH',
         body: { name },
@@ -113,7 +113,7 @@ export const useProfiles = (): UseProfiles => {
       setVersion((current) => current + 1);
       return true;
     },
-    [basePath],
+    [handler],
   );
 
   const { reload } = auth;
@@ -122,7 +122,7 @@ export const useProfiles = (): UseProfiles => {
       setPending(profileId);
       setActionError(null);
       const result = await callExperts<{ actor: unknown }>({
-        basePath,
+        handler,
         path: `profiles/${encodeURIComponent(profileId)}/select`,
         method: 'POST',
       });
@@ -138,7 +138,7 @@ export const useProfiles = (): UseProfiles => {
       setPending(null);
       return true;
     },
-    [basePath, openData, page, reload, selectSession, sessionId],
+    [handler, openData, page, reload, selectSession, sessionId],
   );
 
   // While the list is read again after a change, the same person's previous one stays shown.

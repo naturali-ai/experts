@@ -36,6 +36,7 @@ export {
   type ViewPlace,
 } from './ExpertsProvider.js';
 export type { ExpertsError } from './api.js';
+export type { ExpertsFetch } from './handler.js';
 export type { MessageCitation } from '../shared/citations.js';
 export {
   useCase,

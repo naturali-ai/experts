@@ -49,7 +49,7 @@ const currentPage = () => {
 
 /** The services the signed-in person connected their account at, and connecting more. */
 export const useConnectedServices = (): UseConnectedServices => {
-  const { basePath, auth } = useExperts();
+  const { handler, auth } = useExperts();
   const actorId = auth.status === 'signed-in' ? (auth.actor?.id ?? null) : null;
   const [read, setRead] = useState<Read | null>(null);
   const [version, setVersion] = useState(0);
@@ -61,7 +61,7 @@ export const useConnectedServices = (): UseConnectedServices => {
     if (!actorId) return;
     let live = true;
     void callExperts<{ services: ServiceView[] }>({
-      basePath,
+      handler,
       path: 'services',
       method: 'GET',
     }).then((result) => {
@@ -80,14 +80,14 @@ export const useConnectedServices = (): UseConnectedServices => {
     return () => {
       live = false;
     };
-  }, [actorId, basePath, version]);
+  }, [actorId, handler, version]);
 
   const connect = useCallback(
     async (serviceId: string) => {
       setConnecting(serviceId);
       setActionError(null);
       const result = await callExperts<{ authorize_url: string }>({
-        basePath,
+        handler,
         path: `services/${encodeURIComponent(serviceId)}/connect`,
         method: 'POST',
         body: { next: currentPage() },
@@ -100,7 +100,7 @@ export const useConnectedServices = (): UseConnectedServices => {
       window.location.assign(result.data.authorize_url);
       return true;
     },
-    [basePath],
+    [handler],
   );
 
   const disconnect = useCallback(
@@ -108,7 +108,7 @@ export const useConnectedServices = (): UseConnectedServices => {
       setDisconnecting(serviceId);
       setActionError(null);
       const result = await callExperts<void>({
-        basePath,
+        handler,
         path: `services/${encodeURIComponent(serviceId)}/disconnect`,
         method: 'POST',
       });
@@ -120,7 +120,7 @@ export const useConnectedServices = (): UseConnectedServices => {
       setVersion((current) => current + 1);
       return true;
     },
-    [basePath],
+    [handler],
   );
 
   const current = read && read.actorId === actorId ? read : null;

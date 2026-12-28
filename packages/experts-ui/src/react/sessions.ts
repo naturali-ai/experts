@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callExperts, type ExpertsError } from './api.js';
+import type { ExpertsHandlerTarget } from './handler.js';
 
 /** A person's session with the Expert, as the handler answers it. */
 export type SessionSummary = {
@@ -53,8 +54,8 @@ const merge = (first: SessionSummary[], then: SessionSummary[]) => {
 };
 
 /** The signed-in person's open sessions, newest first; `contextId` `null` reads nothing. */
-export const useSessions = (args: { basePath: string; contextId: string | null }): UseSessions => {
-  const { basePath, contextId } = args;
+export const useSessions = (args: { handler: ExpertsHandlerTarget; contextId: string | null }): UseSessions => {
+  const { handler, contextId } = args;
   const [list, setList] = useState<List>(() => emptyList(null));
   const reading = useRef(contextId);
   useEffect(() => {
@@ -64,7 +65,7 @@ export const useSessions = (args: { basePath: string; contextId: string | null }
   const read = useCallback(
     async (owner: string, cursor: string | null) => {
       const page = await callExperts<PageBody>({
-        basePath,
+        handler,
         path: cursor ? `chat/sessions?cursor=${encodeURIComponent(cursor)}` : 'chat/sessions',
         method: 'GET',
       });
@@ -89,7 +90,7 @@ export const useSessions = (args: { basePath: string; contextId: string | null }
         };
       });
     },
-    [basePath],
+    [handler],
   );
 
   useEffect(() => {

@@ -31,7 +31,7 @@ type Read = {
 
 /** The active actor's balance in the handler's credits ledger. */
 export const useCredits = (): UseCredits => {
-  const { basePath, auth, turns, creditReads, refreshCredits } = useExperts();
+  const { handler, auth, turns, creditReads, refreshCredits } = useExperts();
   const contextId = contextIdOf(auth);
   const [read, setRead] = useState<Read | null>(null);
 
@@ -39,7 +39,7 @@ export const useCredits = (): UseCredits => {
     if (!contextId) return;
     let live = true;
     void callExperts<{ credits: CreditsView | null }>({
-      basePath,
+      handler,
       path: 'credits',
       method: 'GET',
     }).then((result) => {
@@ -66,7 +66,7 @@ export const useCredits = (): UseCredits => {
     return () => {
       live = false;
     };
-  }, [contextId, basePath, turns, creditReads]);
+  }, [contextId, handler, turns, creditReads]);
 
   // Between reads the actor's last balance stays shown; another actor's never is.
   const shown = read !== null && read.contextId === contextId ? read : null;

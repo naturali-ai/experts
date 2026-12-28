@@ -44,7 +44,7 @@ const useContextChanged = () => {
 
 /** The groups the signed-in person is in, and the one they act in. */
 export const useGroups = (): UseGroups => {
-  const { basePath, auth } = useExperts();
+  const { handler, auth } = useExperts();
   const actorId = auth.status === 'signed-in' ? (auth.actor?.id ?? null) : null;
   const active = auth.actor?.group ?? null;
   const activeId = active?.id ?? null;
@@ -60,7 +60,7 @@ export const useGroups = (): UseGroups => {
   useEffect(() => {
     if (!actorId) return;
     let live = true;
-    void callExperts<GroupsView>({ basePath, path: 'groups', method: 'GET' }).then((result) => {
+    void callExperts<GroupsView>({ handler, path: 'groups', method: 'GET' }).then((result) => {
       if (!live) return;
       // The handler serves no `groups` route when the app has them off.
       const off = !result.ok && result.error.status === 404;
@@ -75,14 +75,14 @@ export const useGroups = (): UseGroups => {
     return () => {
       live = false;
     };
-  }, [actorId, activeId, basePath]);
+  }, [actorId, activeId, handler]);
 
   const select = useCallback(
     async (groupId: string | null) => {
       setPending(true);
       setSelectError(null);
       const result = await callExperts<unknown>({
-        basePath,
+        handler,
         path: 'groups/select',
         method: 'POST',
         body: { group_id: groupId },
@@ -92,7 +92,7 @@ export const useGroups = (): UseGroups => {
       setPending(false);
       return result.ok;
     },
-    [basePath, contextChanged],
+    [handler, contextChanged],
   );
 
   const current = read && read.actorId === actorId ? read : null;
@@ -142,7 +142,7 @@ type ReadMembers = { groupId: string; view: GroupMembersView | null; error: Expe
 
 /** The members of the group the person acts in. */
 export const useGroupMembers = (): UseGroupMembers => {
-  const { basePath, auth } = useExperts();
+  const { handler, auth } = useExperts();
   const group = auth.status === 'signed-in' ? (auth.actor?.group ?? null) : null;
   const groupId = group?.id ?? null;
   const [read, setRead] = useState<ReadMembers | null>(null);
@@ -157,7 +157,7 @@ export const useGroupMembers = (): UseGroupMembers => {
   useEffect(() => {
     if (!groupId || !path) return;
     let live = true;
-    void callExperts<GroupMembersView>({ basePath, path: `${path}/members`, method: 'GET' }).then(
+    void callExperts<GroupMembersView>({ handler, path: `${path}/members`, method: 'GET' }).then(
       (result) => {
         if (!live) return;
         setRead({
@@ -170,7 +170,7 @@ export const useGroupMembers = (): UseGroupMembers => {
     return () => {
       live = false;
     };
-  }, [basePath, groupId, path, version]);
+  }, [handler, groupId, path, version]);
 
   const current = read && read.groupId === groupId ? read : null;
   const view = current?.view ?? null;
@@ -179,7 +179,7 @@ export const useGroupMembers = (): UseGroupMembers => {
   const loadMore = useCallback(async () => {
     if (!path || !cursor) return;
     const result = await callExperts<GroupMembersView>({
-      basePath,
+      handler,
       path: `${path}/members?cursor=${encodeURIComponent(cursor)}`,
       method: 'GET',
     });
@@ -190,7 +190,7 @@ export const useGroupMembers = (): UseGroupMembers => {
       const members = [...held.view.members, ...result.data.members];
       return { ...held, error: null, view: { ...result.data, members } };
     });
-  }, [basePath, cursor, path]);
+  }, [handler, cursor, path]);
 
   const act = useCallback(
     async <T,>(
@@ -200,12 +200,12 @@ export const useGroupMembers = (): UseGroupMembers => {
     ): Promise<ApiResult<T>> => {
       setPending(target);
       setFailure(null);
-      const result = await callExperts<T>({ basePath, ...send });
+      const result = await callExperts<T>({ handler, ...send });
       setPending(null);
       if (!result.ok) setFailure({ action, error: result.error, groupId });
       return result;
     },
-    [basePath, groupId],
+    [handler, groupId],
   );
   const again = useCallback(() => setVersion((count) => count + 1), []);
 

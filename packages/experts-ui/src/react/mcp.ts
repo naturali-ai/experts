@@ -22,7 +22,7 @@ type Read = { actorId: string; status: ReadStatus; mcp: McpView | null; error: E
 
 /** The Expert's MCP server as the signed-in person reaches it, and the clients they connected. */
 export const useMcp = (): UseMcp => {
-  const { basePath, auth } = useExperts();
+  const { handler, auth } = useExperts();
   const actorId = auth.status === 'signed-in' ? (auth.actor?.id ?? null) : null;
   const [read, setRead] = useState<Read | null>(null);
   const [version, setVersion] = useState(0);
@@ -32,7 +32,7 @@ export const useMcp = (): UseMcp => {
   useEffect(() => {
     if (!actorId) return;
     let live = true;
-    void callExperts<{ mcp: McpView | null }>({ basePath, path: 'mcp', method: 'GET' }).then(
+    void callExperts<{ mcp: McpView | null }>({ handler, path: 'mcp', method: 'GET' }).then(
       (result) => {
         if (!live) return;
         setRead(
@@ -45,14 +45,14 @@ export const useMcp = (): UseMcp => {
     return () => {
       live = false;
     };
-  }, [actorId, basePath, version]);
+  }, [actorId, handler, version]);
 
   const disconnect = useCallback(
     async (clientId: string) => {
       setDisconnecting(clientId);
       setDisconnectError(null);
       const result = await callExperts<void>({
-        basePath,
+        handler,
         path: `mcp/clients/${encodeURIComponent(clientId)}/disconnect`,
         method: 'POST',
       });
@@ -64,7 +64,7 @@ export const useMcp = (): UseMcp => {
       setVersion((current) => current + 1);
       return true;
     },
-    [basePath],
+    [handler],
   );
 
   const current = read && read.actorId === actorId ? read : null;

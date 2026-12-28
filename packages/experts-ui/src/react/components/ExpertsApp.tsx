@@ -113,7 +113,7 @@ export type ExpertsAppComponents = ChatPageComponents & CreditsPageComponents & 
 
 export type ExpertsAppProps = Pick<
   ExpertsProviderProps,
-  'basePath' | 'onSignedIn' | 'onSignedOut' | 'paths' | 'views' | 'sidebars' | 'buyCreditsUrl'
+  'basePath' | 'fetch' | 'onSignedIn' | 'onSignedOut' | 'paths' | 'views' | 'sidebars' | 'buyCreditsUrl'
 > &
   Pick<LocaleProviderProps, 'locale' | 'initialLocale' | 'onLocaleChange'> & {
   /**
@@ -314,6 +314,7 @@ export const ExpertsApp = (props: ExpertsAppProps) => {
       <MessagesContext.Provider value={messages}>
         <ExpertsProvider
           basePath={props.basePath}
+          fetch={props.fetch}
           onSignedIn={props.onSignedIn ?? app?.onSignedIn}
           onSignedOut={props.onSignedOut ?? app?.onSignedOut}
           paths={props.paths}

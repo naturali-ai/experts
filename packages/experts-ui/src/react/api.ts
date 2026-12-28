@@ -1,4 +1,5 @@
 import type { SendMessageBody } from '../shared/chat.js';
+import type { ExpertsHandlerTarget } from './handler.js';
 
 export type ExpertsError = {
   status: number;
@@ -83,7 +84,7 @@ const readError = async (basePath: string, response: Response): Promise<ExpertsE
 };
 
 export const callExperts = async <T>(args: {
-  basePath: string;
+  handler: ExpertsHandlerTarget;
   path: string;
   method: 'GET' | 'POST' | 'PATCH';
   body?: unknown;
@@ -91,7 +92,7 @@ export const callExperts = async <T>(args: {
   const write = args.method !== 'GET';
   let response: Response;
   try {
-    response = await fetch(`${args.basePath}/${args.path}`, {
+    response = await args.handler.fetch(`${args.handler.basePath}/${args.path}`, {
       method: args.method,
       credentials: 'same-origin',
       headers: write ? { 'Content-Type': 'application/json' } : undefined,
@@ -103,7 +104,7 @@ export const callExperts = async <T>(args: {
       error: { status: 0, code: 'NETWORK_ERROR', message: 'The server could not be reached.' },
     };
   }
-  if (!response.ok) return { ok: false, error: await readError(args.basePath, response) };
+  if (!response.ok) return { ok: false, error: await readError(args.handler.basePath, response) };
   if (response.status === 204) return { ok: true, data: undefined as T };
   try {
     return { ok: true, data: (await response.json()) as T };
@@ -132,14 +133,14 @@ const parseFrame = (frame: string): { event: string; data: unknown } | null => {
  * `opened` says whether the stream began, which it does once the turn runs.
  */
 export const streamExperts = async (args: {
-  basePath: string;
+  handler: ExpertsHandlerTarget;
   path: string;
   body: SendMessageBody;
   onEvent: (event: string, data: unknown) => void;
 }): Promise<{ opened: boolean; error: ExpertsError | null }> => {
   let response: Response;
   try {
-    response = await fetch(`${args.basePath}/${args.path}`, {
+    response = await args.handler.fetch(`${args.handler.basePath}/${args.path}`, {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
@@ -151,7 +152,7 @@ export const streamExperts = async (args: {
       error: { status: 0, code: 'NETWORK_ERROR', message: 'The server could not be reached.' },
     };
   }
-  if (!response.ok || !response.body) return { opened: false, error: await readError(args.basePath, response) };
+  if (!response.ok || !response.body) return { opened: false, error: await readError(args.handler.basePath, response) };
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';

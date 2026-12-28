@@ -49,7 +49,7 @@ const currentPage = () => {
 
 /** The accounts the signed-in person linked at other providers, and linking more. */
 export const useLinkedAccounts = (): UseLinkedAccounts => {
-  const { basePath, auth } = useExperts();
+  const { handler, auth } = useExperts();
   const actorId = auth.status === 'signed-in' ? (auth.actor?.id ?? null) : null;
   const [read, setRead] = useState<Read | null>(null);
   const [version, setVersion] = useState(0);
@@ -61,7 +61,7 @@ export const useLinkedAccounts = (): UseLinkedAccounts => {
     if (!actorId) return;
     let live = true;
     void callExperts<{ accounts: AccountProviderView[] }>({
-      basePath,
+      handler,
       path: 'accounts',
       method: 'GET',
     }).then((result) => {
@@ -80,14 +80,14 @@ export const useLinkedAccounts = (): UseLinkedAccounts => {
     return () => {
       live = false;
     };
-  }, [actorId, basePath, version]);
+  }, [actorId, handler, version]);
 
   const link = useCallback(
     async (providerId: string) => {
       setLinking(providerId);
       setActionError(null);
       const result = await callExperts<{ authorize_url: string }>({
-        basePath,
+        handler,
         path: `accounts/${encodeURIComponent(providerId)}/link`,
         method: 'POST',
         body: { next: currentPage() },
@@ -100,7 +100,7 @@ export const useLinkedAccounts = (): UseLinkedAccounts => {
       window.location.assign(result.data.authorize_url);
       return true;
     },
-    [basePath],
+    [handler],
   );
 
   const unlink = useCallback(
@@ -108,7 +108,7 @@ export const useLinkedAccounts = (): UseLinkedAccounts => {
       setUnlinking(providerId);
       setActionError(null);
       const result = await callExperts<void>({
-        basePath,
+        handler,
         path: `accounts/${encodeURIComponent(providerId)}/unlink`,
         method: 'POST',
       });
@@ -120,7 +120,7 @@ export const useLinkedAccounts = (): UseLinkedAccounts => {
       setVersion((current) => current + 1);
       return true;
     },
-    [basePath],
+    [handler],
   );
 
   const current = read && read.actorId === actorId ? read : null;
