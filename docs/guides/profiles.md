@@ -36,7 +36,8 @@ export const { GET, POST, PATCH } = experts;
   the Expert's actor policy, and keeps it in the session cookie beside the
   person's own. Each is refreshed on its own; a profile whose refresh token
   naturali refuses falls back to P, and one whose refresh goes unanswered
-  stays active.
+  stays active. A profile whose access token naturali refuses is refreshed
+  once the same way.
 - Every route acts for the active profile: the chat, the data, `accounts`
   and `services`.
 - The MCP consent page shows a checkbox per profile, the active one ticked,

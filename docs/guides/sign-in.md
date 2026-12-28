@@ -92,6 +92,18 @@ keeps them signed in: the route answers `503 SESSION_UNAVAILABLE` with
 `Retry-After`, and the next request refreshes again. `useSignIn()` stays
 `loading` through it and reads the session again after `Retry-After`.
 
+When naturali answers `401` to the person's access token on a call the handler
+makes, such as after the token was revoked, the handler refreshes it once,
+unless the request already did. A refused refresh signs the person out: the
+route answers `401 UNAUTHENTICATED` and clears the cookie. A refreshed token
+is set in the cookie and the route answers naturali's refusal. A `401` to the
+project key signs nobody out. Calls your route makes with `accessToken` are
+not the handler's, so their `401` ends no session.
+
+On any `401` from the handler, `useSignIn()` of a signed-in person reads the
+session again; when it is gone, the page shows sign-in with no reload and
+`onSignedOut` runs.
+
 ## Your own sign-in card
 
 `<SignIn/>` is the card alone; `useSignIn()` is its logic for your own markup.

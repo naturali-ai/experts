@@ -35,7 +35,19 @@ const readRetryAfter = (response: Response): { retryAfter?: number } => {
   return Number.isFinite(seconds) && seconds >= 0 ? { retryAfter: seconds } : {};
 };
 
-const readError = async (response: Response): Promise<ExpertsError> => {
+const unauthenticatedListeners = new Set<(basePath: string) => void>();
+
+/**
+ * Calls `listener` with the handler's `basePath` each time one of its calls
+ * answers `401`; answers the unsubscribe.
+ */
+export const onUnauthenticated = (listener: (basePath: string) => void): (() => void) => {
+  unauthenticatedListeners.add(listener);
+  return () => unauthenticatedListeners.delete(listener);
+};
+
+const readError = async (basePath: string, response: Response): Promise<ExpertsError> => {
+  if (response.status === 401) for (const listener of unauthenticatedListeners) listener(basePath);
   const retry = readRetryAfter(response);
   try {
     const body: unknown = await response.json();
@@ -91,7 +103,7 @@ export const callExperts = async <T>(args: {
       error: { status: 0, code: 'NETWORK_ERROR', message: 'The server could not be reached.' },
     };
   }
-  if (!response.ok) return { ok: false, error: await readError(response) };
+  if (!response.ok) return { ok: false, error: await readError(args.basePath, response) };
   if (response.status === 204) return { ok: true, data: undefined as T };
   try {
     return { ok: true, data: (await response.json()) as T };
@@ -139,7 +151,7 @@ export const streamExperts = async (args: {
       error: { status: 0, code: 'NETWORK_ERROR', message: 'The server could not be reached.' },
     };
   }
-  if (!response.ok || !response.body) return { opened: false, error: await readError(response) };
+  if (!response.ok || !response.body) return { opened: false, error: await readError(args.basePath, response) };
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
