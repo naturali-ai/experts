@@ -68,6 +68,30 @@ export default function Page() {
 - `ask(message)` from `useExperts()` opens a new conversation whose first
   message `<Chat/>` sends.
 
+## A handler on another origin
+
+The calls go out with same-origin credentials. A page that authenticates to
+its API with a token gives its own `fetch`, which receives the URL and the
+`init` of every call, streamed answers included:
+
+```tsx
+<ExpertsProvider
+  basePath="https://api.example.com/assistant"
+  fetch={async (url, init) => {
+    const headers = new Headers(init.headers);
+    headers.set('Authorization', `Bearer ${await getToken()}`);
+    return fetch(url, { ...init, headers });
+  }}
+>
+```
+
+- A new `fetch` sends the next call and reads nothing again. When it speaks
+  for another person, change the provider's `key`.
+- `continueWith(providerId)` sends the browser to the handler, not through
+  `fetch`: sign the person in with your own app there.
+- `<SignIn/>`, `<Chat/>` on their own, `useSignIn()` and `useChat()` take
+  `fetch` too.
+
 ## Your own markup
 
 | Hook                              | Reads or does                                                    |

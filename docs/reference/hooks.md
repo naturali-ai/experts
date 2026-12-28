@@ -1,7 +1,8 @@
 # Hooks
 
 From `@naturali/experts-ui/react`. Each reads the [handler](handler-routes.md)
-at `basePath`, default `/api/experts`. An error is
+at `basePath`, default `/api/experts`, through `fetch` when the app gives one
+([A handler on another origin](../guides/compose.md#a-handler-on-another-origin)). An error is
 `ExpertsError`: `{ status, code, message }`, with `retryAfter`, in seconds,
 when the response carries `Retry-After`.
 
@@ -42,7 +43,7 @@ Everything `<ExpertsProvider>` holds; throws outside it
 | `turnStarted(id)`, `turnResumed(id)`, `turnEnded(id)` | What the chat calls when a session's turn starts, when it opens on one running, and when the turn ends |
 | `answered`, `keepAnswered(key, label)`  | The labels of what the person answered beside the chat since the last turn started, kept through a reload |
 
-`<ExpertsProvider>` takes `basePath`, `sessionId` with `onSelectSession`,
+`<ExpertsProvider>` takes `basePath`, `fetch`, `sessionId` with `onSelectSession`,
 `onSignedIn`, `onSignedOut`, `views` ([views](../guides/layout.md#views)),
 `sidebars` ([sidebars](../guides/layout.md#sidebars-of-your-own)),
 `paths` ([paths](../guides/experts-app.md#paths)) and `buyCreditsUrl`
@@ -51,6 +52,8 @@ path no page has is `chat`, not `not-found`: your routes render the chat
 ([Compose your own page](../guides/compose.md)).
 
 ## `useSignIn(options?)`
+
+`options`: `basePath`, `fetch`, `onSignedIn` and `onSignedOut`.
 
 | Key                                                   | Is                                        |
 | ----------------------------------------------------- | ----------------------------------------- |
@@ -71,7 +74,7 @@ the session again: gone, `status` is `signed-out` and `onSignedOut` runs.
 
 ## `useChat(options?)`
 
-`options`: `basePath`, `sessionId` (`null` opens a new one on the first
+`options`: `basePath`, `fetch`, `sessionId` (`null` opens a new one on the first
 message; left out, the latest open session), `onSessionOpened`, and three called
 with the session's id: `onTurnStarted` when a message's turn starts,
 `onTurnResumed` when the chat opens on a session whose turn is still running,

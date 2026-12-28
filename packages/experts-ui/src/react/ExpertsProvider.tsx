@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { contextIdOf } from './context.js';
 import { CHECKOUT_PARAM } from './checkoutParam.js';
+import { useHandler, type ExpertsFetch, type ExpertsHandlerTarget } from './handler.js';
 import { readAnswered, storeAnswered, type Answered } from './answered.js';
 import { useSessions, type SessionSummary, type UseSessions } from './sessions.js';
 import {
@@ -43,6 +44,11 @@ export type { ExpertsView, ViewParams, ViewPlace } from './views.js';
 export type ExpertsProviderProps = {
   /** Where `createExpertsHandler` is mounted. Default `/api/experts`. */
   basePath?: string;
+  /**
+   * Sends every call in place of the global `fetch`, such as one that adds an
+   * `Authorization` header for a handler on another origin.
+   */
+  fetch?: ExpertsFetch;
   /**
    * The open session; `null` is a new conversation. Leave it out and the
    * provider keeps it in the page URL's `?session=`.
@@ -122,6 +128,8 @@ export type ExpertsPage =
 
 export type ExpertsContextValue = {
   basePath: string;
+  /** What the hooks call the handler through. */
+  handler: ExpertsHandlerTarget;
   /** Sign-in state and actions for the person. */
   auth: UseSignIn;
   /** The person's open sessions with the Expert. */
@@ -320,14 +328,16 @@ const navigate = (
 };
 
 export const ExpertsProvider = (props: ExpertsProviderProps) => {
-  const basePath = (props.basePath ?? '/api/experts').replace(/\/+$/, '');
+  const handler = useHandler({ basePath: props.basePath, fetch: props.fetch });
+  const { basePath } = handler;
   const auth = useSignIn({
     basePath,
+    fetch: handler.fetch,
     onSignedIn: props.onSignedIn,
     onSignedOut: props.onSignedOut,
   });
   const actorId = auth.status === 'signed-in' ? (auth.actor?.id ?? null) : null;
-  const sessions = useSessions({ basePath, contextId: contextIdOf(auth) });
+  const sessions = useSessions({ handler, contextId: contextIdOf(auth) });
   const own = props.paths;
   const paths = useMemo<ExpertsPaths>(
     () => ({
@@ -559,6 +569,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
   const value = useMemo<ExpertsContextValue>(
     () => ({
       basePath,
+      handler,
       auth,
       sessions,
       sessionId,
@@ -611,6 +622,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       compiled,
       creditReads,
       detailsOpen,
+      handler,
       openData,
       openMcp,
       openAccounts,

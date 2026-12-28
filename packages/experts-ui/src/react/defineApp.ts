@@ -3,6 +3,7 @@ import type { ExpertsAppProps } from './components/ExpertsApp.js';
 // Props of `<ExpertsApp/>` that say where it is mounted, never the app's own.
 type FromTheMount =
   | 'basePath'
+  | 'fetch'
   | 'paths'
   | 'mount'
   | 'locale'

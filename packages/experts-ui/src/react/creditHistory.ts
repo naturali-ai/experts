@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CreditTransferView } from '../shared/credits.js';
 import { callExperts, type ApiResult, type ExpertsError } from './api.js';
+import type { ExpertsHandlerTarget } from './handler.js';
 import type { ReadStatus } from './data.js';
 import { useExperts } from './ExpertsProvider.js';
 import { contextIdOf } from './context.js';
@@ -75,12 +76,12 @@ const toRows = (transfers: CreditTransferView[], hasMore: boolean): CreditHistor
   return rows;
 };
 
-const readPages = async (basePath: string, from: string | null): Promise<ApiResult<Page>> => {
+const readPages = async (handler: ExpertsHandlerTarget, from: string | null): Promise<ApiResult<Page>> => {
   const transfers: CreditTransferView[] = [];
   let cursor = from;
   for (let page = 0; page < PAGES_MAX; page += 1) {
     const result: ApiResult<Page> = await callExperts<Page>({
-      basePath,
+      handler,
       path: `credits/transfers${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
       method: 'GET',
     });
@@ -107,7 +108,7 @@ const NONE: Page = { transfers: [], next_cursor: null };
  * the newest after each chat turn, a purchase and a profile switch.
  */
 export const useCreditHistory = (): UseCreditHistory => {
-  const { basePath, auth, turns, creditReads } = useExperts();
+  const { handler, auth, turns, creditReads } = useExperts();
   const contextId = contextIdOf(auth);
   const [read, setRead] = useState<Read | null>(null);
   const [pending, setPending] = useState(false);
@@ -118,7 +119,7 @@ export const useCreditHistory = (): UseCreditHistory => {
     if (!contextId) return;
     start.current += 1;
     const own = start.current;
-    void readPages(basePath, null).then((result) => {
+    void readPages(handler, null).then((result) => {
       if (start.current !== own) return;
       setPending(false);
       setRead((previous) => {
@@ -135,7 +136,7 @@ export const useCreditHistory = (): UseCreditHistory => {
     return () => {
       start.current += 1;
     };
-  }, [contextId, basePath, turns, creditReads]);
+  }, [contextId, handler, turns, creditReads]);
 
   const shown = read !== null && read.contextId === contextId ? read : null;
   const cursor = shown?.next_cursor ?? null;
@@ -144,7 +145,7 @@ export const useCreditHistory = (): UseCreditHistory => {
     if (!cursor || pending) return;
     const own = start.current;
     setPending(true);
-    const result = await readPages(basePath, cursor);
+    const result = await readPages(handler, cursor);
     if (start.current !== own) return;
     setPending(false);
     setRead((current) => {
@@ -157,7 +158,7 @@ export const useCreditHistory = (): UseCreditHistory => {
         next_cursor: result.data.next_cursor,
       };
     });
-  }, [basePath, cursor, pending]);
+  }, [handler, cursor, pending]);
 
   const rows = useMemo(
     () => (shown ? toRows(shown.transfers, shown.next_cursor !== null) : []),

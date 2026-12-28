@@ -18,7 +18,7 @@ type Read<T> = { key: string | null; status: ReadStatus; data: T | null; error: 
 
 // One GET per key; a key read for another actor or path is never shown.
 const useRead = <T>(path: string | null): Omit<Read<T>, 'key'> => {
-  const { basePath, auth } = useExperts();
+  const { handler, auth } = useExperts();
   const contextId = contextIdOf(auth);
   const key = contextId && path ? `${contextId} ${path}` : null;
   const [read, setRead] = useState<Read<T>>({ key: null, status: 'loading', data: null, error: null });
@@ -26,7 +26,7 @@ const useRead = <T>(path: string | null): Omit<Read<T>, 'key'> => {
   useEffect(() => {
     if (!key || !path) return;
     let live = true;
-    void callExperts<T>({ basePath, path, method: 'GET' }).then((result) => {
+    void callExperts<T>({ handler, path, method: 'GET' }).then((result) => {
       if (!live) return;
       setRead(
         result.ok
@@ -37,7 +37,7 @@ const useRead = <T>(path: string | null): Omit<Read<T>, 'key'> => {
     return () => {
       live = false;
     };
-  }, [basePath, key, path]);
+  }, [handler, key, path]);
 
   return read.key === key && key
     ? { status: read.status, data: read.data, error: read.error }
@@ -65,7 +65,7 @@ type CasesPage = { cases: CaseSummary[]; next_cursor: string | null };
 
 /** The person's cases in one of the Expert's playbooks, newest first. */
 export const useCases = (playbookId: string): UseCases => {
-  const { basePath } = useExperts();
+  const { handler } = useExperts();
   const path = `data/playbooks/${encodeURIComponent(playbookId)}/cases`;
   const first = useRead<CasesPage>(path);
   const [more, setMore] = useState<{ path: string; cases: CaseSummary[]; cursor: string | null } | null>(
@@ -79,7 +79,7 @@ export const useCases = (playbookId: string): UseCases => {
     if (!cursor || pending) return;
     setPending(true);
     const page = await callExperts<CasesPage>({
-      basePath,
+      handler,
       path: `${path}?cursor=${encodeURIComponent(cursor)}`,
       method: 'GET',
     });
@@ -90,7 +90,7 @@ export const useCases = (playbookId: string): UseCases => {
       cases: [...(current?.path === path ? current.cases : []), ...page.data.cases],
       cursor: page.data.next_cursor,
     }));
-  }, [basePath, cursor, path, pending]);
+  }, [handler, cursor, path, pending]);
 
   return {
     status: first.status,
@@ -162,7 +162,7 @@ const writesOf = (counts: WriteCounts, key: string) => {
  * ready, and less often while the case is stopped for lack of credits.
  */
 export const useCase = (args: { playbookId: string; caseId: string } | null): UseCase => {
-  const { basePath, auth } = useExperts();
+  const { handler, auth } = useExperts();
   const contextId = contextIdOf(auth);
   const path = args
     ? `data/playbooks/${encodeURIComponent(args.playbookId)}/cases/${encodeURIComponent(args.caseId)}`
@@ -188,7 +188,7 @@ export const useCase = (args: { playbookId: string; caseId: string } | null): Us
     async (at: string, written?: true) => {
       if (!path) return;
       const { started, ended } = writesOf(writes.current, at);
-      const result = await callExperts<{ case: CaseView }>({ basePath, path, method: 'GET' });
+      const result = await callExperts<{ case: CaseView }>({ handler, path, method: 'GET' });
       if (live.current !== at) return;
       const overlaps = started !== ended || writesOf(writes.current, at).started !== started;
       if (!written && overlaps) return;
@@ -200,7 +200,7 @@ export const useCase = (args: { playbookId: string; caseId: string } | null): Us
           : { key: at, status: 'unavailable', case: null, error: result.error };
       });
     },
-    [basePath, path],
+    [handler, path],
   );
 
   useEffect(() => {
@@ -225,7 +225,7 @@ export const useCase = (args: { playbookId: string; caseId: string } | null): Us
       const run = async () => {
         setRefused(null);
         const result = await callExperts<{ case: CaseView }>({
-          basePath,
+          handler,
           path: `${path}/${target}`,
           method: 'POST',
           body,
@@ -251,7 +251,7 @@ export const useCase = (args: { playbookId: string; caseId: string } | null): Us
       queue.current = done.catch(() => undefined);
       return done;
     },
-    [basePath, key, load, path],
+    [handler, key, load, path],
   );
 
   const refresh = useCallback(async () => {
@@ -319,7 +319,7 @@ const TURN_POLL_MS = 3000;
  * What `select` and `hold` keep on screen is this call's own.
  */
 export const useSessionCase = (): UseSessionCase => {
-  const { basePath, auth, sessionId, turns, turnRunning } = useExperts();
+  const { handler, auth, sessionId, turns, turnRunning } = useExperts();
   const contextId = contextIdOf(auth);
   const key = contextId && sessionId ? `${contextId} ${sessionId}` : null;
   const [found, setFound] = useState<{
@@ -354,7 +354,7 @@ export const useSessionCase = (): UseSessionCase => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const locate = async () => {
       const result = await callExperts<{ case: SessionCaseTarget | null }>({
-        basePath,
+        handler,
         path: `chat/sessions/${encodeURIComponent(sessionId)}/case`,
         method: 'GET',
       });
@@ -391,7 +391,7 @@ export const useSessionCase = (): UseSessionCase => {
       live = false;
       clearTimeout(timer);
     };
-  }, [basePath, key, sessionId, turnRunning, turns]);
+  }, [handler, key, sessionId, turnRunning, turns]);
 
   // Listed again as the Expert moves and when a turn ends. A case once listed
   // stays, such as one the Expert only opened.
@@ -399,7 +399,7 @@ export const useSessionCase = (): UseSessionCase => {
     if (!key || !sessionId || !targetId) return;
     let live = true;
     void callExperts<{ cases: CaseSummary[] }>({
-      basePath,
+      handler,
       path: `chat/sessions/${encodeURIComponent(sessionId)}/cases`,
       method: 'GET',
     }).then((result) => {
@@ -420,7 +420,7 @@ export const useSessionCase = (): UseSessionCase => {
     return () => {
       live = false;
     };
-  }, [basePath, key, sessionId, targetId, turns]);
+  }, [handler, key, sessionId, targetId, turns]);
 
   const items = listed && listed.key === key ? listed.cases : [];
   const refOf = (item: SessionCaseItem): SessionCaseRef => ({
@@ -473,7 +473,7 @@ export type UseOpenCase = {
 };
 
 export const useOpenCase = (): UseOpenCase => {
-  const { basePath, openData } = useExperts();
+  const { handler, openData } = useExperts();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ExpertsError | null>(null);
 
@@ -482,7 +482,7 @@ export const useOpenCase = (): UseOpenCase => {
       setPending(true);
       setError(null);
       const opened = await callExperts<{ case: CaseSummary }>({
-        basePath,
+        handler,
         path: `data/playbooks/${encodeURIComponent(args.playbookId)}/cases`,
         method: 'POST',
         body: args.subject === undefined ? {} : { subject: args.subject.trim() },
@@ -495,7 +495,7 @@ export const useOpenCase = (): UseOpenCase => {
       openData({ playbookId: args.playbookId, caseId: opened.data.case.id });
       return true;
     },
-    [basePath, openData],
+    [handler, openData],
   );
 
   return { open, pending, error };

@@ -25,17 +25,17 @@ const NONE: CreditPackageView[] = [];
 /** The packages on sale, read only while `wanted`; none outside `<ExpertsProvider>`. */
 export const usePackagesWhen = (wanted: boolean): UseCreditPackages => {
   const experts = useOptionalExperts();
-  const basePath = experts?.basePath;
+  const handler = experts?.handler;
   const auth = experts?.auth;
   const contextId = auth ? contextIdOf(auth) : null;
   const [version, setVersion] = useState(0);
   const [read, setRead] = useState<Read | null>(null);
 
   useEffect(() => {
-    if (!wanted || basePath === undefined || !contextId) return;
+    if (!wanted || handler === undefined || !contextId) return;
     let live = true;
     void callExperts<{ packages: CreditPackageView[] }>({
-      basePath,
+      handler,
       path: 'credit-packages',
       method: 'GET',
     }).then((result) => {
@@ -62,7 +62,7 @@ export const usePackagesWhen = (wanted: boolean): UseCreditPackages => {
     return () => {
       live = false;
     };
-  }, [contextId, basePath, version, wanted]);
+  }, [contextId, handler, version, wanted]);
 
   const refresh = useCallback(() => setVersion((count) => count + 1), []);
   const shown = read !== null && read.contextId === contextId ? read : null;
@@ -96,7 +96,7 @@ export type UseCreditCheckout = {
 
 /** Buying a package of credits. */
 export const useCreditCheckout = (): UseCreditCheckout => {
-  const { basePath } = useExperts();
+  const { handler } = useExperts();
   const [opening, setOpening] = useState<string | null>(null);
   const [error, setError] = useState<ExpertsError | null>(null);
 
@@ -112,7 +112,7 @@ export const useCreditCheckout = (): UseCreditCheckout => {
       setOpening(creditPackageId);
       setError(null);
       const result = await callExperts<{ checkout_url: string }>({
-        basePath,
+        handler,
         path: `credit-packages/${encodeURIComponent(creditPackageId)}/checkouts`,
         method: 'POST',
       });
@@ -124,7 +124,7 @@ export const useCreditCheckout = (): UseCreditCheckout => {
       window.location.assign(result.data.checkout_url);
       return true;
     },
-    [basePath],
+    [handler],
   );
 
   return { open, opening, error };
