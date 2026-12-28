@@ -180,6 +180,11 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.data.answeredPromptMany': 'Respondi {count} itens na tela ao lado. Vamos continuar.',
   'experts.data.answeredPromptManyIn':
     'Respondi {count} itens na tela ao lado, em {names}. Vamos continuar.',
+  'experts.data.outOfCredits':
+    'Seus créditos acabaram e este caso parou. Continue quando tiver mais.',
+  'experts.data.resumeCase': 'Continuar',
+  'experts.data.resumeFailed': 'Não foi possível continuar o caso. Tente de novo.',
+  'experts.data.stopped': 'Parou',
   'experts.data.conversationCases': 'Nesta conversa ({count})',
   'experts.data.expertHere': 'o especialista está aqui',
   'experts.data.expertMoved': 'O especialista está agora em {name}.',

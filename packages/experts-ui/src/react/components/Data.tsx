@@ -9,11 +9,19 @@ import {
   usePlaybooks,
   type CaseField,
   type CaseNodeView,
+  type CaseView,
   type ExpertsError,
   type PlaybookView,
   type UseCase,
 } from '../hooks.js';
-import { actionText, ConfirmActions, FieldEditor, fieldLabel, readable } from './CaseAnswers.js';
+import {
+  actionText,
+  ConfirmActions,
+  CreditsStop,
+  FieldEditor,
+  fieldLabel,
+  readable,
+} from './CaseAnswers.js';
 import type { DataMessages } from './messages.js';
 import { PageLayout } from './PageLayout.js';
 import { Presentation } from './Presentation.js';
@@ -333,6 +341,10 @@ const AWAITING = new Set(['ready', 'stale']);
 export const awaitsApproval = (node: CaseNodeView) =>
   node.kind === 'decision' && !!node.decision_id && AWAITING.has(node.state);
 
+/** A step's state as the person reads it; one at work in a stopped case is stopped. */
+export const stateText = (node: CaseNodeView, view: CaseView | null, text: DataMessages) =>
+  view?.paused === 'credits' && node.state === 'running' ? text.stopped : text.states[node.state];
+
 /** One step of a case. */
 export const Node = (props: {
   node: CaseNodeView;
@@ -358,7 +370,7 @@ export const Node = (props: {
       <header className="experts-data__node-header">
         <h2 className="experts-data__heading">{node.title ?? readable(node.id)}</h2>
         <span className="experts-data__state">
-          {awaitsApproval(node) ? text.toConfirm : text.states[node.state]}
+          {awaitsApproval(node) ? text.toConfirm : stateText(node, answering.answers.case, text)}
         </span>
       </header>
       {node.upstream ? (
@@ -445,6 +457,12 @@ const CaseDetail = (props: {
     >
       {read.status === 'loading' ? <Notice>{text.loading}</Notice> : null}
       {read.status === 'unavailable' ? <Notice alert>{text.unavailable}</Notice> : null}
+      <CreditsStop
+        key={props.caseId}
+        answers={read}
+        text={text}
+        onResume={() => setActedOn(null)}
+      />
       {found
         ? found.nodes.map((node) => (
             <Node

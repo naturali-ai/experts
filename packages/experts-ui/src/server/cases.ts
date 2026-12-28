@@ -23,7 +23,18 @@ const readSummary = (value: unknown): CaseSummary | null => {
   };
 };
 
-export type CaseRead = { data: unknown; playbookId: string; playbookVersion: number };
+export type CaseRead = {
+  data: unknown;
+  playbookId: string;
+  playbookVersion: number;
+  /** Whether the pause is the case's own or its project's; `null` while neither stands. */
+  pausedBy: 'case' | 'project' | null;
+};
+
+const pausedBy = (data: Record<string, unknown>): CaseRead['pausedBy'] => {
+  if (data.pause_requested_at) return 'case';
+  return data.automation_status === 'paused' ? 'project' : null;
+};
 
 /**
  * The person's cases, read with their access token: naturali keeps the token
@@ -72,7 +83,12 @@ export const createCases = (args: { projectId: string; clientFor: ClientFor }) =
         isRecord(data) &&
         typeof data.playbook_id === 'string' &&
         typeof data.playbook_version === 'number'
-          ? { data, playbookId: data.playbook_id, playbookVersion: data.playbook_version }
+          ? {
+              data,
+              playbookId: data.playbook_id,
+              playbookVersion: data.playbook_version,
+              pausedBy: pausedBy(data),
+            }
           : null,
     });
 

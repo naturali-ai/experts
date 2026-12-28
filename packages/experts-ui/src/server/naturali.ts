@@ -1,5 +1,5 @@
 import type { ClientFor } from './client.js';
-import type { CreditPackageView } from '../shared/credits.js';
+import { UNPAYABLE_CODE, type CreditPackageView } from '../shared/credits.js';
 import type { CitedSource } from './citations.js';
 import { isRecord, readDefinition, readPlaybook } from './definitions.js';
 import { call } from './sdk.js';
@@ -326,6 +326,16 @@ const readAddress = (data: unknown): { id: string; actorId: string | null } | nu
   return isRecord(data) && id ? { id, actorId: text(data.actor_id) } : null;
 };
 
+// A run refused for payment waits, queued, with the refusal as its error until
+// the case resumes; one that failed is settled, and resuming does not run it.
+const isUnpaid = (run: unknown): boolean =>
+  isRecord(run) &&
+  run.status === 'queued' &&
+  isRecord(run.error) &&
+  run.error.code === UNPAYABLE_CODE;
+
+type CaseOf = { caseId: string; actorId: string; playbookId: string };
+
 // Every call here carries the project API key; nothing else in the package
 // holds it.
 export const createNaturali = (args: {
@@ -354,6 +364,30 @@ export const createNaturali = (args: {
           }),
         read: (data) =>
           isRecord(data) && isRecord(data.config) ? readDefinition(data.config.definition) : null,
+      }),
+    /**
+     * Whether a run of the paused case waits because its person cannot pay.
+     * `actorId` and `playbookId` make a case of another person or playbook
+     * `404`, here and in `resumeCase`.
+     */
+    isCaseUnpaid: (args: CaseOf) =>
+      call({
+        run: () =>
+          client.playbooks.listPlaybookCaseExecutions({
+            path: { ...path, case_id: args.caseId },
+            query: { actor_id: args.actorId, playbook_id: args.playbookId, limit: 100 },
+          }),
+        read: (data) =>
+          isRecord(data) && Array.isArray(data.data) ? { unpaid: data.data.some(isUnpaid) } : null,
+      }),
+    resumeCase: (args: CaseOf) =>
+      call({
+        run: () =>
+          client.playbooks.resumePlaybookCase({
+            path: { ...path, case_id: args.caseId },
+            query: { actor_id: args.actorId, playbook_id: args.playbookId },
+          }),
+        read: () => true as const,
       }),
     getSourceName: (source: CitedSource) =>
       call({

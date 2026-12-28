@@ -178,6 +178,11 @@ export const EN = {
   'experts.data.answeredPromptMany': 'I answered {count} items beside the chat. Let’s continue.',
   'experts.data.answeredPromptManyIn':
     'I answered {count} items beside the chat, in {names}. Let’s continue.',
+  'experts.data.outOfCredits':
+    'You ran out of credits and this case stopped. Continue it once you have more.',
+  'experts.data.resumeCase': 'Continue',
+  'experts.data.resumeFailed': 'The case could not be continued. Try again.',
+  'experts.data.stopped': 'Stopped',
   'experts.data.conversationCases': 'This conversation ({count})',
   'experts.data.expertHere': 'the expert is here',
   'experts.data.expertMoved': 'The expert is on {name} now.',

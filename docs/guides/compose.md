@@ -77,7 +77,7 @@ export default function Page() {
 | `useChat()`                       | The open session's history, and sending with the streamed answer |
 | `usePlaybooks()`                  | The Expert's playbooks                                           |
 | `useCases(id)`                    | The person's cases in one playbook                               |
-| `useCase({ playbookId, caseId })` | One case; `write`s answers, `confirm`s a decision node           |
+| `useCase({ playbookId, caseId })` | One case: `write`, `confirm` and, out of credits, `resume`       |
 | `useSessionCase()`                | The case the Expert is working on in the open session            |
 | `useOpenCase()`                   | Opens a case and shows it                                        |
 | `useMcp()`                        | The Expert's MCP server; disconnects a client                    |

@@ -70,6 +70,7 @@ minute.
 | Linking accounts and binding their addresses             | The project key           |
 | Connecting and disconnecting services                    | The project key           |
 | Creating, renaming and selecting profiles              | The project key           |
+| Why a case is paused, and continuing one stopped for lack of credits | The project key |
 | The chat, the person's cases and decisions, MCP consent  | The person's access token |
 | The person's credits                                     | The person's access token |
 | Opening credits accounts and granting welcome credits    | The project key           |
@@ -142,8 +143,8 @@ and every grant the
 Expert's actor policy carries. A project that caps actor tokens
 ([`actor_policy_ids`](https://naturali.ai/docs/modules/projects#capping-actor-tokens))
 must allow the actor policy. With `accounts`, it needs those of
-[Linked accounts](linked-accounts.md#the-keys-permissions) as well; to grant or
-sell credits, those of [Credits](credits.md#the-keys-permissions); with
+[Linked accounts](linked-accounts.md#the-keys-permissions) as well; for an
+Expert with credits, those of [Credits](credits.md#the-keys-permissions); with
 `services`, those of
 [Connected services](connected-services.md#the-keys-permissions); with
 `profiles`, those of [Profiles](profiles.md#the-keys-permissions).

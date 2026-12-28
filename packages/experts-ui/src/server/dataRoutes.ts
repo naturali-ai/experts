@@ -1,10 +1,11 @@
 import type {
+  CasePause,
   CaseSummary,
   InputWrite,
   PlaybookView,
   SessionCaseTarget,
 } from '../shared/cases.js';
-import type { Cases } from './cases.js';
+import type { CaseRead as StoredCase, Cases } from './cases.js';
 import type { ChatSession } from './chat.js';
 import {
   caseView,
@@ -34,6 +35,11 @@ const unavailable = () =>
 
 const notFound = () =>
   errorResponse({ status: 404, code: 'RESOURCE_NOT_FOUND', message: 'No such case.' });
+
+const unread = (what: string, refusal: Refusal) => {
+  console.error(`experts-ui: ${what} (${refusal.status} ${refusal.code})`);
+  return unavailable();
+};
 
 const relay = (refusal: Refusal) =>
   errorResponse({
@@ -152,15 +158,12 @@ export const createDataRoutes = (args: {
     const read = await expertPlaybooks();
     if (!read) return unavailable();
     if (!read.ok) {
-      console.error(
-        `experts-ui: the Expert's playbooks could not be read (${read.refusal.status} ${read.refusal.code})`,
-      );
-      return unavailable();
+      return unread("the Expert's playbooks could not be read", read.refusal);
     }
     return read.value.find((playbook) => playbook.id === playbookId) ?? notFound();
   };
 
-  type CaseRead = { id: string; data: unknown; definition: Definition };
+  type CaseRead = { id: string; stored: StoredCase; definition: Definition };
 
   // The case, read with the person's token, of the Expert's playbook the path names.
   const readCase = async (
@@ -174,25 +177,44 @@ export const createDataRoutes = (args: {
     if (read.value.playbookId !== playbook.id) return notFound();
     const layout = await definition(playbook.id, read.value.playbookVersion);
     if (!layout.ok) {
-      console.error(
-        `experts-ui: a playbook version could not be read (${layout.refusal.status} ${layout.refusal.code})`,
-      );
-      return unavailable();
+      return unread('a playbook version could not be read', layout.refusal);
     }
-    return { id: params.caseId ?? '', data: read.value.data, definition: layout.value };
+    return { id: params.caseId ?? '', stored: read.value, definition: layout.value };
   };
 
-  const caseResponse = (read: { data: unknown; definition: Definition }) => {
-    const view = caseView({ data: read.data, definition: read.definition });
+  const caseOf = (actor: Actor, read: CaseRead) => ({
+    caseId: read.id,
+    actorId: actor.actorId,
+    playbookId: read.stored.playbookId,
+  });
+
+  // The person's token reaches neither a case's runs nor its resume.
+  const pauseOf = async (actor: Actor, read: CaseRead): Promise<Outcome<CasePause | null>> => {
+    const { pausedBy } = read.stored;
+    if (pausedBy !== 'case') return { ok: true, value: pausedBy && 'other' };
+    const runs = await args.naturali.isCaseUnpaid(caseOf(actor, read));
+    if (!runs.ok) return runs;
+    return { ok: true, value: runs.value.unpaid ? 'credits' : 'other' };
+  };
+
+  const viewResponse = (read: CaseRead, paused: CasePause | null) => {
+    const view = caseView({ data: read.stored.data, definition: read.definition, paused });
     if (!view) return unavailable();
     return json({ status: 200, body: { case: view } });
   };
 
+  const caseResponse = async (actor: Actor, read: CaseRead) => {
+    const pause = await pauseOf(actor, read);
+    // The case is still the person's to read when only its pause's reason is not.
+    if (!pause.ok) unread("a paused case's runs could not be read", pause.refusal);
+    return viewResponse(read, pause.ok ? pause.value : 'other');
+  };
+
   // A write keeps the case on its version, so its definition is the one read.
-  const reread = async (actor: Actor, params: Record<string, string>, layout: Definition) => {
-    const read = await args.cases.get(actor, params.caseId ?? '');
+  const reread = async (actor: Actor, { id, definition }: CaseRead) => {
+    const read = await args.cases.get(actor, id);
     if (!read.ok) return relay(read.refusal);
-    return caseResponse({ data: read.value.data, definition: layout });
+    return caseResponse(actor, { id, stored: read.value, definition });
   };
 
   const movedAt = (item: CaseSummary) => Date.parse(item.updated_at ?? '');
@@ -317,7 +339,26 @@ export const createDataRoutes = (args: {
         args.withActor(request, async (actor) => {
           const read = await readCase(actor, params);
           if (read instanceof Response) return read;
-          return caseResponse(read);
+          return caseResponse(actor, read);
+        }),
+    },
+    // Continues only a case stopped for lack of credits; any other is answered as it is.
+    'data/playbooks/:playbookId/cases/:caseId/resume': {
+      POST: (request, params) =>
+        args.withActor(request, async (actor) => {
+          const read = await readCase(actor, params);
+          if (read instanceof Response) return read;
+          const pause = await pauseOf(actor, read);
+          if (!pause.ok) return unread("a paused case's runs could not be read", pause.refusal);
+          if (pause.value !== 'credits') return viewResponse(read, pause.value);
+          const resumed = await args.naturali.resumeCase(caseOf(actor, read));
+          // Another tab may have continued it since it was read.
+          if (!resumed.ok && resumed.refusal.code !== 'PLAYBOOK_CASE_NOT_PAUSED') {
+            return resumed.refusal.status === 404 || resumed.refusal.status === 409
+              ? relay(resumed.refusal)
+              : unread('a case could not be resumed', resumed.refusal);
+          }
+          return reread(actor, read);
         }),
     },
     'data/playbooks/:playbookId/cases/:caseId/inputs': {
@@ -334,7 +375,7 @@ export const createDataRoutes = (args: {
           }
           const written = await args.cases.write(actor, read.id, inputs);
           if (!written.ok) return relay(written.refusal);
-          return reread(actor, params, read.definition);
+          return reread(actor, read);
         });
       },
     },
@@ -357,7 +398,7 @@ export const createDataRoutes = (args: {
           if (read instanceof Response) return read;
           const nodeId = params.nodeId ?? '';
           if (!isDecision(read.definition, nodeId)) return invalid('Only a decision node is confirmed.');
-          if (pendingDecision(read.data, nodeId) !== decisionId) {
+          if (pendingDecision(read.stored.data, nodeId) !== decisionId) {
             return errorResponse({
               status: 409,
               code: 'DECISION_NOT_PENDING',
@@ -370,7 +411,7 @@ export const createDataRoutes = (args: {
             reason: decision === 'reject' ? reason : null,
           });
           if (!answered.ok) return relay(answered.refusal);
-          return reread(actor, params, read.definition);
+          return reread(actor, read);
         });
       },
     },

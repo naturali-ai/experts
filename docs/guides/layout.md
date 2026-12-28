@@ -392,6 +392,9 @@ fill the fields, and the Expert reads them on its next turn.
   the tab, a reload included, and the count names their case when it is not the
   one on screen. The browser keeps the fields' labels, never the answers, and
   signing out clears them.
+- **A case stopped for lack of credits says so**, with "Buy credits" and a
+  "Continue" that resumes it. The answers wait to be handed over until then
+  ([Credits](credits.md#what-the-person-sees)).
 - **Decisions, failed steps and final results** show open, above what is
   folded.
 

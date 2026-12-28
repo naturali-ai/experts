@@ -91,6 +91,7 @@ export type { McpClientView, McpConsentView, McpView } from '../shared/mcp.js';
 export type {
   CaseField,
   CaseNodeView,
+  CasePause,
   CaseSummary,
   CaseView,
   InputWrite,

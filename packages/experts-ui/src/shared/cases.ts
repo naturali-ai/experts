@@ -121,11 +121,19 @@ export type CaseNodeView = {
   decision_expired: boolean;
 };
 
+/**
+ * Why a case is not running: `credits`, an agent of it stopped because the
+ * person's account cannot pay; `other`, any other pause of it or its project.
+ */
+export type CasePause = 'credits' | 'other';
+
 export type CaseView = {
   id: string;
   playbook_id: string;
   subject: string | null;
   created_at: string | null;
   updated_at: string | null;
+  /** `null` while the case is not paused. */
+  paused: CasePause | null;
   nodes: CaseNodeView[];
 };

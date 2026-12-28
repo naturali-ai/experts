@@ -106,16 +106,40 @@ send succeeds, the same text is a new message.
 | --------------------------------- | --------------------------------------------------------------- |
 | `usePlaybooks()`                  | `{ status, playbooks, error }`, the entry playbook first        |
 | `useCases(playbookId)`            | `{ status, cases, hasMore, loadMore, pending, error }`          |
-| `useCase({ playbookId, caseId })` | `{ status, case, write, confirm, refresh, pending, error, actionError }`; `null` reads none |
+| `useCase({ playbookId, caseId })` | `{ status, case, write, confirm, resume, refresh, pending, error, actionError }`; `null` reads none |
 | `useSessionCase()`                | What `useCase` answers for the case the open conversation is working on, and its `playbook` |
 | `useOpenCase()`                   | `{ open({ playbookId, subject? }), pending, error }`            |
 
 `useCase` reads the case again while a node is working, is about to run or waits
 for its decision to open, every 2 seconds in the first minute and every 10 after
-it, so a result shows once it is ready.
+it, so a result shows once it is ready. While the case is stopped for lack of
+credits it reads every 10.
 `write(inputs)` writes on the revisions read, and a conflict reads the case
 again; `confirm({ nodeId, decision, reason? })` approves or rejects a decision
 node. Both answer `null` once done, or the error.
+
+`case.paused` tells a case that waits from one that works:
+
+| `case.paused` | The case                                                                                        |
+| ------------- | ----------------------------------------------------------------------------------------------- |
+| `null`        | Is not paused                                                                                   |
+| `'credits'`   | Stopped because the person's account cannot pay an agent of it                                  |
+| `'other'`     | Is paused, or its project is, for any other reason                                              |
+
+`resume()` continues a case stopped for lack of credits, and leaves any other
+pause as it is. It answers `null` once done, also when another tab continued the
+case first, or the error. When the person still cannot pay, the case stops
+again and `case.paused` says so:
+
+```tsx
+const { case: open, resume, pending } = useCase({ playbookId, caseId });
+
+return open?.paused === 'credits' ? (
+  <button disabled={pending} onClick={() => void resume()}>
+    Continue
+  </button>
+) : null;
+```
 
 `useSessionCase()` tells the app which playbook the Expert is working on. It is
 read again every 3 seconds while the Expert answers and once it ends; `case`
