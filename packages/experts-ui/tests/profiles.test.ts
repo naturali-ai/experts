@@ -509,6 +509,27 @@ describe('profiles', () => {
     expect(calls).toHaveLength(0);
   });
 
+  it('falls back to the person’s own actor when naturali refuses the profile’s token and refresh', async () => {
+    const { handler, cookie } = await signIn();
+    const selected = await select(handler, cookie, BRAND);
+    on('POST', '/actor-tokens/refresh', refusal(401, 'ACTOR_TOKEN_INVALID'));
+    on(
+      'GET',
+      `/mcp-servers/${MCP_SERVER_ID}/consent-requests/mcpcr_1`,
+      refusal(401, 'ACTOR_TOKEN_INVALID'),
+    );
+    const response = await handler.handler(get('mcp/consent/mcpcr_1', selected));
+    expect(calls.map((call) => [call.authorization, call.body])).toEqual([
+      [`Bearer access_${BRAND}_1`, undefined],
+      [`Bearer ${API_KEY}`, { refresh_token: `asrt_${BRAND}_1` }],
+    ]);
+    expect(await handler.getSession(get('session', cookieOf(response)))).toMatchObject({
+      signedIn: true,
+      actorId: PERSON,
+      accessToken: `access_${PERSON}_1`,
+    });
+  });
+
   it('keeps the profile active when its refresh gets no answer', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const { handler, cookie } = await signIn();

@@ -1017,6 +1017,89 @@ describe('chat', () => {
   });
 });
 
+describe('a refused access token', () => {
+  const signedIn = async () => {
+    const { cookie, handler } = await verify();
+    calls = [];
+    return { cookie, handler };
+  };
+  const cleared = (response: Response) =>
+    expect(response.headers.get('set-cookie')).toMatch(/^experts_session=; .*Max-Age=0/);
+
+  it('signs the person out once a refresh is refused too', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(refusal(401, 'ACTOR_TOKEN_INVALID'), refusal(401, 'ACTOR_TOKEN_INVALID'));
+    const response = await handler.handler(get('chat/session', cookie));
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ error: { code: 'UNAUTHENTICATED' } });
+    cleared(response);
+    expect(calls.map((call) => [call.url, call.authorization])).toEqual([
+      [expect.stringContaining(`${NATURALI}/sessions?`), ACTOR_TOKEN],
+      [`${NATURALI}/actor-tokens/refresh`, `Bearer ${API_KEY}`],
+    ]);
+  });
+
+  it('keeps the session on the refreshed tokens when the refresh succeeds', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(refusal(401, 'ACTOR_TOKEN_INVALID'), reply(200, signIn(2)));
+    const response = await handler.handler(get('chat/session', cookie));
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ error: { code: 'ACTOR_TOKEN_INVALID' } });
+    const rotated = cookieOf(response);
+    expect(rotated).not.toBe(cookie);
+    expect(await handler.getSession(get('session', rotated))).toMatchObject({
+      signedIn: true,
+      accessToken: 'access_2',
+    });
+  });
+
+  it('refreshes no second time in a request that already refreshed', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { cookie, handler } = await signedIn();
+    vi.setSystemTime(Date.now() + 601 * 1000);
+    replies.push(reply(200, signIn(2)), refusal(401, 'ACTOR_TOKEN_INVALID'));
+    const response = await handler.handler(get('chat/session', cookie));
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ error: { code: 'UNAUTHENTICATED' } });
+    cleared(response);
+    expect(calls.map((call) => call.authorization)).toEqual([`Bearer ${API_KEY}`, 'Bearer access_2']);
+  });
+
+  it('keeps the cookie when naturali does not answer the refresh', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(refusal(401, 'ACTOR_TOKEN_INVALID'), refusal(503, 'SERVICE_UNAVAILABLE'));
+    const response = await handler.handler(get('chat/session', cookie));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ error: { code: 'SESSION_UNAVAILABLE' } });
+    expect(response.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('signs nobody out on a 401 to the project key', async () => {
+    const { cookie } = await signedIn();
+    replies.push(refusal(401, 'UNAUTHENTICATED'));
+    const response = await experts().handler(get('chat/session', cookie));
+    expect(response.status).toBe(502);
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(calls.map((call) => call.authorization)).toEqual([`Bearer ${API_KEY}`]);
+  });
+
+  it('signs in again on the account naturali answers', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(refusal(401, 'ACTOR_TOKEN_INVALID'), refusal(401, 'ACTOR_TOKEN_INVALID'));
+    await handler.handler(get('chat/session', cookie));
+    replies.push(reply(201, signIn(3, { actor_id: 'actor_kept', created: false })));
+    const again = await handler.handler(
+      post('sign-in/verify', { email: 'ana@example.com', code: '482913' }),
+    );
+    expect(await again.json()).toMatchObject({ actor: { id: 'actor_kept' } });
+    expect(await handler.getSession(get('session', cookieOf(again)))).toMatchObject({
+      signedIn: true,
+      actorId: 'actor_kept',
+      accessToken: 'access_3',
+    });
+  });
+});
+
 const playbookRecord = (id: string, overrides: Record<string, unknown> = {}) => ({
   id,
   name: id === 'pbk_entry' ? 'onboarding' : 'month',

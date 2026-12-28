@@ -3,7 +3,7 @@ import { createAccountRoutes, validateAccountProviders, type AccountProvider } f
 import { createAdmits } from './allowedEmails.js';
 import { createCases } from './cases.js';
 import { createServiceRoutes, validateServiceProviders, type ServiceProvider } from './services.js';
-import { createClientFor, type NaturaliFetch } from './client.js';
+import { createClients, type NaturaliFetch } from './client.js';
 import { createChat, type ChatSession, type IdempotencyKey } from './chat.js';
 import { prefixDemands } from './cookie.js';
 import { createCitationNames } from './citations.js';
@@ -156,6 +156,9 @@ const isPersonFacing = (refusal: Refusal): boolean =>
     PERSON_FIELDS.has(refusal.field));
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const unauthenticated = () =>
+  errorResponse({ status: 401, code: 'UNAUTHENTICATED', message: 'Sign in first.' });
 
 const signInUnavailable = () =>
   errorResponse({
@@ -338,7 +341,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   const creditsPath = readCreditsPath(config.credits);
   const welcome = readWelcome(config.credits);
   const profilesMax = validateProfiles(config.profiles);
-  const clientFor = createClientFor(config.fetch);
+  const { clientFor, watchToken } = createClients(config.fetch);
   const naturali = createNaturali({
     apiKey: config.apiKey,
     projectId: config.projectId,
@@ -370,32 +373,31 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
 
   /**
    * Runs `run` as the signed-in actor and carries any refreshed cookie onto its
-   * response; answers `401 UNAUTHENTICATED` when nobody is signed in, and
+   * response; answers `401 UNAUTHENTICATED` when nobody is signed in or
+   * naturali refuses the actor's token and its refresh, and
    * `503 SESSION_UNAVAILABLE` when naturali did not answer a refresh.
    */
   const withActor = async (
     request: Request,
     run: (actor: Actor) => Promise<Response>,
   ): Promise<Response> => {
-    let session: SessionResult;
     try {
-      session = await sessions.getSession(request);
+      const { session, refuse } = await sessions.open(request);
+      if (!session.signedIn) return withCookie(unauthenticated(), session.setCookie);
+      const ran = await watchToken(session.accessToken, () =>
+        run({
+          actorId: session.actorId,
+          accessToken: session.accessToken,
+          personActorId: session.personActorId,
+        }),
+      );
+      if (!ran.refused) return withCookie(ran.value, session.setCookie);
+      const after = await refuse();
+      return withCookie(after.signedIn ? ran.value : unauthenticated(), after.setCookie);
     } catch (error) {
       if (error instanceof SessionUnavailableError) return sessionUnavailable(error);
       throw error;
     }
-    if (!session.signedIn) {
-      return withCookie(
-        errorResponse({ status: 401, code: 'UNAUTHENTICATED', message: 'Sign in first.' }),
-        session.setCookie,
-      );
-    }
-    const response = await run({
-      actorId: session.actorId,
-      accessToken: session.accessToken,
-      personActorId: session.personActorId,
-    });
-    return withCookie(response, session.setCookie);
   };
 
   const profiles = createProfiles({
@@ -514,10 +516,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     if (body instanceof Response) return body;
     const session = await sessions.getSession(request);
     if (!session.signedIn) {
-      return withCookie(
-        errorResponse({ status: 401, code: 'UNAUTHENTICATED', message: 'Sign in first.' }),
-        session.setCookie,
-      );
+      return withCookie(unauthenticated(), session.setCookie);
     }
     const kept = (response: Response) => withCookie(response, session.setCookie);
     // The person's profiles go with them, their own actor last.

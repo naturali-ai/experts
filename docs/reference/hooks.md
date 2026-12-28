@@ -65,7 +65,8 @@ path no page has is `chat`, not `not-found`: your routes render the chat
 `status` stays `loading` while the session route answers
 `503 SESSION_UNAVAILABLE`: the hook reads it again after `Retry-After` until it
 answers, so the form never shows to a person who is still signed in. Any other
-failed first read is `signed-out`.
+failed first read is `signed-out`. Signed in, any `401` from the handler reads
+the session again: gone, `status` is `signed-out` and `onSignedOut` runs.
 
 ## `useChat(options?)`
 

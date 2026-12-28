@@ -179,7 +179,13 @@ export const createSessionStore = (args: {
   };
 
   type Loaded =
-    | { signedIn: true; session: StoredSession; changed: boolean }
+    | {
+        signedIn: true;
+        session: StoredSession;
+        changed: boolean;
+        /** Whose tokens this request refreshed, whose refresh token is then spent. */
+        refreshed: { person: boolean; profile: boolean };
+      }
     | { signedIn: false; setCookie: string | null };
 
   // Person and profile refresh each on their own; a refused profile falls back
@@ -209,11 +215,14 @@ export const createSessionStore = (args: {
     if (person.kind === 'unanswered' || profile?.kind === 'unanswered') {
       throw new SessionUnavailableError(changed ? await sealSession(session) : null);
     }
-    return { signedIn: true, session, changed };
+    const refreshed = {
+      person: person.kind === 'fresh' && person.changed,
+      profile: profile?.kind === 'fresh' && profile.changed,
+    };
+    return { signedIn: true, session, changed, refreshed };
   };
 
-  const getSession = async (request: Request): Promise<SessionResult> => {
-    const loaded = await load(request);
+  const resultOf = async (loaded: Loaded): Promise<SessionResult> => {
     if (!loaded.signedIn) return loaded;
     const { session } = loaded;
     const active = session.profile ?? session;
@@ -226,6 +235,39 @@ export const createSessionStore = (args: {
       accessToken: active.accessToken,
       setCookie: loaded.changed ? await sealSession(session) : null,
     };
+  };
+
+  const getSession = async (request: Request): Promise<SessionResult> => resultOf(await load(request));
+
+  /**
+   * The session, and what to do once naturali answered `401` to its access
+   * token: refresh the active tokens once, unless this request already did. A
+   * refused person is signed out; a refused profile falls back to the person.
+   */
+  const open = async (request: Request) => {
+    const loaded = await load(request);
+    const refuse = async (): Promise<{ signedIn: boolean; setCookie: string }> => {
+      if (!loaded.signedIn) return { signedIn: false, setCookie: clearCookie() };
+      const { session } = loaded;
+      const retried = async (tokens: StoredTokens, spent: boolean): Promise<StoredTokens | null> => {
+        if (spent) return null;
+        const refreshed = await refresh(tokens);
+        if (refreshed.ok) return storedTokens(refreshed.value);
+        if (isRefusedRefresh(refreshed.refusal)) return null;
+        throw new SessionUnavailableError(loaded.changed ? await sealSession(session) : null);
+      };
+      if (session.profile) {
+        const profile = await retried(session.profile, loaded.refreshed.profile);
+        const next: StoredSession = { ...session };
+        delete next.profile;
+        if (profile) next.profile = profile;
+        return { signedIn: true, setCookie: await sealSession(next) };
+      }
+      const person = await retried(session, loaded.refreshed.person);
+      if (!person) return { signedIn: false, setCookie: clearCookie() };
+      return { signedIn: true, setCookie: await sealSession({ ...session, ...person }) };
+    };
+    return { session: await resultOf(loaded), refuse };
   };
 
   /**
@@ -244,5 +286,5 @@ export const createSessionStore = (args: {
     return sealSession(next);
   };
 
-  return { getSession, sessionCookie, selectProfile, clearCookie };
+  return { getSession, open, sessionCookie, selectProfile, clearCookie };
 };
