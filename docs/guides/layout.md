@@ -317,7 +317,8 @@ name, a real link to the page.
 - **What becomes a chip:** a URL on the app's own origin, or a path from its
   root in a Markdown link, that a view's page matches, `parse` included (the
   [view pages](experts-app.md#view-pages) rules). Only views with a `page` can
-  be pointed at. Any other link opens in a new tab.
+  be pointed at. Any other link opens in a new tab. In a `defineApp` file's
+  app the path may leave out the [mount](define-app.md#where-it-is-mounted).
 - **Its name:** a Markdown link's text; for a bare URL, the view's `label`,
   else its `title`.
 - **A plain click** opens the view in the side panel when it has a `panel`,

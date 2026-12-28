@@ -42,6 +42,7 @@ import { SidePanel } from './SidePanel.js';
 import { SignedIn, SignedOut } from './SignedIn.js';
 import { fillSlots } from './slots.js';
 import { SignInPage } from './SignInPage.js';
+import { MountContext } from './ViewLink.js';
 import { ViewPage } from './ViewPage.js';
 import { MessagesContext, useShellText } from './strings.js';
 import { ToastProvider } from './Toast.js';
@@ -306,19 +307,21 @@ export const ExpertsApp = (props: ExpertsAppProps) => {
           sidebars={props.sidebars ?? app?.sidebars}
           buyCreditsUrl={props.buyCreditsUrl ?? app?.buyCreditsUrl}
         >
-          <Page className={className}>
-            <ToastProvider>
-              <Loading />
-              <SignedOut>
-                <parts.SignInPage brand={brand ?? undefined} />
-              </SignedOut>
-              <SignedIn>
-                <CreditsPageContext.Provider value={parts.CreditsPage !== null}>
-                  <SignedInShell parts={parts} brand={brand} />
-                </CreditsPageContext.Provider>
-              </SignedIn>
-            </ToastProvider>
-          </Page>
+          <MountContext.Provider value={props.views ? '/' : mount}>
+            <Page className={className}>
+              <ToastProvider>
+                <Loading />
+                <SignedOut>
+                  <parts.SignInPage brand={brand ?? undefined} />
+                </SignedOut>
+                <SignedIn>
+                  <CreditsPageContext.Provider value={parts.CreditsPage !== null}>
+                    <SignedInShell parts={parts} brand={brand} />
+                  </CreditsPageContext.Provider>
+                </SignedIn>
+              </ToastProvider>
+            </Page>
+          </MountContext.Provider>
         </ExpertsProvider>
       </MessagesContext.Provider>
     </LocaleProvider>

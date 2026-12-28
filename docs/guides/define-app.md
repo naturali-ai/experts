@@ -69,6 +69,11 @@ The note above is then at `/app/notes/:id`.
 
 - **Link with `viewHref` and `openView`**, never with a path written by hand:
   they include the mount.
+- **In the Expert's instructions**, write a view's path as this file does,
+  such as `/notes/<id>`: a [link in an answer](layout.md#view-links) opens the
+  view whether or not it names the mount, so it survives a move of the app. A
+  path that is one of the library's pages stays that page's. Anywhere else,
+  such as an email, a link needs the whole address.
 - **`mount` moves the app's views only.** The library's pages, the chat
   included, are where [`paths`](experts-app.md#paths) says.
 - **The `views` prop** of `<ExpertsApp/>` keeps its paths from the site's root,
