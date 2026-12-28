@@ -151,4 +151,24 @@ in `proxy.ts` to guard a route on the server. `actorId` is the actor the
 person works as and `personActorId` their own; they differ only in another
 [profile](profiles.md).
 
+When naturali does not answer the refresh of an expired access token
+([Sign-in](sign-in.md)), `getSession` throws `SessionUnavailableError` and the
+person stays signed in; send its `setCookie` back when it is set:
+
+```ts
+import { SessionUnavailableError } from '@naturali/experts-ui/server';
+
+try {
+  const session = await experts.getSession(request);
+  // …
+} catch (error) {
+  if (!(error instanceof SessionUnavailableError)) throw error;
+  const headers = new Headers({ 'Retry-After': '5' });
+  if (error.setCookie) headers.append('Set-Cookie', error.setCookie);
+  return new Response(null, { status: 503, headers });
+}
+```
+
+`experts.withActor` answers it as `503 SESSION_UNAVAILABLE` with `Retry-After`.
+
 Every route it serves: [Handler routes](../reference/handler-routes.md).

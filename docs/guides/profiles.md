@@ -34,8 +34,9 @@ export const { GET, POST, PATCH } = experts;
   `actors:ReplaceActorTags` or `actors:UpdateActor` to an actor token.
 - Selecting a profile re-reads its tag, mints an actor token for it under
   the Expert's actor policy, and keeps it in the session cookie beside the
-  person's own. Each is refreshed on its own; a profile whose token no
-  longer refreshes falls back to P.
+  person's own. Each is refreshed on its own; a profile whose refresh token
+  naturali refuses falls back to P, and one whose refresh goes unanswered
+  stays active.
 - Every route acts for the active profile: the chat, the data, `accounts`
   and `services`.
 - The MCP consent page shows a checkbox per profile, the active one ticked,

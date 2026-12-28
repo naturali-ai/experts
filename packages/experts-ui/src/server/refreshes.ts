@@ -1,4 +1,5 @@
 import type { Naturali } from './naturali.js';
+import type { Refusal } from './sdk.js';
 
 type Refreshed = ReturnType<Naturali['refresh']>;
 
@@ -15,6 +16,13 @@ export const MAX_SHARED_REFRESHES = 10_000;
  * here and not in a handler: an app may build its handler again at any time.
  */
 export const sharedRefreshes = new Map<string, SharedRefresh>();
+
+/**
+ * Whether naturali refused the refresh token itself, as opposed to not
+ * answering: no response, a 5xx, a 408 or a 429.
+ */
+export const isRefusedRefresh = (refusal: Refusal): boolean =>
+  refusal.status >= 400 && refusal.status < 500 && refusal.status !== 408 && refusal.status !== 429;
 
 /** What tells one app's sessions from another's. */
 export type RefreshScope = { secret: string; cookieName: string; projectId: string };
@@ -60,5 +68,11 @@ export const shareRefresh = async (args: {
   const entry = { result, keepUntil: now + SHARED_REFRESH_MS };
   sharedRefreshes.set(key, entry);
   forgetLater(key, entry);
+  // An unanswered refresh is not shared past its end, so the next request retries.
+  void result.then((outcome) => {
+    if (!outcome.ok && !isRefusedRefresh(outcome.refusal) && sharedRefreshes.get(key) === entry) {
+      sharedRefreshes.delete(key);
+    }
+  });
   return result;
 };
