@@ -11,6 +11,7 @@ person's refresh token stay on your server.
 | `@naturali/experts-ui/server`     | `createExpertsHandler(config)`, `readLocale`                                                     |
 | `@naturali/experts-ui/react`      | `<ExpertsProvider>`, the hooks, `<ExpertsApp/>`, `defineApp`, its parts, `<SignIn/>`, `<Chat/>`, the catalogs |
 | `@naturali/experts-ui/styles.css` | The default theme                                                                                |
+| `@naturali/experts-ui/browser/*`  | The same app as files for a page without a bundler ([Host apps without a bundler](guides/hosting.md)) |
 
 Three levels, each built only from the one below it:
 
@@ -49,6 +50,8 @@ the handler and renders `<ExpertsApp/>`.
 - [Languages](guides/languages.md): English and Brazilian Portuguese, and your
   own messages.
 - [Theme](guides/theme.md): fonts, colors and corners.
+- [Host apps without a bundler](guides/hosting.md): the files of each release
+  for a browser, the page that loads them and an app's screens built apart.
 
 ## Reference
 

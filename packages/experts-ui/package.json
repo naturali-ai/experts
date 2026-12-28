@@ -25,12 +25,17 @@
       "types": "./dist/react/index.d.ts",
       "default": "./dist/react/index.js"
     },
+    "./browser": {
+      "types": "./dist/boot/contract.d.ts"
+    },
+    "./browser/*": "./dist/browser/*",
     "./styles.css": "./styles.css"
   },
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && node scripts/buildBrowser.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:browser": "pnpm run build && node --test tests/browser/boot.browser.mjs"
   },
   "dependencies": {
     "@naturali/sdk": "^0.492.6",
@@ -54,6 +59,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
     "jsdom": "^31.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
