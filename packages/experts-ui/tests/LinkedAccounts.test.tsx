@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PT_BR } from '../src/react/components/catalog/pt-BR.js';
 import { ExpertsApp } from '../src/react/index.js';
 
 type Route = { status: number; body?: unknown };
@@ -167,7 +168,7 @@ describe('linked accounts', () => {
     window.history.replaceState(null, '', '/accounts?account_error=ACCOUNT_IN_USE');
     routes['GET accounts'] = [accounts([]), accounts([])];
     render(<ExpertsApp locale="pt-BR" />);
-    expect(await screen.findByText('Essa conta já está conectada a outra pessoa.')).toBeTruthy();
+    expect(await screen.findByText('Essa conta já está vinculada a outra pessoa.')).toBeTruthy();
   });
 
   it('puts the AI assistants and the accounts in tabs of one page, each at its path', async () => {
@@ -231,7 +232,7 @@ describe('a chat linked by a code', () => {
   const open = async (locale = 'en') => {
     window.history.replaceState(null, '', '/accounts');
     render(<ExpertsApp locale={locale} />);
-    return screen.findByRole('button', { name: /^(Link|Conectar) / });
+    return screen.findByRole('button', { name: /^(Link|Vincular) / });
   };
 
   const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
@@ -335,4 +336,11 @@ describe('a chat linked by a code', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Unlink' }));
     expect(await screen.findByRole('button', { name: 'Link WhatsApp' })).toBeTruthy();
   });
+});
+
+it('says "vincular" in Portuguese, the word the chat asks for, and never "conectar"', () => {
+  const texts = Object.entries(PT_BR).filter(([key]) => key.startsWith('experts.accounts.'));
+  expect(texts.filter(([, text]) => /conect|conex/i.test(String(text)))).toEqual([]);
+  expect(PT_BR['experts.accounts.link']).toBe('Vincular {provider}');
+  expect(PT_BR['experts.accounts.unlink']).toBe('Desvincular');
 });
