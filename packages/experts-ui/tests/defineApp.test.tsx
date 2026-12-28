@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   defineApp,
   ExpertsApp,
+  MessageContent,
   useExperts,
+  type ExpertsAppProps,
   type ExpertsView,
   type ViewParams,
 } from '../src/react/index.js';
@@ -103,6 +105,64 @@ describe('<ExpertsApp app/>', () => {
     window.history.replaceState(null, '', '/notes/1');
     render(<ExpertsApp app={app} mount="/app" paths={{ chat: '/app' }} />);
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeTruthy();
+  });
+
+  describe('a link an answer writes', () => {
+    const origin = window.location.origin;
+    const at = async (href: string, props: Partial<ExpertsAppProps> = {}) => {
+      const Links = () => (
+        <MessageContent message={{ id: 'm', role: 'assistant', content: `[It](${href}) and [Known](/app/notes/9)` }} />
+      );
+      window.history.replaceState(null, '', '/app');
+      render(
+        <ExpertsApp
+          app={app}
+          mount="/app"
+          paths={{ chat: '/app' }}
+          components={{ SessionActions: Links }}
+          {...props}
+        />,
+      );
+      await waitFor(() => {
+        const known = screen.getAllByRole('link', { name: 'Known' })[0]!;
+        expect(known.className).toBe(props.views ? 'experts-link' : 'experts-view-link');
+      });
+      return screen.getAllByRole('link', { name: 'It' })[0]!;
+    };
+
+    it.each([
+      ['a path from the mount', '/notes/1?tab=a', '/app/notes/1?tab=a'],
+      ['a path from the root', '/app/notes/1', '/app/notes/1'],
+      ['a URL without the mount', `${origin}/notes/1`, '/app/notes/1'],
+    ])('opens the view of %s', async (_name, written, href) => {
+      const link = await at(written);
+      expect(link.getAttribute('href')).toBe(href);
+      expect(link.title).toBe(`${origin}${href}`);
+      await userEvent.click(link);
+      expect(await screen.findByText(`note 1 at ${href}`)).toBeTruthy();
+    });
+
+    it.each(['/other/1', '/app/app/notes/1', 'https://elsewhere.test/notes/1'])(
+      'stays as written at %s, which is no view',
+      async (written) => {
+        const link = await at(written);
+        expect(link.getAttribute('href')).toBe(written);
+        expect(link.className).toBe('experts-link');
+      },
+    );
+
+    it('leaves the path of a page of the library to that page', async () => {
+      const link = await at('/notes', { paths: { chat: '/app', data: '/notes' } });
+      expect(link.getAttribute('href')).toBe('/notes');
+      expect(link.className).toBe('experts-link');
+    });
+
+    it('reads the views prop from the root alone', async () => {
+      const own = [{ ...note, path: '/app/mine/:id' }];
+      const link = await at('/mine/1', { views: own });
+      expect(link.getAttribute('href')).toBe('/mine/1');
+      expect(link.className).toBe('experts-link');
+    });
   });
 
   it('shows the sidebars of the app', async () => {
