@@ -5,6 +5,7 @@ import { createCases } from './cases.js';
 import { createServiceRoutes, validateServiceProviders, type ServiceProvider } from './services.js';
 import { createClientFor, type NaturaliFetch } from './client.js';
 import { createChat, type ChatSession, type IdempotencyKey } from './chat.js';
+import { prefixDemands } from './cookie.js';
 import { createCitationNames } from './citations.js';
 import {
   createCreditRoutes,
@@ -63,7 +64,11 @@ export type ExpertsConfig = {
    * Default `https://api.naturali.ai`, the only audience it accepts them for.
    */
   audience?: string;
-  /** Default `experts_session`. */
+  /**
+   * The session cookie's name, and the start of every other one's. Default
+   * `experts_session`. A `__Host-` name, which needs https and `secureCookie`,
+   * keeps sibling subdomains from setting them.
+   */
   cookieName?: string;
   /** Mark the cookie `Secure`. Default `true`. */
   secureCookie?: boolean;
@@ -323,6 +328,11 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   const audience = config.audience ?? NATURALI_API_AUDIENCE;
   const cookieName = config.cookieName ?? 'experts_session';
   const secureCookie = config.secureCookie ?? true;
+  if (!secureCookie && prefixDemands(cookieName).secure) {
+    throw new Error(
+      'createExpertsHandler: a `cookieName` starting with `__Host-` or `__Secure-` needs `secureCookie`.',
+    );
+  }
   const onSignIn = config.onSignIn ?? (async () => {});
   const onDeleteAccount = config.onDeleteAccount ?? (async () => {});
   const creditsPath = readCreditsPath(config.credits);

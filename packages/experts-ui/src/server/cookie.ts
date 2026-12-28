@@ -14,19 +14,31 @@ export const readCookie = (args: {
   return null;
 };
 
+/**
+ * What browsers demand of a cookie by its name's prefix, whatever its case:
+ * they drop one set, or cleared, any other way.
+ */
+export const prefixDemands = (name: string): { secure: boolean; rootPath: boolean } => ({
+  secure: /^__(host|secure)-/i.test(name),
+  rootPath: /^__host-/i.test(name),
+});
+
+/** Every cookie is written here, so the demands of its prefix always hold. */
 export const serializeCookie = (args: {
   name: string;
   value: string;
   maxAgeSeconds: number;
   secure: boolean;
-  /** Default `/`. */
+  /** Default `/`; a `__Host-` name is always on `/`. */
   path?: string;
-}): string =>
-  [
+}): string => {
+  const demands = prefixDemands(args.name);
+  return [
     `${args.name}=${args.value}`,
-    `Path=${args.path ?? '/'}`,
+    `Path=${demands.rootPath ? '/' : (args.path ?? '/')}`,
     `Max-Age=${Math.max(0, Math.round(args.maxAgeSeconds))}`,
     'HttpOnly',
     'SameSite=Lax',
-    ...(args.secure ? ['Secure'] : []),
+    ...(args.secure || demands.secure ? ['Secure'] : []),
   ].join('; ');
+};
