@@ -2,13 +2,10 @@
 // The handler's answers are the test's own, so it needs no naturali project.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { createRequire } from 'node:module';
 import { after, afterEach, before, beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import next from 'next';
-
-// `require` also finds a Playwright installed for the machine, by NODE_PATH.
-const { chromium } = createRequire(import.meta.url)('playwright');
+import { chromium } from 'playwright';
 
 const PORT = 3457;
 const ORIGIN = `http://127.0.0.1:${PORT}`;

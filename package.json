@@ -11,10 +11,12 @@
     "lint": "oxlint",
     "typecheck": "pnpm --filter @naturali/experts-ui run build && pnpm -r run typecheck",
     "test": "pnpm -r run test",
+    "test:browser": "pnpm -r run test:browser",
     "build": "pnpm -r run build"
   },
   "devDependencies": {
     "oxlint": "^1.99.0",
+    "playwright": "1.63.0",
     "typescript": "~7.1.2"
   }
 }

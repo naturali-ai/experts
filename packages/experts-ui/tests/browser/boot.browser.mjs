@@ -7,10 +7,9 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { after, afterEach, before, beforeEach, test } from 'node:test';
 import { build } from 'esbuild';
+import { chromium } from 'playwright';
 
 const require = createRequire(import.meta.url);
-// `require` also finds a Playwright installed for the machine, by NODE_PATH.
-const { chromium } = require('playwright');
 
 const PORT = 3458;
 const ORIGIN = `http://127.0.0.1:${PORT}`;
