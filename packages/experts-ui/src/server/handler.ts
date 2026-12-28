@@ -4,7 +4,7 @@ import { createAdmits } from './allowedEmails.js';
 import { createCases } from './cases.js';
 import { createServiceRoutes, validateServiceProviders, type ServiceProvider } from './services.js';
 import { createClientFor, type NaturaliFetch } from './client.js';
-import { createChat, type ChatSession } from './chat.js';
+import { createChat, type ChatSession, type IdempotencyKey } from './chat.js';
 import { createCitationNames } from './citations.js';
 import {
   createCreditRoutes,
@@ -242,6 +242,8 @@ const relayChat = (refusal: Refusal): Response =>
 const ROUTE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const SESSION_NAME_MAX = 80;
 const CURSOR_MAX = 512;
+// Visible ASCII, up to naturali's own limit.
+const IDEMPOTENCY_KEY = /^[\x21-\x7e]{1,255}$/;
 
 // The fields the browser reads; the agent and the conversation stay server-side.
 const sessionBody = (session: ChatSession) => ({
@@ -256,6 +258,12 @@ const readSessionName = (body: Record<string, unknown>): string | null => {
   const name = typeof body.name === 'string' ? body.name.replace(/\s+/g, ' ').trim() : '';
   if (!name) return null;
   return name.length > SESSION_NAME_MAX ? `${name.slice(0, SESSION_NAME_MAX - 1)}…` : name;
+};
+
+const readKey = (body: Record<string, unknown>, field: string): IdempotencyKey | Response => {
+  const key = body[field];
+  if (key === undefined || (typeof key === 'string' && IDEMPOTENCY_KEY.test(key))) return key;
+  return invalid(`\`${field}\` must be 1 to 255 visible ASCII characters.`);
 };
 
 const sessionNotFound = () =>
@@ -589,8 +597,10 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       POST: async (request) => {
         const body = await readJson(request);
         if (body instanceof Response) return body;
+        const key = readKey(body, 'idempotency_key');
+        if (key instanceof Response) return key;
         return withChat(request, async (chat, actor) => {
-          const opened = await chat.openSession(actor, readSessionName(body));
+          const opened = await chat.openSession(actor, { name: readSessionName(body), key });
           if (!opened.ok) return relayChat(opened.refusal);
           return json({ status: 201, body: { session: sessionBody(opened.value) } });
         });
@@ -614,12 +624,16 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
         if (body instanceof Response) return body;
         const message = typeof body.message === 'string' ? body.message.trim() : '';
         if (!message) return invalid('Write a message.');
+        const key = readKey(body, 'idempotency_key');
+        if (key instanceof Response) return key;
+        const turnKey = readKey(body, 'turn_idempotency_key');
+        if (turnKey instanceof Response) return turnKey;
         return withChat(request, async (chat, actor) => {
           const session = await chatSession(chat, actor, params.sessionId ?? '');
           if (session instanceof Response) return session;
-          const added = await chat.addMessage(actor, session.id, message);
+          const added = await chat.addMessage(actor, session.id, { text: message, key });
           if (!added.ok) return relayChat(added.refusal);
-          const turn = await chat.generate(actor, session.id);
+          const turn = await chat.generate(actor, session.id, turnKey ?? key);
           if (!turn.ok) return relayChat(turn.refusal);
           return new Response(eventStream(relayTurn(turn.value)), {
             status: 200,

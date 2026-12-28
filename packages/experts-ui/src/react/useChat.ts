@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { OpenSessionBody } from '../shared/chat.js';
 import type { MessageCitation } from '../shared/citations.js';
+import { attemptOf, newIdempotencyKey, saidAt, type Attempt } from './attempt.js';
 import { callExperts, isConnectionFailure, streamExperts, type ExpertsError } from './api.js';
 import { recoverAnswer } from './recoverAnswer.js';
 import type { SessionSummary } from './sessions.js';
@@ -48,7 +50,10 @@ export type UseChat = {
   reply: string | null;
   pending: boolean;
   error: ExpertsError | null;
-  /** Answers `false`, sending nothing, while `pending`. */
+  /**
+   * Answers `false`, sending nothing, while `pending`. The same text sent again
+   * right after a failed send retries it: the message is not stored twice.
+   */
   send: (message: string) => Promise<boolean>;
   newConversation: () => Promise<boolean>;
 };
@@ -81,17 +86,17 @@ const viewOf = (key: string | null, sessionId: string | null): View => ({
   error: null,
 });
 
+const KEY_REUSED = 'IDEMPOTENCY_KEY_REUSED';
+
 const INTERRUPTED: ExpertsError = {
   status: 502,
   code: 'STREAM_INTERRUPTED',
   message: 'The answer stopped before it finished.',
 };
 
-/** Whether `messages` answer `text`, said after the messages in `known`. */
-const answers = (messages: ChatMessage[], text: string, known: ReadonlySet<string>): boolean => {
-  const said = messages.findIndex(
-    (item) => item.role === 'user' && item.content === text && !known.has(item.id),
-  );
+/** Whether `messages` answer the attempt's message. */
+const answers = (messages: ChatMessage[], attempt: Attempt): boolean => {
+  const said = saidAt(messages, attempt);
   return said !== -1 && messages.slice(said + 1).some((item) => item.role === 'assistant');
 };
 
@@ -123,6 +128,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
   const mounted = useRef(true);
   // Aborted once the conversation it stands for leaves the screen.
   const onScreen = useRef<AbortController | null>(null);
+  const unfinished = useRef<Attempt | null>(null);
   const callbacks = useRef(options);
   useEffect(() => {
     callbacks.current = options;
@@ -225,24 +231,40 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
     };
   }, [basePath, key, leave, patch, readHistory, resume]);
 
+  const begin = useCallback((asked: Parameters<typeof attemptOf>[1]): Attempt => {
+    unfinished.current = attemptOf(unfinished.current, asked);
+    return unfinished.current;
+  }, []);
+
+  // Ends the attempt, so doing the same again is a new one, unless `error` leaves
+  // it to be retried. A key naming something else would be refused every time.
+  const finish = useCallback((attempt: Attempt, error: ExpertsError | null) => {
+    if (error && error.code !== KEY_REUSED) return;
+    if (unfinished.current === attempt) unfinished.current = null;
+  }, []);
+
   const open = useCallback(
-    async (at: string | null, name: string | null): Promise<SessionSummary | null> => {
+    async (at: string | null, attempt: Attempt): Promise<SessionSummary | null> => {
       const opened = await callExperts<SessionBody>({
         basePath,
         path: 'chat/sessions',
         method: 'POST',
-        body: name ? { name } : {},
+        body: {
+          ...(attempt.text ? { name: attempt.text } : {}),
+          idempotency_key: attempt.key,
+        } satisfies OpenSessionBody,
       });
       if (!opened.ok || !opened.data.session) {
         const error = opened.ok
           ? { status: 502, code: 'UNKNOWN_ERROR', message: 'No session was opened.' }
           : opened.error;
+        finish(attempt, error);
         patch(at, () => ({ error, pending: false }));
         return null;
       }
       return opened.data.session;
     },
-    [basePath, patch],
+    [basePath, finish, patch],
   );
 
   // A controlled chat moves its view to the session it opened, so the parent
@@ -261,12 +283,14 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
   const newConversation = useCallback(async () => {
     const at = view.key;
     patch(at, () => ({ pending: true, error: null }));
-    const session = await open(at, null);
+    const attempt = begin({ sessionId: view.sessionId, text: null, messages: [] });
+    const session = await open(at, attempt);
     if (!session) return false;
+    finish(attempt, null);
     leave();
     adopt(at, session, { messages: [], reply: null, pending: false, status: 'ready' });
     return true;
-  }, [adopt, leave, open, patch, view.key]);
+  }, [adopt, begin, finish, leave, open, patch, view.key, view.sessionId]);
 
   const send = useCallback(
     async (message: string) => {
@@ -276,28 +300,36 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
       const { signal } = (onScreen.current ??= new AbortController());
       patch(at, () => ({ pending: true, error: null }));
       let id = view.sessionId;
+      const attempt = begin({ sessionId: id, text, messages: view.messages });
       if (!id) {
-        const session = await open(at, text);
+        const session = await open(at, attempt);
         if (!session) return false;
         id = session.id;
+        attempt.sessionId = id;
         at = adopt(at, session, {});
       }
-      patch(at, (current) => ({
-        messages: [
-          ...current.messages,
-          { id: `pending-${Date.now()}`, role: 'user', content: text },
-        ],
-        reply: '',
-      }));
+      patch(at, (current) => {
+        const said = saidAt(current.messages, attempt);
+        return {
+          messages:
+            said === -1
+              ? [...current.messages, { id: `pending-${Date.now()}`, role: 'user', content: text }]
+              : current.messages.slice(0, said + 1),
+          reply: '',
+        };
+      });
       callbacks.current.onTurnStarted?.(id);
-      const known = new Set(view.messages.map((item) => item.id));
       let streamed = '';
       let settled = false;
       let failure: ExpertsError | null = null;
       const result = await streamExperts({
         basePath,
         path: `chat/sessions/${encodeURIComponent(id)}/messages`,
-        body: { message: text },
+        body: {
+          message: text,
+          idempotency_key: attempt.key,
+          turn_idempotency_key: attempt.turnKey,
+        },
         onEvent: (event, data) => {
           if (event === 'text' && typeof data === 'object' && data !== null && 'text' in data) {
             const chunk = typeof data.text === 'string' ? data.text : '';
@@ -324,6 +356,8 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
       let unread: ExpertsError | null = null;
       let abandoned = false;
       if (settled || (result.error && !isConnectionFailure(result.error))) {
+        // A repeat of its key would answer the same failure.
+        if (failure) attempt.turnKey = newIdempotencyKey();
         failure ??= settled ? null : result.error;
         // The stored conversation is the record: it replaces the streamed text
         // once it holds the answer, which may be stored after the stream ends.
@@ -334,7 +368,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
         const sent = id;
         const recovered = await recoverAnswer({
           read: () => readHistory(sent),
-          answered: (body) => answers(body.messages, text, known),
+          answered: (body) => answers(body.messages, attempt),
           started: result.opened,
           signal,
         });
@@ -346,6 +380,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
           failure = recovered.error ?? cut;
         }
       }
+      finish(attempt, failure);
       const answer = streamed;
       const ended = failure ?? unread;
       patch(at, (current) => {
@@ -365,7 +400,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
       callbacks.current.onTurnEnded?.(id);
       return failure === null;
     },
-    [adopt, basePath, open, patch, readHistory, view.key, view.messages, view.pending, view.sessionId],
+    [adopt, basePath, begin, finish, open, patch, readHistory, view.key, view.messages, view.pending, view.sessionId],
   );
 
   const current = view.key === key;

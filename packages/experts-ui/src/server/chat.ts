@@ -23,6 +23,11 @@ export type ChatMessage = MessageText & { citations?: MessageCitation[] };
 /** A message as naturali stores it, its citations' sources by id. */
 export type StoredMessage = MessageText & { citations: StoredCitation[] };
 
+/** What the browser named the request, or `undefined` when it sent no key. */
+export type IdempotencyKey = string | undefined;
+
+const keyed = (key: IdempotencyKey) => (key === undefined ? {} : { idempotency_key: key });
+
 const HISTORY_PAGE_SIZE = 100;
 const SESSIONS_PAGE_SIZE = 50;
 const isStatus = (value: unknown): value is ChatSession['status'] =>
@@ -126,12 +131,20 @@ export const createChat = (args: {
       read: (data) => readPage({ data, read: readSession }),
     });
 
-  const openSession = (actor: { actorId: string; accessToken: string }, name: string | null) =>
+  const openSession = (
+    actor: { actorId: string; accessToken: string },
+    session: { name: string | null; key: IdempotencyKey },
+  ) =>
     call({
       run: () =>
         client(actor.accessToken).sessions.createSession({
           path,
-          body: { agent_id: args.agentId, actor_id: actor.actorId, ...(name ? { name } : {}) },
+          body: {
+            agent_id: args.agentId,
+            actor_id: actor.actorId,
+            ...(session.name ? { name: session.name } : {}),
+            ...keyed(session.key),
+          },
         }),
       read: readSession,
     });
@@ -168,22 +181,26 @@ export const createChat = (args: {
     return { ok: true, value: messages };
   };
 
-  const addMessage = (actor: { accessToken: string }, sessionId: string, message: string) =>
+  const addMessage = (
+    actor: { accessToken: string },
+    sessionId: string,
+    message: { text: string; key: IdempotencyKey },
+  ) =>
     call({
       run: () =>
         client(actor.accessToken).sessions.addSessionMessage({
           path: { ...path, session_id: sessionId },
-          body: { message },
+          body: { message: message.text, ...keyed(message.key) },
         }),
       read: () => true as const,
     });
 
-  const generate = (actor: { accessToken: string }, sessionId: string) =>
+  const generate = (actor: { accessToken: string }, sessionId: string, key: IdempotencyKey) =>
     call({
       run: () =>
         client(actor.accessToken).sessions.generateSessionResponse({
           path: { ...path, session_id: sessionId },
-          body: { stream: true },
+          body: { stream: true, ...keyed(key) },
           parseAs: 'stream',
         }),
       read: (data) => (data instanceof ReadableStream ? (data as ReadableStream<Uint8Array>) : null),

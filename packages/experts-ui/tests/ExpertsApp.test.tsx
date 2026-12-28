@@ -178,7 +178,7 @@ describe('<ExpertsApp/>', () => {
     expect(await screen.findByRole('button', { name: /My client quit/ })).toBeTruthy();
     expect(window.location.search).toBe('?session=sess_new');
     await waitFor(() => expect(routes['GET chat/sessions']).toHaveLength(0));
-    expect(requests.find((r) => r.path === 'chat/sessions' && r.method === 'POST')?.body).toEqual({
+    expect(requests.find((r) => r.path === 'chat/sessions' && r.method === 'POST')?.body).toMatchObject({
       name: 'My client quit',
     });
     expect(called().filter((call) => call === 'GET chat/sessions/sess_new/messages')).toHaveLength(1);
@@ -814,7 +814,7 @@ describe('the data page', () => {
     expect(await screen.findByText('What was the freight?')).toBeTruthy();
     expect(window.location.search).toBe('?session=sess_new');
     const sent = requests.filter((r) => r.path === 'chat/sessions/sess_new/messages' && r.method === 'POST');
-    expect(sent.map((r) => r.body)).toEqual([{ message: 'Let’s continue my Monthly result: 2026-10.' }]);
+    expect(sent.map((r) => r.body)).toMatchObject([{ message: 'Let’s continue my Monthly result: 2026-10.' }]);
   });
 
   it('leaves the data page out when its link is removed', async () => {

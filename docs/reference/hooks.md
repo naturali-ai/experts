@@ -87,6 +87,13 @@ A session opened while its turn runs, such as after a reload, waits the same
 way: `pending` is `true` and `reply` is `''` until the stored answer shows.
 `send` answers `false` and sends nothing while `pending`.
 
+Each `send` and `newConversation` reaches naturali once, however often the
+network repeats its request. After one that failed, doing the same again, before
+anything else, retries it: `newConversation()` goes on with the session it may
+have opened, and `send` of the same text keeps the message already stored,
+follows its turn if one started, and runs a new one if that turn failed. Once a
+send succeeds, the same text is a new message.
+
 ## Data
 
 | Hook                              | Answers                                                         |

@@ -909,6 +909,47 @@ describe('chat', () => {
     expect(calls).toHaveLength(0);
   });
 
+  it('sends the keys on with the session, the message and the turn', async () => {
+    const { cookie, handler } = await signedIn();
+    const bodies = () => calls.filter((call) => call.method === 'POST').map((call) => call.body);
+    replies.push(reply(201, sessionRecord()));
+    await handler.handler(post('chat/sessions', { name: 'Hi', idempotency_key: 'key-1' }, cookie));
+    expect(bodies()).toEqual([
+      { agent_id: AGENT_ID, actor_id: 'actor_ana', name: 'Hi', idempotency_key: 'key-1' },
+    ]);
+    for (const [keys, turnKey] of [
+      [{ idempotency_key: 'key-1' }, 'key-1'],
+      [{ idempotency_key: 'key-1', turn_idempotency_key: 'key-2' }, 'key-2'],
+    ] as const) {
+      calls = [];
+      replies.push(reply(200, sessionRecord()), reply(200, {}), sse(['data: [DONE]\n\n']));
+      await handler.handler(
+        post('chat/sessions/sess_ana/messages', { message: 'Hi', ...keys }, cookie),
+      );
+      expect(bodies()).toEqual([
+        { message: 'Hi', idempotency_key: 'key-1' },
+        { stream: true, idempotency_key: turnKey },
+      ]);
+    }
+  });
+
+  it.each([[''], ['two words'], ['k'.repeat(256)], [1], [null]])(
+    'refuses the key %j without calling naturali',
+    async (key) => {
+      const { cookie, handler } = await signedIn();
+      for (const request of [
+        post('chat/sessions', { idempotency_key: key }, cookie),
+        post('chat/sessions/sess_ana/messages', { message: 'Hi', idempotency_key: key }, cookie),
+        post('chat/sessions/sess_ana/messages', { message: 'Hi', turn_idempotency_key: key }, cookie),
+      ]) {
+        const response = await handler.handler(request);
+        expect(response.status).toBe(400);
+        expect(await response.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED' } });
+      }
+      expect(calls).toHaveLength(0);
+    },
+  );
+
   it('relays naturali’s 404 for a session that is not the person’s', async () => {
     const { cookie, handler } = await signedIn();
     replies.push(refusal(404, 'RESOURCE_NOT_FOUND'));

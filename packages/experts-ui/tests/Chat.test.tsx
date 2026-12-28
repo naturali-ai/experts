@@ -116,7 +116,7 @@ describe('<Chat/>', () => {
       'POST chat/sessions/sess_ana/messages',
       'GET chat/sessions/sess_ana/messages',
     ]);
-    expect(requests[2]?.body).toEqual({ message: 'What next?' });
+    expect(requests[2]?.body).toMatchObject({ message: 'What next?' });
   });
 
   it('keeps the answer on screen while the stored history does not hold it yet', async () => {
