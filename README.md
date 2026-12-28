@@ -40,8 +40,8 @@ pnpm install
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
 cp examples/next/.env.example examples/next/.env.local  # then fill it in
 pnpm --filter experts-example-next dev
-pnpm --filter experts-example-next test:browser  # with Playwright on the machine
-pnpm --filter @naturali/experts-ui test:browser  # the files of dist/browser, too
+pnpm exec playwright install chromium  # once
+pnpm test:browser  # dist/browser and the example, in a browser
 ```
 
 ## License
