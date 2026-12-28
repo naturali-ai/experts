@@ -102,7 +102,10 @@ already the actor's, so they stay as they are
 
 `accounts/{provider}/unlink` releases each address bound to the person's
 actor (an address another actor speaks as is left alone), unlinks the
-identities and deletes the actor's connections through the client. The
+identities and deletes the actor's connections through the client. An actor
+joined into another is the one it was joined into: its addresses are released
+too. When naturali cannot say which actor an address is bound to, the unlink
+is refused with `ACCOUNT_LINK_UNAVAILABLE` and changes nothing. The
 last account of the person's own actor is refused with
 `409 ACCOUNT_SIGN_IN_ONLY`: they sign in with it.
 

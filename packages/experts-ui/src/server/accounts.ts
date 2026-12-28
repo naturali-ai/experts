@@ -127,6 +127,18 @@ export const createAccountRoutes = (args: {
       return accountId ? [{ account_id: accountId, linked_at: identity.createdAt }] : [];
     });
 
+  /**
+   * Whether an address naturali answers bound to `boundId` is bound to the
+   * actor the session holds as `actorId`. A joined actor's id leads to the one
+   * it was joined into, which naturali answers in its place.
+   */
+  const boundTo = async (boundId: string | null, actorId: string): Promise<Outcome<boolean>> => {
+    if (boundId === null) return { ok: true, value: false };
+    if (boundId === actorId) return { ok: true, value: true };
+    const read = await naturali.getActor(actorId);
+    return read.ok ? { ok: true, value: read.value.id === boundId } : read;
+  };
+
   const bindAddress = async (identifier: string, actorId: string): Promise<Outcome<true>> => {
     const found = await naturali.findAddress(identifier);
     if (!found.ok) return found;
@@ -137,7 +149,9 @@ export const createAccountRoutes = (args: {
       if (!created.ok) return created;
       address = created.value;
     }
-    if (address.actorId === actorId) return { ok: true, value: true };
+    const bound = await boundTo(address.actorId, actorId);
+    if (!bound.ok) return bound;
+    if (bound.value) return { ok: true, value: true };
     return naturali.setAddressActor({ addressId: address.id, actorId });
   };
 
@@ -172,7 +186,10 @@ export const createAccountRoutes = (args: {
       const found = await naturali.findAddress(identifier);
       if (!found.ok) return found;
       const { address } = found.value;
-      if (address?.actorId !== actorId) continue;
+      if (!address) continue;
+      const bound = await boundTo(address.actorId, actorId);
+      if (!bound.ok) return bound;
+      if (!bound.value) continue;
       const released = await naturali.setAddressActor({ addressId: address.id, actorId: null });
       if (!released.ok) return released;
     }
