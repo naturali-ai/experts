@@ -6,7 +6,9 @@ Every route `createExpertsHandler` serves, under its `basePath` (default
 
 A route that reads the session answers `503 SESSION_UNAVAILABLE` with
 `Retry-After` when naturali did not answer the refresh of an expired access
-token; the person stays signed in ([Sign-in](../guides/sign-in.md)).
+token; the person stays signed in ([Sign-in](../guides/sign-in.md)). One that
+calls naturali as the person answers `401 UNAUTHENTICATED` and clears the
+cookie when naturali refuses the person's access token and its refresh.
 
 The names and attributes of the cookies are in [Cookies](../guides/handler.md#cookies).
 

@@ -105,6 +105,32 @@ describe('<ExpertsApp/>', () => {
     expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull();
   });
 
+  it('shows sign-in, with no reload, once a call answers 401 and the session is gone', async () => {
+    const onSignedOut = vi.fn();
+    routes['GET session'] = [signedIn, { status: 200, body: { actor: null } }];
+    routes['GET chat/sessions'] = [
+      { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'Sign in first.' } } },
+    ];
+    render(<ExpertsApp onSignedOut={onSignedOut} />);
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy();
+    expect(called().filter((call) => call === 'GET session')).toHaveLength(2);
+    expect(onSignedOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays signed in when a 401 leaves the session in place', async () => {
+    routes['GET session'] = [signedIn, signedIn];
+    routes['GET chat/sessions'] = [
+      { status: 401, body: { error: { code: 'ACTOR_TOKEN_INVALID', message: 'Refused.' } } },
+      { status: 200, body: { sessions: [], next_cursor: null } },
+    ];
+    render(<ExpertsApp />);
+
+    await waitFor(() => expect(called()).toContain('GET session'));
+    await waitFor(() => expect(called().filter((call) => call === 'GET session')).toHaveLength(2));
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull();
+  });
+
   it('opens a session from the list, keeps it in the URL and shows its details', async () => {
     const user = userEvent.setup();
     routes['GET session'] = [signedIn];

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { callExperts, type ExpertsError } from './api.js';
+import { callExperts, onUnauthenticated, type ExpertsError } from './api.js';
 
 export type SignInStatus = 'loading' | 'signed-out' | 'code-sent' | 'signed-in';
 
@@ -82,6 +82,28 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
     setActor(result.data.actor);
     setStatus(result.data.actor ? 'signed-in' : 'signed-out');
   }, [basePath]);
+
+  // A 401 may mean naturali refused the person's token: the session says whether it ended.
+  const signedIn = useRef(false);
+  useEffect(() => {
+    signedIn.current = status === 'signed-in';
+  }, [status]);
+  useEffect(
+    () =>
+      onUnauthenticated(async (from) => {
+        if (from !== basePath || !signedIn.current) return;
+        signedIn.current = false;
+        const result = await callExperts<SessionBody>({ basePath, path: 'session', method: 'GET' });
+        if (!result.ok || result.data.actor) {
+          signedIn.current = true;
+          return;
+        }
+        setActor(null);
+        setStatus('signed-out');
+        callbacks.current.onSignedOut?.();
+      }),
+    [basePath],
+  );
 
   useEffect(() => {
     let active = true;
