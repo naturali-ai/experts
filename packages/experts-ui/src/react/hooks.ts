@@ -70,6 +70,7 @@ export {
   useAccountLinkResult,
   useLinkedAccounts,
   type AccountActionError,
+  type AccountCode,
   type AccountLinkResult,
   type UseLinkedAccounts,
 } from './accounts.js';

@@ -2837,7 +2837,9 @@ describe('linked accounts', () => {
         {
           id: 'discord',
           name: 'Discord',
-          accounts: [{ account_id: '1290', linked_at: '2026-12-18T10:00:00.000Z' }],
+          method: 'oauth',
+          contact: null,
+          accounts: [{ account_id: '1290', name: null, linked_at: '2026-12-18T10:00:00.000Z' }],
           missing_scopes: [],
         },
       ],
@@ -2870,7 +2872,7 @@ describe('linked accounts', () => {
     replies.push(identities('email:ana@example.com'));
     const response = await handler.handler(get('accounts', cookie));
     expect(await response.json()).toEqual({
-      accounts: [{ id: 'discord', name: 'Discord', accounts: [], missing_scopes: [] }],
+      accounts: [{ id: 'discord', name: 'Discord', method: 'oauth', contact: null, accounts: [], missing_scopes: [] }],
     });
     expect(calls).toHaveLength(1);
   });

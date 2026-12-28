@@ -41,7 +41,8 @@
     "@naturali/sdk": "^0.492.6",
     "@ttoss/i18n-core": "^0.10.1",
     "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1"
+    "remark-gfm": "^4.0.1",
+    "uqr": "^0.1.3"
   },
   "peerDependencies": {
     "react": "^19.0.0"

@@ -61,8 +61,8 @@ person connects to the Expert, each tab at its own path:
   Expert's `mcp.tools` serves), and the clients the person connected. There when the Expert declares `mcp`
   ([Connect an AI](https://naturali.ai/experts/docs/connect-an-ai)), or when
   the `Mcp` slot is your own, for an MCP server of your app.
-- **Accounts** (`/accounts`): the person's accounts at other providers, such
-  as Discord, so the Expert's bot talks to them as themselves. There only
+- **Accounts** (`/accounts`): the person's WhatsApp, X, Discord and other
+  accounts, so the Expert's channels talk to them as themselves. There only
   when the handler names `accounts` ([Linked accounts](linked-accounts.md)).
 - **Services** (`/services`): the services the person connects their account
   at, so the Expert's tools reach them as the person. There only when the

@@ -272,6 +272,33 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.accounts.errors.ACCOUNT_LINK_UNAVAILABLE': 'Não foi possível conectar a conta. Tente de novo mais tarde.',
   'experts.accounts.linkFailed': 'Não foi possível abrir a conexão. Tente de novo.',
   'experts.accounts.unlinkFailed': 'Não foi possível desconectar a conta. Tente de novo.',
+  'experts.accounts.linkedAs': 'Conectada como {name}',
+  'experts.accounts.unlinkErases':
+    'Desconectar apaga o que foi dito nessa conversa. Os seus casos continuam aqui.',
+  'experts.accounts.gettingCode': 'Pedindo um código…',
+  'experts.accounts.openChat': 'Abrir {provider}',
+  'experts.accounts.openChatSteps':
+    'Abra o {provider} e envie a mensagem que já está escrita. Depois responda SIM na conversa.',
+  'experts.accounts.scan': 'Para usar o celular, aponte a câmera dele para este código.',
+  'experts.accounts.qrCode': 'Código QR que abre {provider}',
+  'experts.accounts.sendCodeTo':
+    'Envie este código em uma mensagem direta para {contact} no {provider}. Depois responda SIM na conversa.',
+  'experts.accounts.sendCode':
+    'Envie este código para nós em uma mensagem direta no {provider}. Depois responda SIM na conversa.',
+  'experts.accounts.codeLabel': 'Código',
+  'experts.accounts.copy': 'Copiar',
+  'experts.accounts.copied': 'Copiado',
+  'experts.accounts.codeErases':
+    'Quando você responder SIM, o que foi dito antes nessa conversa é apagado. Se ela tiver casos, a conversa pergunta se você quer trazê-los para esta conta.',
+  'experts.accounts.codePrivate':
+    'Não compartilhe este código: ele conecta à sua conta a conversa de onde for enviado.',
+  'experts.accounts.waiting': 'Esperando a sua resposta na conversa…',
+  'experts.accounts.codeExpired':
+    'Este código expirou. Se você já enviou, responda na conversa. Se não, peça outro.',
+  'experts.accounts.newCode': 'Pedir outro código',
+  'experts.accounts.cancel': 'Cancelar',
+  'experts.accounts.codeFailed': 'Não foi possível pedir um código. Tente de novo mais tarde.',
+  'experts.accounts.codeLimit': 'Você pediu códigos demais hoje. Tente de novo amanhã.',
   'experts.accounts.signInOnly': 'Você entra com esta conta, então ela não pode ser desconectada.',
   'experts.deleteAccount.link': 'Excluir conta',
   'experts.deleteAccount.title': 'Excluir sua conta',

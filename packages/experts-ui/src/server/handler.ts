@@ -1,5 +1,6 @@
 import { EMAIL_NOT_ALLOWED, PERSON_FACING_SIGN_IN_CODES } from '../shared/signInCodes.js';
 import { createAccountRoutes, validateAccountProviders, type AccountProvider } from './accounts.js';
+import { createChannelCodes } from './channelCodes.js';
 import { createAdmits } from './allowedEmails.js';
 import { createCases } from './cases.js';
 import { createServiceRoutes, validateServiceProviders, type ServiceProvider } from './services.js';
@@ -91,9 +92,9 @@ export type ExpertsConfig = {
    */
   onSignIn?: (event: SignInEvent) => Promise<void>;
   /**
-   * Accounts at other providers a signed-in person links to their actor, such
-   * as Discord, so the channel addresses of the account (a DM with the
-   * Expert's bot) speak as them. Default: none.
+   * Accounts a signed-in person links to their actor, so their chats with the
+   * Expert's channels speak as them: by OAuth at a provider, such as Discord,
+   * or by a code sent from the chat, such as WhatsApp and X. Default: none.
    */
   accounts?: AccountProvider[];
   /**
@@ -661,6 +662,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   const accounts = createAccountRoutes({
     providers: accountProviders,
     naturali,
+    requestCode: createChannelCodes({ projectId: config.projectId, clientFor }),
     secret: config.sessionSecret,
     cookieName,
     secureCookie,

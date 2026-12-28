@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   ACCOUNT_LINK_ERRORS,
+  type AccountCodeView,
   type AccountLinkError,
   type AccountProviderView,
 } from '../shared/accounts.js';
 import { callExperts, type ExpertsError } from './api.js';
 import { useExperts } from './ExpertsProvider.js';
+import { useLocale } from './locale.js';
 import type { ReadStatus } from './data.js';
 
 export type UseLinkedAccounts = {
@@ -23,11 +25,33 @@ export type UseLinkedAccounts = {
   unlink: (providerId: string) => Promise<boolean>;
   /** The provider being unlinked. */
   unlinking: string | null;
-  /** Which of `link` and `unlink` failed last, and why. */
+  /**
+   * Asks for a code that links the chat it is sent from, for a provider whose
+   * `method` is `chat`. Until `code` closes, the list is read again to see the
+   * chat linked.
+   */
+  requestCode: (providerId: string) => Promise<boolean>;
+  /** The provider a code is being asked for. */
+  requestingCode: string | null;
+  /** The last code; `null` once its chat is linked or `closeCode` is called. */
+  code: AccountCode | null;
+  closeCode: () => void;
+  /** The provider whose chat was linked by the last code. */
+  chatLinked: string | null;
+  /** Which of `link`, `requestCode` and `unlink` failed last, and why. */
   actionError: AccountActionError | null;
 };
 
-export type AccountActionError = { action: 'link' | 'unlink'; error: ExpertsError };
+export type AccountCode = {
+  providerId: string;
+  code: string;
+  /** Opens the chat with the code written, to send; `null` where the channel has no such link. */
+  url: string | null;
+  /** Whether it is too late to send the code. One already sent may still link its chat. */
+  expired: boolean;
+};
+
+export type AccountActionError = { action: 'link' | 'code' | 'unlink'; error: ExpertsError };
 
 type Read = {
   actorId: string;
@@ -35,6 +59,23 @@ type Read = {
   providers: AccountProviderView[];
   error: ExpertsError | null;
 };
+
+type HeldCode = AccountCode & {
+  actorId: string;
+  /** When the code stops working, by this browser's clock. */
+  deadline: number;
+  /** The accounts linked when it was asked for: another one is the code's. */
+  before: string[];
+};
+
+const POLL_MS = 5_000;
+// A code sent just in time leaves the chat's question open as long again.
+const ANSWER_MS = 10 * 60_000;
+
+const linkedIds = (providers: AccountProviderView[], providerId: string): string[] =>
+  providers
+    .filter((provider) => provider.id === providerId)
+    .flatMap((provider) => provider.accounts.map((account) => account.account_id));
 
 const LINKED = 'account_linked';
 const ERROR = 'account_error';
@@ -50,11 +91,15 @@ const currentPage = () => {
 /** The accounts the signed-in person linked at other providers, and linking more. */
 export const useLinkedAccounts = (): UseLinkedAccounts => {
   const { basePath, auth } = useExperts();
+  const { locale } = useLocale();
   const actorId = auth.status === 'signed-in' ? (auth.actor?.id ?? null) : null;
   const [read, setRead] = useState<Read | null>(null);
   const [version, setVersion] = useState(0);
   const [linking, setLinking] = useState<string | null>(null);
   const [unlinking, setUnlinking] = useState<string | null>(null);
+  const [requestingCode, setRequestingCode] = useState<string | null>(null);
+  const [held, setHeld] = useState<HeldCode | null>(null);
+  const [chatLinked, setChatLinked] = useState<string | null>(null);
   const [actionError, setActionError] = useState<AccountActionError | null>(null);
 
   useEffect(() => {
@@ -82,6 +127,81 @@ export const useLinkedAccounts = (): UseLinkedAccounts => {
     };
   }, [actorId, basePath, version]);
 
+  const code = held && held.actorId === actorId ? held : null;
+  useEffect(() => {
+    if (!code) return;
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = async () => {
+      if (!code.expired && Date.now() >= code.deadline) {
+        setHeld({ ...code, expired: true });
+        return;
+      }
+      if (Date.now() >= code.deadline + ANSWER_MS) return;
+      if (!document.hidden) {
+        const result = await callExperts<{ accounts: AccountProviderView[] }>({
+          basePath,
+          path: 'accounts',
+          method: 'GET',
+        });
+        if (!live) return;
+        // A failed read says nothing: the next one may answer.
+        if (result.ok) {
+          const providers = result.data.accounts;
+          setRead({ actorId: code.actorId, status: 'ready', providers, error: null });
+          if (linkedIds(providers, code.providerId).some((id) => !code.before.includes(id))) {
+            setHeld(null);
+            setChatLinked(code.providerId);
+            return;
+          }
+        }
+      }
+      wait();
+    };
+    const wait = () => {
+      const left = code.expired ? POLL_MS : Math.min(POLL_MS, code.deadline - Date.now());
+      timer = setTimeout(() => void check(), Math.max(0, left));
+    };
+    wait();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [basePath, code]);
+
+  const requestCode = useCallback(
+    async (providerId: string) => {
+      if (!actorId) return false;
+      setRequestingCode(providerId);
+      setActionError(null);
+      setChatLinked(null);
+      const result = await callExperts<AccountCodeView>({
+        basePath,
+        path: `accounts/${encodeURIComponent(providerId)}/code`,
+        method: 'POST',
+        body: { language: locale },
+      });
+      setRequestingCode(null);
+      if (!result.ok) {
+        setActionError({ action: 'code', error: result.error });
+        return false;
+      }
+      setHeld({
+        actorId,
+        providerId,
+        code: result.data.code,
+        url: result.data.url,
+        expired: false,
+        deadline: Date.now() + result.data.expires_in * 1000,
+        before: linkedIds(read?.providers ?? [], providerId),
+      });
+      return true;
+    },
+    [actorId, basePath, locale, read],
+  );
+
+  const closeCode = useCallback(() => setHeld(null), []);
+
   const link = useCallback(
     async (providerId: string) => {
       setLinking(providerId);
@@ -107,6 +227,7 @@ export const useLinkedAccounts = (): UseLinkedAccounts => {
     async (providerId: string) => {
       setUnlinking(providerId);
       setActionError(null);
+      setChatLinked(null);
       const result = await callExperts<void>({
         basePath,
         path: `accounts/${encodeURIComponent(providerId)}/unlink`,
@@ -132,6 +253,16 @@ export const useLinkedAccounts = (): UseLinkedAccounts => {
     linking,
     unlink,
     unlinking,
+    requestCode,
+    requestingCode,
+    code: code && {
+      providerId: code.providerId,
+      code: code.code,
+      url: code.url,
+      expired: code.expired,
+    },
+    closeCode,
+    chatLinked,
     actionError,
   };
 };

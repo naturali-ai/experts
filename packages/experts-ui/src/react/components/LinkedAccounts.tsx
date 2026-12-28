@@ -1,6 +1,14 @@
 'use client';
 
-import { useAccountLinkResult, useLinkedAccounts, type AccountProviderView } from '../hooks.js';
+import {
+  useAccountLinkResult,
+  useLinkedAccounts,
+  type AccountActionError,
+  type AccountCode,
+  type AccountProviderView,
+} from '../hooks.js';
+import { CODE_LIMIT } from '../../shared/accounts.js';
+import { ChatCode } from './ChatCode.js';
 import type { LinkedAccountsMessages } from './messages.js';
 import { PageSection } from './PageLayout.js';
 import { useLinkedAccountsText } from './strings.js';
@@ -16,16 +24,21 @@ const Provider = (props: {
   provider: AccountProviderView;
   text: LinkedAccountsMessages;
   linking: boolean;
+  /** The code open for this provider's chat. */
+  code: AccountCode | null;
   unlinking: boolean;
   onLink: () => void;
+  onCancelCode: () => void;
   onUnlink: () => void;
 }) => {
   const { provider, text } = props;
   const linked = provider.accounts.length > 0;
-  const dates = provider.accounts.flatMap((account) =>
-    account.linked_at ? [text.linkedOn(text.formatDate(account.linked_at))] : [],
-  );
-  const details = linked ? (dates.length ? dates.join(' · ') : text.linked) : text.notLinked;
+  const chat = provider.method === 'chat';
+  const known = provider.accounts.flatMap((account) => {
+    if (chat) return [text.linkedAs(account.name ?? account.account_id)];
+    return account.linked_at ? [text.linkedOn(text.formatDate(account.linked_at))] : [];
+  });
+  const details = linked ? (known.length ? known.join(' · ') : text.linked) : text.notLinked;
   const reconnect = linked && provider.missing_scopes.length > 0;
   return (
     <li className="experts-accounts__provider">
@@ -35,8 +48,18 @@ const Provider = (props: {
         {reconnect ? (
           <p className="experts-data__notice">{text.needsReconnect(provider.name)}</p>
         ) : null}
+        {chat && linked ? <p className="experts-data__intro">{text.unlinkErases}</p> : null}
       </div>
-      {linked ? (
+      {props.code ? (
+        <ChatCode
+          provider={provider}
+          code={props.code}
+          text={text}
+          requesting={props.linking}
+          onNewCode={props.onLink}
+          onCancel={props.onCancelCode}
+        />
+      ) : linked ? (
         <div className="experts-accounts__actions">
           {reconnect ? (
             <button
@@ -64,35 +87,38 @@ const Provider = (props: {
           disabled={props.linking}
           onClick={props.onLink}
         >
-          {props.linking ? text.linking : text.link(provider.name)}
+          {!props.linking
+            ? text.link(provider.name)
+            : chat
+              ? text.gettingCode
+              : text.linking}
         </button>
       )}
     </li>
   );
 };
 
+const actionErrorText = (failed: AccountActionError, text: LinkedAccountsMessages): string => {
+  if (failed.error.code === 'ACCOUNT_SIGN_IN_ONLY') return text.signInOnly;
+  if (failed.error.code === CODE_LIMIT) return text.codeLimit;
+  if (failed.action === 'code') return text.codeFailed;
+  return failed.action === 'link' ? text.linkFailed : text.unlinkFailed;
+};
+
 /**
- * The "Connections" tab of the accounts the person linked at other providers,
- * such as Discord: linking one sends the browser to the provider and back
- * here.
+ * The "Connections" tab of the accounts the person linked: at a provider,
+ * such as Discord, which the browser goes to and comes back from; or a chat,
+ * such as WhatsApp, by a code sent from it.
  */
 export const LinkedAccounts = (props: LinkedAccountsProps) => {
   const read = useLinkedAccounts();
   const result = useAccountLinkResult();
   const text = useLinkedAccountsText(props.messages);
   const className = ['experts-accounts', props.className].filter(Boolean).join(' ');
+  const linkedId = read.chatLinked ?? (result && 'linked' in result ? result.linked : null);
   const linkedName =
-    result && 'linked' in result
-      ? (read.providers.find((provider) => provider.id === result.linked)?.name ?? result.linked)
-      : null;
-  const failed = read.actionError;
-  const actionError = !failed
-    ? null
-    : failed.error.code === 'ACCOUNT_SIGN_IN_ONLY'
-      ? text.signInOnly
-      : failed.action === 'link'
-        ? text.linkFailed
-        : text.unlinkFailed;
+    linkedId && (read.providers.find((provider) => provider.id === linkedId)?.name ?? linkedId);
+  const actionError = read.actionError && actionErrorText(read.actionError, text);
   return (
     <div className={className} role={props.label ? 'tabpanel' : undefined} aria-label={props.label}>
       <p className="experts-data__intro">{text.intro}</p>
@@ -128,9 +154,13 @@ export const LinkedAccounts = (props: LinkedAccountsProps) => {
                 key={provider.id}
                 provider={provider}
                 text={text}
-                linking={read.linking === provider.id}
+                linking={read.linking === provider.id || read.requestingCode === provider.id}
+                code={read.code?.providerId === provider.id ? read.code : null}
                 unlinking={read.unlinking === provider.id}
-                onLink={() => void read.link(provider.id)}
+                onLink={() =>
+                  void (provider.method === 'chat' ? read.requestCode : read.link)(provider.id)
+                }
+                onCancelCode={read.closeCode}
                 onUnlink={() => void read.unlink(provider.id)}
               />
             ))}

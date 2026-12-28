@@ -7,7 +7,7 @@ export {
 } from './handler.js';
 export type { NaturaliFetch } from './client.js';
 export type { CreditsConfig } from './credits.js';
-export type { AccountProvider } from './accounts.js';
+export type { AccountProvider, ChatAccountProvider, OauthAccountProvider } from './accounts.js';
 export type { ServiceProvider } from './services.js';
 export { SessionUnavailableError, type SessionResult } from './session.js';
 export type { SignInEvent, SignInProvider } from './oauthSignIn.js';

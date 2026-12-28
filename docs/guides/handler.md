@@ -26,7 +26,7 @@ export const { GET, POST } = experts;
 | `signIn`        | The sign-in methods and who may use them ([Sign-in](sign-in.md)) |
 | `onSignIn`      | Runs after every sign-in, before the cookie is set          |
 | `onDeleteAccount` | Runs when a person deletes their account, before naturali deletes it ([below](#deleting-an-account)) |
-| `accounts`      | Accounts a person links at other providers ([Linked accounts](linked-accounts.md)) |
+| `accounts`      | Accounts a person links, by OAuth or by a code from the chat ([Linked accounts](linked-accounts.md)) |
 | `services`      | Services a person connects their account at ([Connected services](connected-services.md)) |
 | `credits`       | The [welcome credits](credits.md#welcome-credits) and where the app [sells credits](credits.md#selling-credits) |
 | `profiles`    | Several actors a person works as, one at a time ([Profiles](profiles.md)) |

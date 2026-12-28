@@ -173,12 +173,18 @@ It also answers what a screen for the case needs:
 
 | Hook                     | Answers                                                                                       |
 | ------------------------ | --------------------------------------------------------------------------------------------- |
-| `useLinkedAccounts()`    | `{ status, providers, link(id), linking, unlink(id), unlinking, actionError, error }`         |
+| `useLinkedAccounts()`    | `{ status, providers, link(id), linking, requestCode(id), requestingCode, code, closeCode(), chatLinked, unlink(id), unlinking, actionError, error }` |
 | `useAccountLinkResult()` | `{ linked }`, `{ error }` or `null`: the last link's outcome, read once and taken off the URL |
 
 `providers` is empty when the handler offers none. `link` sends the browser to
 the provider, which returns it to the page it started on; on a provider with
 `missing_scopes`, it reconnects the linked account.
+
+`link` is for a provider whose `method` is `oauth`, `requestCode` for one whose
+`method` is `chat`. `code` is `{ providerId, code, url, expired }`: show `url`
+as a link, or `code` where `url` is `null`. While it is open the hook reads the
+list again until the chat is linked, which clears `code` and names the provider
+in `chatLinked`. `closeCode()` stops looking; it does not end the code.
 
 ## Connected services
 
