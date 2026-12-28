@@ -388,6 +388,7 @@ describe('profiles', () => {
     expect(run).toHaveBeenCalledWith({
       actorId: BRAND,
       accessToken: `access_${BRAND}_1`,
+      groupId: null,
       personActorId: PERSON,
     });
     const session = await handler.handler(get('session', selected));

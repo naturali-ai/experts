@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { GroupView } from '../shared/groups.js';
 import { callExperts, onUnauthenticated, type ExpertsError } from './api.js';
 
 export type SignInStatus = 'loading' | 'signed-out' | 'code-sent' | 'signed-in';
@@ -11,6 +12,8 @@ export type SignedInActor = {
   email: string | null;
   /** How the provider they signed in with names them, such as `@ana`; else `null`. */
   name: string | null;
+  /** The group they act in; absent when they act on their own. */
+  group?: GroupView;
 };
 
 export type SignInProviderOption = { id: string; name: string };
@@ -41,7 +44,7 @@ export type UseSignIn = {
   signOut: () => Promise<void>;
   /** Deletes the person's account and everything that belongs to it, then signs them out. */
   deleteAccount: () => Promise<boolean>;
-  /** Reads the session again, such as after another profile was selected. */
+  /** Reads the session again, such as after another profile or group was selected. */
   reload: () => Promise<void>;
 };
 

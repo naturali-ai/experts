@@ -16,13 +16,14 @@ Everything `<ExpertsProvider>` holds; throws outside it
 | `sessions`                              | Their open sessions (`UseSessions`)                                                           |
 | `sessionId`, `session`                  | The open session; `null` is a new conversation                                                |
 | `selectSession(id)`                     | Opens a session, or a new conversation with `null`                                            |
-| `page`                                  | `chat`, `data` (`playbookId`, `caseId`), `mcp`, `accounts`, `services`, `credits`, `delete-account`, `view` (`viewId`, `params`), `not-found` or `consent` (`requestId`), by the URL ([paths](../guides/experts-app.md#paths)) |
-| `paths`                                 | Where each page lives: `{ chat, data, mcp, accounts, services, credits, deleteAccount }`               |
+| `page`                                  | `chat`, `data` (`playbookId`, `caseId`), `mcp`, `accounts`, `services`, `credits`, `group-members`, `delete-account`, `view` (`viewId`, `params`), `not-found` or `consent` (`requestId`), by the URL ([paths](../guides/experts-app.md#paths)) |
+| `paths`                                 | Where each page lives: `{ chat, data, mcp, accounts, services, credits, groupMembers, deleteAccount }`               |
 | `openData(target?)`                     | Shows the person's data: one case, or every playbook                                          |
 | `openMcp()`                             | Shows how to connect an AI client                                                             |
 | `openAccounts()`                        | Shows the accounts the person linked                                                          |
 | `openServices()`                        | Shows the services the person connected                                                       |
 | `openCredits()`                         | Shows the person's credits and the packages on sale                                           |
+| `openGroupMembers()`                    | Shows the members of the group the person acts in                                             |
 | `openDeleteAccount()`                   | Shows the page confirming the account's deletion                                              |
 | `ask(message)`                          | Opens a new conversation whose first message the chat sends                                   |
 | `query`, `setQuery`                     | The session search                                                                            |
@@ -203,6 +204,23 @@ session act for another profile, then reads it again: every hook keyed on
 the previous one is closed. `create` answers the new profile without
 selecting it ([Profiles](../guides/profiles.md)).
 
+## Groups
+
+| Hook | Answers |
+| ---- | ------- |
+| `useGroups()` | `{ status, enabled, groups, active, select(id \| null), pending, error, selectError }` |
+| `useGroupMembers()` | `{ status, group, role, members, hasMore, loadMore(), add({ email, role }), setRole(actorId, role), remove(actorId), leave(), pending, error, actionError }` |
+
+`enabled` is `false` when the handler serves no groups. `select` acts in a group,
+or in none with `null`, and closes the open session or case. The active group is
+also `auth.actor.group`; it is absent when the person acts on their own, so key
+what depends on it by both ids.
+
+`useGroupMembers()` reads the active group's; `group` is `null` without one.
+`add` answers `{ notified }`, or `null` when it failed. `actionError` is
+`{ action, error }`, `action` being `add`, `role`, `remove` or `leave`
+([Groups](../guides/groups.md)).
+
 ## Credits
 
 | Hook           | Answers                                          |
@@ -215,7 +233,7 @@ selecting it ([Profiles](../guides/profiles.md)).
 
 `enabled` is `false` when the Expert names no credits ledger. `credits` is
 `{ balance, min_balance, frozen }`, or `null` when the actor reaches no
-account. It reads again after each chat turn (`turns`) and profile switch
+account. It reads again after each chat turn (`turns`) and profile or group switch
 ([Credits](../guides/credits.md)).
 
 `packages` are what the project sells, each

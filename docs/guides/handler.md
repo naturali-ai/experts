@@ -31,6 +31,8 @@ export const { GET, POST } = experts;
 | `credits`       | The [welcome credits](credits.md#welcome-credits) and where the app [sells credits](credits.md#selling-credits) |
 | `profiles`    | Several actors a person works as, one at a time ([Profiles](profiles.md)) |
 | `onProfileCreated` | Runs after a profile's actor is created ([Profiles](profiles.md#hooks-and-session)) |
+| `groups`        | Whether a person acts in the project's actor groups; default `false` ([Groups](groups.md)) |
+| `onGroupMemberAdded` | Runs after an admin adds a member, to send your notice ([Groups](groups.md#adding-someone)) |
 | `basePath`      | Where it is mounted; default `/api/experts`                 |
 | `publicUrl`     | The origin people reach the app at; default `request.url`'s |
 | `audience`      | The access token's `aud`; default `https://api.naturali.ai` |
@@ -70,6 +72,8 @@ minute.
 | Linking accounts and binding their addresses             | The project key           |
 | Connecting and disconnecting services                    | The project key           |
 | Creating, renaming and selecting profiles              | The project key           |
+| Listing and selecting groups, reading and changing their members | The project key   |
+| A group's credits                                        | The project key           |
 | Why a case is paused, and continuing one stopped for lack of credits | The project key |
 | The chat, the person's cases and decisions, MCP consent  | The person's access token |
 | The person's credits                                     | The person's access token |
@@ -147,7 +151,8 @@ must allow the actor policy. With `accounts`, it needs those of
 Expert with credits, those of [Credits](credits.md#the-keys-permissions); with
 `services`, those of
 [Connected services](connected-services.md#the-keys-permissions); with
-`profiles`, those of [Profiles](profiles.md#the-keys-permissions).
+`profiles`, those of [Profiles](profiles.md#the-keys-permissions); with
+`groups`, those of [Groups](groups.md#the-keys-permissions).
 
 ## Deleting an account
 
@@ -178,7 +183,7 @@ const experts = createExpertsHandler({
 `experts.getSession(request)` answers the signed-in person, or none; call it
 in `proxy.ts` to guard a route on the server. `actorId` is the actor the
 person works as and `personActorId` their own; they differ only in another
-[profile](profiles.md).
+[profile](profiles.md). `group` is the [group](groups.md) they act in, or `null`.
 
 When naturali does not answer the refresh of an expired access token
 ([Sign-in](sign-in.md)), `getSession` throws `SessionUnavailableError` and the

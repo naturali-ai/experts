@@ -23,6 +23,7 @@ const PAGES = {
   accounts: '/accounts',
   services: '/services',
   credits: '/credits',
+  groupMembers: '/group-members',
   deleteAccount: '/delete-account',
 };
 

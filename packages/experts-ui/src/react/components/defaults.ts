@@ -14,6 +14,7 @@ import {
   signInErrors,
   signInText,
   profilesText,
+  groupsText,
 } from './text.js';
 
 const en = catalogFor('en');
@@ -32,4 +33,5 @@ export const DEFAULT_LINKED_ACCOUNTS_MESSAGES = linkedAccountsText(en);
 export const DEFAULT_CONNECTED_SERVICES_MESSAGES = connectedServicesText(en);
 export const DEFAULT_CONNECTIONS_MESSAGES = connectionsText(en);
 export const DEFAULT_PROFILES_MESSAGES = profilesText(en);
+export const DEFAULT_GROUPS_MESSAGES = groupsText(en);
 export const DEFAULT_CREDITS_MESSAGES = creditsText(en);

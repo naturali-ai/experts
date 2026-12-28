@@ -39,7 +39,12 @@ export const AccountMenu = (props: AccountMenuProps) => {
         <span className="experts-account__avatar" aria-hidden="true">
           {label.replace(/^@/, '').charAt(0)}
         </span>
-        <span className="experts-account__name">{label}</span>
+        <span className="experts-account__name">
+          {label}
+          {auth.actor?.group ? (
+            <span className="experts-account__group">{auth.actor.group.name}</span>
+          ) : null}
+        </span>
         <ChevronIcon />
       </summary>
       <div className="experts-menu" role="menu">

@@ -19,6 +19,8 @@ export const CreditHistory = (props: CreditHistoryProps) => {
   const { status, enabled, rows, hasMore, loadMore, pending, error } = useCreditHistory();
   const text = useCreditsText(props.messages);
   if (status === 'ready' && !enabled) return null;
+  // A group's history is its admins'.
+  if (error?.code === 'GROUP_ADMIN_REQUIRED') return null;
   const className = ['experts-credit-history', props.className].filter(Boolean).join(' ');
   return (
     <PageSection title={text.historyTitle} className={className}>

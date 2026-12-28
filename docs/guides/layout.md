@@ -127,19 +127,20 @@ What the person has left to spend, when the handler serves
 The person and their settings, at the bottom of the sidebar. The menu opens
 upwards.
 
-- **Default:** the person's email, then `ProfileMenu`, `ConnectionsLink`,
+- **Default:** the person's email, then `ProfileMenu`, `GroupMenu`, `ConnectionsLink`,
   `LocaleMenu`, `DeleteAccountLink` and "Sign out".
 - **Use it** to add a setting. A replacement receives `children` (the
-  `ProfileMenu`, `ConnectionsLink`, `LocaleMenu` and `DeleteAccountLink` parts) and should render
+  `ProfileMenu`, `GroupMenu`, `ConnectionsLink`, `LocaleMenu` and `DeleteAccountLink` parts) and should render
   them; items in the
   default take the `experts-menu__item` class.
 - **`null`** leaves the menu out, and with it signing out.
 
-Four slots live inside it:
+Five slots live inside it:
 
 | Slot                | Default                                                       | `null`                       |
 | ------------------- | ------------------------------------------------------------- | ---------------------------- |
 | `ProfileMenu`     | The profile switch, when the handler serves [profiles](profiles.md) | Leaves it out |
+| `GroupMenu`         | The group switch and "Members", for a person in a [group](groups.md) | Leaves it out |
 | `ConnectionsLink`   | "Connections", when the Expert declares `mcp` or the handler names `accounts` or `services` | Leaves the page out |
 | `LocaleMenu`        | The language switch                                           | Leaves it out                |
 | `DeleteAccountLink` | "Delete account" (`/delete-account`)                          | Leaves account deletion out  |
@@ -562,6 +563,7 @@ pages.
 | `CreditsPage`   | The balance and the packages on sale (`/credits`) | Leaves the page out, and the links to it |
 | `CreditPackages` | The packages on that page, each with its "Buy" button | Leaves them out     |
 | `CreditHistory` | The purchases, refunds, welcome credits and usage on that page | Leaves them out |
+| `GroupMembers`  | The members of the active [group](groups.md) (`/group-members`) | Leaves the page out, and the link to it |
 | `DeleteAccount` | Confirming the account's deletion (`/delete-account`) | Use `DeleteAccountLink: null` |
 | `NotFound`      | A path no page has, with a link back to the chat | Required                      |
 

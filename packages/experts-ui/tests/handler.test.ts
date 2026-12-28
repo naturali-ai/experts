@@ -360,6 +360,7 @@ describe('createExpertsHandler', () => {
       signedIn: true,
       actorId: 'actor_ana',
       personActorId: 'actor_ana',
+      group: null,
       email: 'ana@example.com',
       name: null,
       accessToken: 'access_1',
@@ -498,6 +499,7 @@ describe('createExpertsHandler', () => {
       actorId: 'actor_ana',
       accessToken: 'access_1',
       personActorId: 'actor_ana',
+      groupId: null,
     });
 
     const refused = await handler.withActor(get('session'), run);

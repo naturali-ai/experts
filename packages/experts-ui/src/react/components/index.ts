@@ -43,6 +43,8 @@ export { Presentation, type PresentationProps } from './Presentation.js';
 export { SignIn, type SignInProps } from './SignIn.js';
 export { LocaleMenu, type LocaleMenuProps } from './LocaleMenu.js';
 export { ProfileMenu, type ProfileMenuProps } from './ProfileMenu.js';
+export { GroupMenu, type GroupMenuProps } from './GroupMenu.js';
+export { GroupMembers, type GroupMembersProps } from './GroupMembers.js';
 export { Credits, type CreditsProps } from './Credits.js';
 export {
   CreditsPage,
@@ -72,6 +74,7 @@ export {
   DEFAULT_SHELL_MESSAGES,
   DEFAULT_SIGN_IN_MESSAGES,
   DEFAULT_PROFILES_MESSAGES,
+  DEFAULT_GROUPS_MESSAGES,
 } from './defaults.js';
 export { EN as EN_MESSAGES, type MessageId } from './catalog/en.js';
 export { PT_BR as PT_BR_MESSAGES } from './catalog/pt-BR.js';
@@ -91,4 +94,5 @@ export {
   type ShellMessages,
   type SignInMessages,
   type ProfilesMessages,
+  type GroupsMessages,
 } from './messages.js';

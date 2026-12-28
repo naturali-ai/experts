@@ -1,6 +1,7 @@
 import type { ProfileView, ProfilesView } from '../shared/profiles.js';
 import { errorResponse, json } from './errors.js';
-import type { ActorRead, ExpertIds, Naturali, Tokens } from './naturali.js';
+import type { Mint } from './mint.js';
+import type { ActorRead, Naturali, Tokens } from './naturali.js';
 import type { Outcome, Refusal } from './sdk.js';
 import type { SessionActors, SessionResult } from './session.js';
 
@@ -64,8 +65,7 @@ export const createProfiles = (args: {
   /** `null` when the app has not turned profiles on. */
   max: number | null;
   naturali: Naturali;
-  expert: () => Promise<ExpertIds | null>;
-  audience: string;
+  mint: Mint;
   /** The identity providers whose accounts a profile lists. */
   accountProviders: string[];
   /** Grants an actor its welcome credits, once; runs whenever one starts being used. */
@@ -78,21 +78,6 @@ export const createProfiles = (args: {
 }) => {
   const { naturali } = args;
   const accountProviders = new Set(args.accountProviders);
-
-  const mint = async (actorId: string): Promise<Outcome<Tokens>> => {
-    const ids = await args.expert();
-    if (!ids) {
-      return {
-        ok: false,
-        refusal: { status: 502, code: 'EXPERT_UNAVAILABLE', message: 'The Expert could not be read.' },
-      };
-    }
-    return naturali.createActorToken({
-      actorId,
-      audience: args.audience,
-      policyIds: [ids.actorPolicyId],
-    });
-  };
 
   const owned = async (personActorId: string): Promise<Outcome<ActorRead[]>> => {
     const actors: ActorRead[] = [];
@@ -257,7 +242,7 @@ export const createProfiles = (args: {
       const found = await ownedActor(session.personActorId, actorId);
       if (!found.ok) return logged(found.refusal, 'a profile could not be read');
       if (!found.value) return profileNotFound();
-      const minted = await mint(found.value.id);
+      const minted = await args.mint({ actorId: found.value.id });
       if (!minted.ok) return logged(minted.refusal, 'a profile token could not be created');
       tokens = minted.value;
       await args.welcome(found.value.id);
@@ -286,7 +271,7 @@ export const createProfiles = (args: {
     }
     const owner = actor.value.tags[OWNER_TAG];
     if (!owner || owner === tokens.actorId) return { person: tokens, profile: null };
-    const person = await mint(owner);
+    const person = await args.mint({ actorId: owner });
     if (!person.ok) {
       console.error(
         `experts-ui: a profile owner's token could not be created (${person.refusal.status} ${person.refusal.code})`,
@@ -309,20 +294,23 @@ export const createProfiles = (args: {
    * An actor token per profile in `ids`, the active one's own and a fresh
    * one for each other the person owns; `null` when one is not theirs.
    */
-  const tokensFor = async (args: {
+  const tokensFor = async ({
+    actor,
+    ids,
+  }: {
     actor: Actor;
     ids: string[];
   }): Promise<Outcome<string[] | null>> => {
     const tokens: string[] = [];
-    for (const id of args.ids) {
-      if (id === args.actor.actorId) {
-        tokens.push(args.actor.accessToken);
+    for (const id of ids) {
+      if (id === actor.actorId) {
+        tokens.push(actor.accessToken);
         continue;
       }
-      const found = await ownedActor(args.actor.personActorId, id);
+      const found = await ownedActor(actor.personActorId, id);
       if (!found.ok) return found;
       if (!found.value) return { ok: true, value: null };
-      const minted = await mint(found.value.id);
+      const minted = await args.mint({ actorId: found.value.id });
       if (!minted.ok) return minted;
       tokens.push(minted.value.accessToken);
     }
@@ -332,7 +320,7 @@ export const createProfiles = (args: {
   /** The person's own actor token, whichever profile is active. */
   const personToken = async (actor: Actor): Promise<Outcome<string>> => {
     if (actor.actorId === actor.personActorId) return { ok: true, value: actor.accessToken };
-    const minted = await mint(actor.personActorId);
+    const minted = await args.mint({ actorId: actor.personActorId });
     return minted.ok ? { ok: true, value: minted.value.accessToken } : minted;
   };
 

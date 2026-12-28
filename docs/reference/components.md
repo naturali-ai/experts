@@ -66,6 +66,8 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<AccountMenu/>`            | The person, the profiles, "Connections", the language, "Delete account" and "Sign out"                                                                  |
 | `<LocaleMenu/>`             | The language switch                                                                                                                                       |
 | `<ProfileMenu/>`          | The profile switch: select, rename the active one, create; nothing without profiles ([Profiles](../guides/profiles.md))                          |
+| `<GroupMenu/>`            | The group switch and the link to its members (`members={false}` leaves the link out); nothing for a person in no group ([Groups](../guides/groups.md)) |
+| `<GroupMembers/>`         | The members of the active group, which an admin adds, changes and removes ([Groups](../guides/groups.md#the-members-page)) |
 | `<DataLink/>`, `<Data/>`    | "Your data", and the page it opens                                                                                                                        |
 | `<ConnectionsLink/>`, `<Connections/>` | "Connections", and the page whose tabs are `<Mcp/>`, `<LinkedAccounts/>` and `<ConnectedServices/>`; `components` replaces or leaves out a tab |
 | `<Mcp/>`                    | The "AI assistants" tab: how to connect an AI client, and the clients connected                                                                           |

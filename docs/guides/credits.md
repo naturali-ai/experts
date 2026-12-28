@@ -51,6 +51,17 @@ there, and no other:
 | Leaves it out, and nothing is on sale                  | No link                         |
 | Leaves it out, with `components={{ CreditsPage: null }}` or a shell of its own on `<ExpertsProvider>` | No link |
 
+## In a group
+
+In a [group](groups.md), the group pays for what its members do, so the balance
+is that of its account, `actor_group:<group_id>`
+([Actor groups](https://naturali.ai/docs/modules/actor-groups)).
+
+- Every member sees the balance; only an admin sees the history.
+- The Credits page sells nothing in a group. Your server
+  [transfers credits](https://naturali.ai/docs/modules/ledgers#examples) to the
+  group's account.
+
 ## Welcome credits
 
 `credits.welcome` gives each person credits to start with, paid from the
