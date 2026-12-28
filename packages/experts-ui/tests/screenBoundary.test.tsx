@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { Component, useEffect, type ComponentType, type ReactNode } from 'react';
+import { Component, useEffect, useLayoutEffect, type ComponentType, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   Chat,
@@ -63,7 +63,7 @@ const Fragile = ({ params }: { params: ViewParams }) => {
 
 const Watch = () => {
   const value = useExperts();
-  useEffect(() => {
+  useLayoutEffect(() => {
     now = value;
   });
   return null;
