@@ -2,7 +2,8 @@
 
 From `@naturali/experts-ui/react`. Each reads the [handler](handler-routes.md)
 at `basePath`, default `/api/experts`. An error is
-`ExpertsError`: `{ status, code, message }`.
+`ExpertsError`: `{ status, code, message }`, with `retryAfter`, in seconds,
+when the response carries `Retry-After`.
 
 ## `useExperts()`
 
@@ -60,6 +61,11 @@ path no page has is `chat`, not `not-found`: your routes render the chat
 | `deleteAccount()`                                     | Deletes the account and signs out; `true` once deleted |
 | `reload()`                                            | Reads the session again                   |
 | `pending`, `error`                                    |                                           |
+
+`status` stays `loading` while the session route answers
+`503 SESSION_UNAVAILABLE`: the hook reads it again after `Retry-After` until it
+answers, so the form never shows to a person who is still signed in. Any other
+failed first read is `signed-out`.
 
 ## `useChat(options?)`
 

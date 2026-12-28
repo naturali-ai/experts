@@ -89,7 +89,8 @@ An expired access token is refreshed once on the server, and the rotated
 cookie is set on the response. A refresh token naturali refuses signs the
 person out. A refresh naturali does not answer (no response, a 5xx or a 429)
 keeps them signed in: the route answers `503 SESSION_UNAVAILABLE` with
-`Retry-After`, and the next request refreshes again.
+`Retry-After`, and the next request refreshes again. `useSignIn()` stays
+`loading` through it and reads the session again after `Retry-After`.
 
 ## Your own sign-in card
 

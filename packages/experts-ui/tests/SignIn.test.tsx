@@ -4,7 +4,7 @@ import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SignIn } from '../src/react/index.js';
 
-type Route = { status: number; body?: unknown };
+type Route = { status: number; body?: unknown; headers?: Record<string, string>; wait?: Promise<void> };
 
 let routes: Record<string, Route[]>;
 let requests: { path: string; method: string; body: unknown }[];
@@ -12,7 +12,10 @@ let requests: { path: string; method: string; body: unknown }[];
 const respond = (route: Route) =>
   new Response(route.body === undefined ? null : JSON.stringify(route.body), {
     status: route.status,
-    headers: route.body === undefined ? {} : { 'Content-Type': 'application/json' },
+    headers: {
+      ...(route.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...route.headers,
+    },
   });
 
 beforeEach(() => {
@@ -30,6 +33,7 @@ beforeEach(() => {
       });
       const route = routes[`${method} ${path}`]?.shift();
       if (!route) throw new Error(`unexpected ${method} ${path}`);
+      await route.wait;
       return respond(route);
     }),
   );
@@ -91,6 +95,41 @@ describe('<SignIn/>', () => {
     routes['GET session'] = [{ status: 200, body: { actor: { id: 'actor_ana' } } }];
     render(<SignIn />);
     expect(await screen.findByText('You are signed in.')).toBeTruthy();
+  });
+
+  it('keeps waiting for a session naturali could not check, without the form', async () => {
+    let answer = () => {};
+    routes['GET session'] = [
+      {
+        status: 503,
+        headers: { 'Retry-After': '0' },
+        body: { error: { code: 'SESSION_UNAVAILABLE', message: 'Try again shortly.' } },
+      },
+      {
+        status: 200,
+        body: { actor: { id: 'actor_ana' } },
+        wait: new Promise((resolve) => {
+          answer = resolve;
+        }),
+      },
+    ];
+    render(<SignIn />);
+
+    await waitFor(() => expect(requests).toHaveLength(2));
+    expect(screen.queryByLabelText('Email')).toBeNull();
+    expect(screen.getByText('Loading…')).toBeTruthy();
+    answer();
+    expect(await screen.findByText('You are signed in.')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows the form when the session is refused', async () => {
+    routes['GET session'] = [
+      { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'Sign in.' } } },
+    ];
+    render(<SignIn />);
+    expect(await screen.findByLabelText('Email')).toBeTruthy();
+    expect(requests).toHaveLength(1);
   });
 
   it('takes overriding strings and error messages', async () => {

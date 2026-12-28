@@ -50,6 +50,7 @@ type SessionBody = ActorBody & { sign_in?: SignInMethods };
 
 const DEFAULT_METHODS: SignInMethods = { email: true, providers: [] };
 const ERROR_PARAM = 'sign_in_error';
+const DEFAULT_RETRY_AFTER_SECONDS = 5;
 
 /** The refusal a provider sign-in returned with, taken off the URL. */
 const takeReturnedError = (): ExpertsError | null => {
@@ -84,9 +85,17 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
 
   useEffect(() => {
     let active = true;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const returned = takeReturnedError();
-    void callExperts<SessionBody>({ basePath, path: 'session', method: 'GET' }).then((result) => {
+    const read = async () => {
+      const result = await callExperts<SessionBody>({ basePath, path: 'session', method: 'GET' });
       if (!active) return;
+      // The cookie is kept while naturali cannot check it: the person is not known yet.
+      if (!result.ok && result.error.code === 'SESSION_UNAVAILABLE') {
+        const seconds = result.error.retryAfter ?? DEFAULT_RETRY_AFTER_SECONDS;
+        retry = setTimeout(() => void read(), seconds * 1000);
+        return;
+      }
       if (returned) setError(returned);
       const current = result.ok ? result.data.actor : null;
       if (result.ok && result.data.sign_in) setMethods(result.data.sign_in);
@@ -94,9 +103,11 @@ export const useSignIn = (options: UseSignInOptions = {}): UseSignIn => {
       setStatus((previous) =>
         previous !== 'loading' ? previous : current ? 'signed-in' : 'signed-out',
       );
-    });
+    };
+    void read();
     return () => {
       active = false;
+      clearTimeout(retry);
     };
   }, [basePath]);
 

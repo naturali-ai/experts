@@ -6,6 +6,8 @@ export type ExpertsError = {
   message: string;
   /** The playbook a refusal names, such as the one whose case comes first. */
   playbookId?: string;
+  /** Seconds the response's `Retry-After` asks to wait before calling again. */
+  retryAfter?: number;
 };
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ExpertsError };
@@ -27,7 +29,14 @@ export const isConnectionFailure = (error: ExpertsError): boolean =>
   error.code === 'UPSTREAM_UNAVAILABLE' ||
   (error.code === 'UNKNOWN_ERROR' && GATEWAY_STATUSES.has(error.status));
 
+const readRetryAfter = (response: Response): { retryAfter?: number } => {
+  const header = response.headers.get('Retry-After');
+  const seconds = header === null || header.trim() === '' ? NaN : Number(header);
+  return Number.isFinite(seconds) && seconds >= 0 ? { retryAfter: seconds } : {};
+};
+
 const readError = async (response: Response): Promise<ExpertsError> => {
+  const retry = readRetryAfter(response);
   try {
     const body: unknown = await response.json();
     if (
@@ -52,12 +61,13 @@ const readError = async (response: Response): Promise<ExpertsError> => {
         code: body.error.code,
         message,
         ...(playbookId ? { playbookId } : {}),
+        ...retry,
       };
     }
   } catch {
     // Falls through to the generic error below.
   }
-  return { status: response.status, code: 'UNKNOWN_ERROR', message: response.statusText };
+  return { status: response.status, code: 'UNKNOWN_ERROR', message: response.statusText, ...retry };
 };
 
 export const callExperts = async <T>(args: {
