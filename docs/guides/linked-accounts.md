@@ -44,8 +44,8 @@ code too. Without `accounts`, the `accounts` routes are `404` and
 1. The page asks whether to bring the chat's cases to the account, checked by
    default, and says that they are deleted otherwise.
 2. The page posts `accounts/{provider}/code` with that choice and its language.
-   The handler asks naturali for a code with the person's own access token, so
-   a code only ever links to the account that is signed in.
+   The handler asks naturali for a code with the person's own access token, in
+   no group, so a code only ever links to the account that is signed in.
 3. The page shows the link that opens the chat with the code written, and its
    QR code; or, where the channel has no such link, the code to copy and where
    to send it. It says that what the chat said before is erased.
@@ -145,8 +145,11 @@ already the actor's, so they stay as they are
 ## Unlinking
 
 `accounts/{provider}/unlink` releases each address bound to the person's
-actor; an address another actor speaks as is left alone. Releasing a chat
-erases what was said in it, and the account keeps its cases.
+actor; an address another actor speaks as is left alone. An actor joined into
+another is the one it was joined into: its addresses are released too. When
+naturali cannot say which actor an address is bound to, the unlink is refused
+with `ACCOUNT_LINK_UNAVAILABLE` and changes nothing. Releasing a chat erases
+what was said in it, and the account keeps its cases.
 
 For an account linked by OAuth it also unlinks the identities and deletes the
 actor's connections through the client. The last account of the person's own

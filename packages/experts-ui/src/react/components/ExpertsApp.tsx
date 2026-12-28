@@ -24,6 +24,8 @@ import { Data } from './Data.js';
 import { DataLink } from './DataLink.js';
 import { DeleteAccount } from './DeleteAccount.js';
 import { DeleteAccountLink } from './DeleteAccountLink.js';
+import { GroupMembers } from './GroupMembers.js';
+import { GroupMenu } from './GroupMenu.js';
 import { ProfileMenu } from './ProfileMenu.js';
 import { LinkedAccounts } from './LinkedAccounts.js';
 import { Mcp } from './Mcp.js';
@@ -69,6 +71,13 @@ export type ExpertsAppComponents = ChatPageComponents & CreditsPageComponents & 
    * profiles; `null` leaves it out.
    */
   ProfileMenu: ComponentType | null;
+  /**
+   * The account menu's group switch, shown to a person in a group; `null`
+   * leaves it out.
+   */
+  GroupMenu: ComponentType<{ members?: boolean }> | null;
+  /** The active group's members, in place of the chat; `null` leaves the page out. */
+  GroupMembers: ComponentType | null;
   /** The account menu's language switch; `null` leaves it out. */
   LocaleMenu: ComponentType | null;
   /**
@@ -104,7 +113,7 @@ export type ExpertsAppComponents = ChatPageComponents & CreditsPageComponents & 
 
 export type ExpertsAppProps = Pick<
   ExpertsProviderProps,
-  'basePath' | 'onSignedIn' | 'onSignedOut' | 'paths' | 'views' | 'sidebars' | 'buyCreditsUrl'
+  'basePath' | 'fetch' | 'onSignedIn' | 'onSignedOut' | 'paths' | 'views' | 'sidebars' | 'buyCreditsUrl'
 > &
   Pick<LocaleProviderProps, 'locale' | 'initialLocale' | 'onLocaleChange'> & {
   /**
@@ -144,6 +153,8 @@ const DEFAULT_COMPONENTS: ExpertsAppComponents = {
   Credits,
   AccountMenu,
   ProfileMenu,
+  GroupMenu,
+  GroupMembers,
   LocaleMenu,
   ConnectionsLink,
   DeleteAccountLink,
@@ -212,6 +223,8 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
     <parts.CreditsPage
       components={{ CreditPackages: parts.CreditPackages, CreditHistory: parts.CreditHistory }}
     />
+  ) : page.kind === 'group-members' && parts.GroupMembers ? (
+    <parts.GroupMembers />
   ) : deleteAccount ? (
     <parts.DeleteAccount />
   ) : (
@@ -236,6 +249,7 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
               {parts.AccountMenu ? (
                 <parts.AccountMenu>
                   {parts.ProfileMenu ? <parts.ProfileMenu /> : null}
+                  {parts.GroupMenu ? <parts.GroupMenu members={parts.GroupMembers !== null} /> : null}
                   {parts.ConnectionsLink ? <parts.ConnectionsLink /> : null}
                   {parts.LocaleMenu ? <parts.LocaleMenu /> : null}
                   {parts.DeleteAccountLink ? <parts.DeleteAccountLink /> : null}
@@ -263,7 +277,7 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
  * the connections (an AI client, linked accounts, connected services),
  * their credits, deleting the account, or a view's page. Each page has its path (`paths`:
  * `/`, `/data`, `/mcp`, `/accounts` and `/services` for the connections'
- * tabs, `/credits` and `/delete-account` by default; a view's `path`); any other path
+ * tabs, `/credits`, `/group-members` and `/delete-account` by default; a view's `path`); any other path
  * shows that no page has it. The open session is the chat's `?session=`, and
  * an AI client's request to connect `?consent_request=` on any path. What a
  * project supplies is contained: a view that throws shows a message, a part
@@ -300,6 +314,7 @@ export const ExpertsApp = (props: ExpertsAppProps) => {
       <MessagesContext.Provider value={messages}>
         <ExpertsProvider
           basePath={props.basePath}
+          fetch={props.fetch}
           onSignedIn={props.onSignedIn ?? app?.onSignedIn}
           onSignedOut={props.onSignedOut ?? app?.onSignedOut}
           paths={props.paths}

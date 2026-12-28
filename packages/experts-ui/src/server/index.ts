@@ -12,5 +12,6 @@ export type { ServiceProvider } from './services.js';
 export { SessionUnavailableError, type SessionResult } from './session.js';
 export type { SignInEvent, SignInProvider } from './oauthSignIn.js';
 export type { SignInProfile } from './naturali.js';
+export type { GroupMemberAddedEvent } from './groups.js';
 export type { ProfileCreatedEvent, ProfilesConfig } from './profiles.js';
 export { readLocale } from './locale.js';

@@ -26,6 +26,7 @@ type ViewProps = Pick<SignInProps, 'messages' | 'errorMessages' | 'className'> &
 const Standalone = (props: SignInProps) => {
   const signIn = useSignIn({
     basePath: props.basePath,
+    fetch: props.fetch,
     onSignedIn: props.onSignedIn,
     onSignedOut: props.onSignedOut,
   });

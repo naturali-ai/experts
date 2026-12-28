@@ -15,11 +15,13 @@ import {
   readWelcome,
   type CreditsConfig,
 } from './credits.js';
+import { createGroupRoutes, type GroupMemberAddedEvent } from './groups.js';
 import { MIN_SECRET_LENGTH } from './crypto.js';
 import { errorResponse, json } from './errors.js';
 import { createDataRoutes } from './dataRoutes.js';
 import { createConsent } from './consent.js';
 import { createMcpRoutes } from './mcpRoutes.js';
+import { createMint } from './mint.js';
 import { createNaturali, type ExpertIds } from './naturali.js';
 import {
   createOauthSignIn,
@@ -126,6 +128,16 @@ export type ExpertsConfig = {
    */
   onProfileCreated?: (event: ProfileCreatedEvent) => Promise<void>;
   /**
+   * Lets a signed-in person act in one of the project's actor groups they are
+   * in, and an admin of a group manage its members. Default: off.
+   */
+  groups?: boolean;
+  /**
+   * Runs after a group's admin added a member by email: send them the app's
+   * own notice. A throw keeps the member and tells the admin none was sent.
+   */
+  onGroupMemberAdded?: (event: GroupMemberAddedEvent) => Promise<void>;
+  /**
    * Sends every request the handler makes to naturali, whether it carries the
    * project key or a person's access token. A server that reaches naturali
    * another way rewrites the request here. Default: the global `fetch`.
@@ -141,6 +153,8 @@ export type Actor = {
   accessToken: string;
   /** The signed-in person's own actor. */
   personActorId: string;
+  /** The actor group the call acts in; `null` for none. */
+  groupId: string | null;
 };
 
 // Refusals a person can act on reach the browser with naturali's code; any
@@ -355,6 +369,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     projectId: config.projectId,
     naturali,
     profiles: profilesMax !== null,
+    groups: config.groups === true,
     admits,
   });
 
@@ -381,15 +396,28 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   const withActor = async (
     request: Request,
     run: (actor: Actor) => Promise<Response>,
+  ): Promise<Response> => runAs(request, {}, run);
+
+  /** The same outside any group: what the person connects is theirs alone. */
+  const withOwnActor = (
+    request: Request,
+    run: (actor: Actor) => Promise<Response>,
+  ): Promise<Response> => runAs(request, { own: true }, run);
+
+  const runAs = async (
+    request: Request,
+    options: { own?: boolean },
+    run: (actor: Actor) => Promise<Response>,
   ): Promise<Response> => {
     try {
-      const { session, refuse } = await sessions.open(request);
+      const { session, refuse } = await sessions.open(request, options);
       if (!session.signedIn) return withCookie(unauthenticated(), session.setCookie);
       const ran = await watchToken(session.accessToken, () =>
         run({
           actorId: session.actorId,
           accessToken: session.accessToken,
           personActorId: session.personActorId,
+          groupId: session.group?.id ?? null,
         }),
       );
       if (!ran.refused) return withCookie(ran.value, session.setCookie);
@@ -401,11 +429,11 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     }
   };
 
+  const mint = createMint({ naturali, expert, audience });
   const profiles = createProfiles({
     max: profilesMax,
     naturali,
-    expert,
-    audience,
+    mint,
     accountProviders: [...new Set([...accountProviders, ...providers].map((item) => item.id))],
     welcome: createWelcome({ welcome, naturali, expert }),
     onProfileCreated: config.onProfileCreated ?? (async () => {}),
@@ -496,7 +524,12 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
         status: 200,
         body: {
           actor: session.signedIn
-            ? { id: session.actorId, email: session.email, name: session.name }
+            ? {
+                id: session.actorId,
+                email: session.email,
+                name: session.name,
+                ...(session.group ? { group: session.group } : {}),
+              }
             : null,
           sign_in: signInMethods,
         },
@@ -565,7 +598,12 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       if (!chat) {
         const ids = await expert();
         if (!ids) return expertUnavailable();
-        chat = createChat({ projectId: config.projectId, agentId: ids.agentId, clientFor });
+        chat = createChat({
+          projectId: config.projectId,
+          agentId: ids.agentId,
+          clientFor,
+          groups: config.groups === true,
+        });
       }
       return run(chat, actor);
     });
@@ -578,7 +616,9 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   ): Promise<ChatSession | Response> => {
     const found = await chat.getSession(actor, sessionId);
     if (!found.ok) return relayChat(found.refusal);
-    return found.value.agentId === chat.agentId ? found.value : sessionNotFound();
+    // One opened in another group, or in none, is not this context's.
+    const here = !config.groups || found.value.groupId === actor.groupId;
+    return found.value.agentId === chat.agentId && here ? found.value : sessionNotFound();
   };
 
   const chatRoutes: Record<string, Partial<Record<string, Serve>>> = {
@@ -668,7 +708,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     basePath,
     publicOrigin,
     getSession,
-    withActor,
+    withActor: withOwnActor,
     readJson,
   });
   accountSignedIn = accounts.signedIn;
@@ -680,6 +720,18 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     'account/delete': { POST: deleteAccount },
     session: { GET: readSession },
     ...profiles.routes,
+    ...(config.groups
+      ? createGroupRoutes({
+          naturali,
+          mint,
+          admits,
+          onGroupMemberAdded: config.onGroupMemberAdded ?? null,
+          getSession,
+          selectGroup: sessions.selectGroup,
+          readEmail,
+          readJson,
+        })
+      : {}),
     ...chatRoutes,
     ...createDataRoutes({
       naturali,
@@ -720,7 +772,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       naturali,
       consent: createConsent({ projectId: config.projectId, clientFor }),
       expert,
-      withActor,
+      withActor: withOwnActor,
       profileTokens: profiles.tokensFor,
       personToken: profiles.personToken,
       profilesMax: profilesMax ?? 1,
@@ -747,7 +799,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     return null;
   };
 
-  /** Serves every route under `basePath`; mount it for GET and POST, and PATCH with `profiles`. */
+  /** Serves every route under `basePath`; mount it for GET and POST, and PATCH with `profiles` or `groups`. */
   const handler = async (request: Request): Promise<Response> => {
     const { pathname } = new URL(request.url);
     const matched = pathname.startsWith(`${basePath}/`)

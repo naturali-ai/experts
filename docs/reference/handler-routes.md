@@ -22,7 +22,7 @@ The names and attributes of the cookies are in [Cookies](../guides/handler.md#co
 | `GET /sign-in/oauth/{id}/callback` | naturali's return: opens the session and goes back to `next`                                 |
 | `POST /sign-out`                   | Clears the session cookie                                                                    |
 | `POST /account/delete`             | Deletes the person's account and clears the session cookie ([Deleting an account](../guides/handler.md#deleting-an-account)) |
-| `GET /session`                     | `{ actor: { id, email, name? } }` or `{ actor: null }`, with `sign_in: { email, providers }` |
+| `GET /session`                     | `{ actor: { id, email, name?, group? } }` or `{ actor: null }`, with `sign_in: { email, providers }` |
 
 `next` is a same-site path, default `/`. With `signIn.email: false` the email
 routes are `404`.
@@ -213,6 +213,33 @@ An actor the person does not own is `404 RESOURCE_NOT_FOUND`; signed out is
 `401 UNAUTHENTICATED`; a create at `max` is `409 PROFILE_LIMIT_REACHED`; a
 refused naturali call is `502 PROFILE_UNAVAILABLE`.
 
+## Groups
+
+With `groups` ([Groups](../guides/groups.md)); `404` without.
+
+| Route                                                 | Does                                                                       |
+| ----------------------------------------------------- | -------------------------------------------------------------------------- |
+| `GET /groups`                                         | The groups the person is in: `{ groups: [{ id, name }], active_id }`       |
+| `POST /groups/select`                                 | `{ group_id }`: acts in the group, or in none with `null`, and answers `{ actor }`, as `/session` would |
+| `POST /groups/{group_id}/leave`                       | Takes the person out of the group: `204`                                   |
+| `GET /groups/{group_id}/members`                      | `{ group, role, members: [{ actor_id, name, email, role, you }], next_cursor }`; `?cursor=` for more |
+| `POST /groups/{group_id}/members`                     | Admin: `{ email, role }` adds someone: `201 { member, notified }`          |
+| `PATCH /groups/{group_id}/members/{actor_id}`         | Admin: `{ role }` changes a role: `{ actor_id, role }`                     |
+| `POST /groups/{group_id}/members/{actor_id}/remove`   | Admin: removes a member: `204`                                             |
+
+`role` is `admin` or `member`; the one beside `group` is the person's own.
+`email` is `null` to a reader who is not an admin, except on their own row.
+`notified` says whether `onGroupMemberAdded` ran without throwing.
+
+| Refusal                      | When                                                      |
+| ---------------------------- | --------------------------------------------------------- |
+| `404 RESOURCE_NOT_FOUND`     | The person is not in the group, or the member is not      |
+| `403 GROUP_ADMIN_REQUIRED`   | The person is not an admin of the group                   |
+| `409 GROUP_LAST_ADMIN`       | The group would be left without an admin                  |
+| `409 GROUP_MEMBER_EXISTS`    | The address added is of someone in the group              |
+| `403 EMAIL_NOT_ALLOWED`      | The address may not sign in                               |
+| `502 GROUP_UNAVAILABLE`      | naturali refused a call; the reason is logged             |
+
 ## Credits
 
 When the Expert names a `credits_ledger_id` ([Credits](../guides/credits.md)); `404 NOT_FOUND` when it names none.
@@ -249,6 +276,11 @@ app's Credits page, whatever the body says. A package of another ledger is
 `409 CREDIT_PACKAGE_ARCHIVED` and `409 STRIPE_ACCOUNT_NOT_ACTIVE`, are
 relayed. One of the project key's own is logged and answers
 `502 CREDITS_UNAVAILABLE`.
+
+In a [group](../guides/credits.md#in-a-group) the account is the group's:
+`GET /credits/transfers` is `403 GROUP_ADMIN_REQUIRED` for a member who is not an
+admin, `GET /credit-packages` answers none and a checkout is
+`409 GROUP_PURCHASE_UNAVAILABLE`.
 
 A message the person's account cannot pay is refused by naturali with
 `402 ACTOR_SPEND_UNPAYABLE`, relayed by `POST /chat/sessions/{id}/messages`.

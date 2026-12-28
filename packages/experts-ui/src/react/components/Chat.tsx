@@ -22,7 +22,7 @@ import { useStickToEnd } from '../useStickToEnd.js';
 import { fillSlots } from './slots.js';
 import { ChatTextContext, errorText, useChatText } from './strings.js';
 
-export type ChatProps = Pick<UseChatOptions, 'basePath'> & {
+export type ChatProps = Pick<UseChatOptions, 'basePath' | 'fetch'> & {
   /** Overrides any of the default strings. */
   messages?: Partial<ChatMessages>;
   /** Overrides the text shown for an error code. */
@@ -59,13 +59,14 @@ export const Chat = (props: ChatProps) => {
     experts
       ? {
           basePath: experts.basePath,
+          fetch: experts.handler.fetch,
           sessionId: experts.sessionId,
           onSessionOpened: experts.sessionOpened,
           onTurnStarted: experts.turnStarted,
           onTurnResumed: experts.turnResumed,
           onTurnEnded: experts.turnEnded,
         }
-      : { basePath: props.basePath },
+      : { basePath: props.basePath, fetch: props.fetch },
   );
   const { text, errors } = useChatText(props.messages, props.errorMessages);
   const [draft, setDraft] = useState('');

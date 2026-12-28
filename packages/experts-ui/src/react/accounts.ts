@@ -91,7 +91,7 @@ const currentPage = () => {
 
 /** The accounts the signed-in person linked at other providers, and linking more. */
 export const useLinkedAccounts = (): UseLinkedAccounts => {
-  const { basePath, auth } = useExperts();
+  const { handler, auth } = useExperts();
   const { locale } = useLocale();
   const actorId = auth.status === 'signed-in' ? (auth.actor?.id ?? null) : null;
   const [read, setRead] = useState<Read | null>(null);
@@ -107,7 +107,7 @@ export const useLinkedAccounts = (): UseLinkedAccounts => {
     if (!actorId) return;
     let live = true;
     void callExperts<{ accounts: AccountProviderView[] }>({
-      basePath,
+      handler,
       path: 'accounts',
       method: 'GET',
     }).then((result) => {
@@ -126,7 +126,7 @@ export const useLinkedAccounts = (): UseLinkedAccounts => {
     return () => {
       live = false;
     };
-  }, [actorId, basePath, version]);
+  }, [actorId, handler, version]);
 
   const code = held && held.actorId === actorId ? held : null;
   useEffect(() => {
@@ -141,7 +141,7 @@ export const useLinkedAccounts = (): UseLinkedAccounts => {
       if (Date.now() >= code.deadline + ANSWER_MS) return;
       if (!document.hidden) {
         const result = await callExperts<{ accounts: AccountProviderView[] }>({
-          basePath,
+          handler,
           path: 'accounts',
           method: 'GET',
         });
@@ -168,7 +168,7 @@ export const useLinkedAccounts = (): UseLinkedAccounts => {
       live = false;
       clearTimeout(timer);
     };
-  }, [basePath, code]);
+  }, [handler, code]);
 
   const requestCode = useCallback(
     async (providerId: string, options?: { bringCases?: boolean }) => {
@@ -177,7 +177,7 @@ export const useLinkedAccounts = (): UseLinkedAccounts => {
       setActionError(null);
       setChatLinked(null);
       const result = await callExperts<AccountCodeView>({
-        basePath,
+        handler,
         path: `accounts/${encodeURIComponent(providerId)}/code`,
         method: 'POST',
         body: { language: locale, bring_cases: options?.bringCases ?? true },
@@ -198,7 +198,7 @@ export const useLinkedAccounts = (): UseLinkedAccounts => {
       });
       return true;
     },
-    [actorId, basePath, locale, read],
+    [actorId, handler, locale, read],
   );
 
   const closeCode = useCallback(() => setHeld(null), []);
@@ -208,7 +208,7 @@ export const useLinkedAccounts = (): UseLinkedAccounts => {
       setLinking(providerId);
       setActionError(null);
       const result = await callExperts<{ authorize_url: string }>({
-        basePath,
+        handler,
         path: `accounts/${encodeURIComponent(providerId)}/link`,
         method: 'POST',
         body: { next: currentPage() },
@@ -221,7 +221,7 @@ export const useLinkedAccounts = (): UseLinkedAccounts => {
       window.location.assign(result.data.authorize_url);
       return true;
     },
-    [basePath],
+    [handler],
   );
 
   const unlink = useCallback(
@@ -230,7 +230,7 @@ export const useLinkedAccounts = (): UseLinkedAccounts => {
       setActionError(null);
       setChatLinked(null);
       const result = await callExperts<void>({
-        basePath,
+        handler,
         path: `accounts/${encodeURIComponent(providerId)}/unlink`,
         method: 'POST',
       });
@@ -242,7 +242,7 @@ export const useLinkedAccounts = (): UseLinkedAccounts => {
       setVersion((current) => current + 1);
       return true;
     },
-    [basePath],
+    [handler],
   );
 
   const current = read && read.actorId === actorId ? read : null;

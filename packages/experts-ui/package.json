@@ -1,6 +1,6 @@
 {
   "name": "@naturali/experts-ui",
-  "version": "0.46.2",
+  "version": "0.48.0",
   "description": "Sign-in and chat UI for naturali Experts: server handler, React hooks and styled components.",
   "license": "MIT",
   "type": "module",
@@ -38,7 +38,7 @@
     "test:browser": "pnpm run build && node --test tests/browser/boot.browser.mjs"
   },
   "dependencies": {
-    "@naturali/sdk": "^0.492.6",
+    "@naturali/sdk": "^0.504.0",
     "@ttoss/i18n-core": "^0.10.1",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",

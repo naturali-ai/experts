@@ -110,3 +110,10 @@ export const DetailsIcon = () => (
     <path d="M14 4v16M17 8h1M17 11h1" />
   </svg>
 );
+
+export const GroupIcon = () => (
+  <svg {...base}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.3a6.5 6.5 0 0 1 3.5 5.7" />
+  </svg>
+);

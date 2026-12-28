@@ -360,6 +360,7 @@ describe('createExpertsHandler', () => {
       signedIn: true,
       actorId: 'actor_ana',
       personActorId: 'actor_ana',
+      group: null,
       email: 'ana@example.com',
       name: null,
       accessToken: 'access_1',
@@ -498,6 +499,7 @@ describe('createExpertsHandler', () => {
       actorId: 'actor_ana',
       accessToken: 'access_1',
       personActorId: 'actor_ana',
+      groupId: null,
     });
 
     const refused = await handler.withActor(get('session'), run);
@@ -3080,7 +3082,12 @@ describe('linked accounts', () => {
     const { cookie, handler } = await signedIn();
     const { flowCookie, returnUrl } = await start(handler, cookie);
     calls = [];
-    replies.push(identities('discord:1290'), ...read, reply(200, address('actor_ana')));
+    replies.push(
+      identities('discord:1290'),
+      ...read,
+      reply(200, { id: 'actor_ana', name: 'Ana', tags: {} }),
+      reply(200, address('actor_ana')),
+    );
     const response = await handler.handler(
       back(returnUrl, { status: 'connected' }, `${cookie}; ${flowCookie}`),
     );
@@ -3147,12 +3154,51 @@ describe('linked accounts', () => {
     replies.push(
       identities('email:ana@example.com', 'discord:1290'),
       addresses(address('actor_other')),
+      reply(200, { id: 'actor_ana', name: 'Ana', tags: {} }),
       reply(204),
       reply(200, { data: [], next_cursor: null }),
     );
     const response = await handler.handler(post('accounts/discord/unlink', {}, cookie));
     expect(response.status).toBe(204);
     expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
+  });
+
+  // naturali answers a joined actor's id as the one it was joined into.
+  it('releases the address of an actor joined into another before unlinking', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(
+      identities('email:ana@example.com', 'discord:1290'),
+      addresses(address('actor_into')),
+      reply(200, { id: 'actor_into', name: 'Ana', tags: {} }),
+      reply(200, address(null)),
+      reply(204),
+      reply(200, { data: [], next_cursor: null }),
+    );
+    const response = await handler.handler(post('accounts/discord/unlink', {}, cookie));
+    expect(response.status).toBe(204);
+    expect(calls.slice(1).map((call) => [call.method, call.url, call.body])).toEqual([
+      ['GET', FIND_ADDRESS, undefined],
+      ['GET', `${NATURALI}/actors/actor_ana`, undefined],
+      ['PATCH', ADDRESS, bindBody(null)],
+      ['DELETE', `${NATURALI}/actors/actor_ana/identities/discord%3A1290`, undefined],
+      [
+        'GET',
+        `${NATURALI}/oauth-connections?actor_id=actor_ana&oauth_client_id=${OAUTH_CLIENT_ID}&limit=100`,
+        undefined,
+      ],
+    ]);
+  });
+
+  it('unlinks nothing when the actor an address is bound to cannot be told apart', async () => {
+    const { cookie, handler } = await signedIn();
+    replies.push(
+      identities('email:ana@example.com', 'discord:1290'),
+      addresses(address('actor_into')),
+      refusal(500, 'INTERNAL_ERROR'),
+    );
+    const response = await handler.handler(post('accounts/discord/unlink', {}, cookie));
+    expect(response.status).toBe(502);
+    expect(calls.map((call) => call.method)).toEqual(['GET', 'GET', 'GET']);
   });
 
   it('never reads a 404 from the address lookup as no address', async () => {

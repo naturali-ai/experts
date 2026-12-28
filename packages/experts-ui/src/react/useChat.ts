@@ -5,6 +5,7 @@ import type { OpenSessionBody } from '../shared/chat.js';
 import type { MessageCitation } from '../shared/citations.js';
 import { attemptOf, newIdempotencyKey, saidAt, type Attempt } from './attempt.js';
 import { callExperts, isConnectionFailure, streamExperts, type ExpertsError } from './api.js';
+import { useHandler, type ExpertsFetch } from './handler.js';
 import { recoverAnswer } from './recoverAnswer.js';
 import type { SessionSummary } from './sessions.js';
 
@@ -21,6 +22,8 @@ export type ChatMessage = {
 export type UseChatOptions = {
   /** Where `createExpertsHandler` is mounted. Default `/api/experts`. */
   basePath?: string;
+  /** Sends the calls in place of the global `fetch`. */
+  fetch?: ExpertsFetch;
   /**
    * The session to show; `null` opens a new one on the first message. Leave it
    * out to resume the person's latest open session.
@@ -120,7 +123,7 @@ const turnError = (data: unknown): ExpertsError => {
 };
 
 export const useChat = (options: UseChatOptions = {}): UseChat => {
-  const basePath = (options.basePath ?? '/api/experts').replace(/\/+$/, '');
+  const handler = useHandler({ basePath: options.basePath, fetch: options.fetch });
   const controlled = options.sessionId !== undefined;
   const key = controlled ? (options.sessionId ?? null) : LATEST;
   const [view, setView] = useState<View>(() => viewOf(null, null));
@@ -156,11 +159,11 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
   const readHistory = useCallback(
     (id: string) =>
       callExperts<MessagesBody>({
-        basePath,
+        handler,
         path: `chat/sessions/${encodeURIComponent(id)}/messages`,
         method: 'GET',
       }),
-    [basePath],
+    [handler],
   );
 
   // Shows what is stored as it comes, and waits while naturali says a turn runs.
@@ -199,7 +202,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
       let id: string | null = key === LATEST ? null : key;
       setView(viewOf(key, id));
       if (key === LATEST) {
-        const current = await callExperts<SessionBody>({ basePath, path: 'chat/session', method: 'GET' });
+        const current = await callExperts<SessionBody>({ handler, path: 'chat/session', method: 'GET' });
         if (!active) return;
         if (!current.ok) {
           patch(key, () => ({ error: current.error, status: 'unavailable' }));
@@ -229,7 +232,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
       // A remount (StrictMode) loads again; a move to a session this hook opened does not.
       if (shown.current?.key === key) shown.current = null;
     };
-  }, [basePath, key, leave, patch, readHistory, resume]);
+  }, [handler, key, leave, patch, readHistory, resume]);
 
   const begin = useCallback((asked: Parameters<typeof attemptOf>[1]): Attempt => {
     unfinished.current = attemptOf(unfinished.current, asked);
@@ -246,7 +249,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
   const open = useCallback(
     async (at: string | null, attempt: Attempt): Promise<SessionSummary | null> => {
       const opened = await callExperts<SessionBody>({
-        basePath,
+        handler,
         path: 'chat/sessions',
         method: 'POST',
         body: {
@@ -264,7 +267,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
       }
       return opened.data.session;
     },
-    [basePath, finish, patch],
+    [handler, finish, patch],
   );
 
   // A controlled chat moves its view to the session it opened, so the parent
@@ -323,7 +326,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
       let settled = false;
       let failure: ExpertsError | null = null;
       const result = await streamExperts({
-        basePath,
+        handler,
         path: `chat/sessions/${encodeURIComponent(id)}/messages`,
         body: {
           message: text,
@@ -400,7 +403,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
       callbacks.current.onTurnEnded?.(id);
       return failure === null;
     },
-    [adopt, basePath, begin, finish, open, patch, readHistory, view.key, view.messages, view.pending, view.sessionId],
+    [adopt, handler, begin, finish, open, patch, readHistory, view.key, view.messages, view.pending, view.sessionId],
   );
 
   const current = view.key === key;

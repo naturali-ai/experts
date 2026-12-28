@@ -35,7 +35,7 @@ const NOT_FOUND = 404;
 export const useMcpConsent = (
   options: { navigate?: (url: string) => void } = {},
 ): UseMcpConsent => {
-  const { basePath, auth, page } = useExperts();
+  const { handler, auth, page } = useExperts();
   const requestId = page.kind === 'consent' ? page.requestId : null;
   const actorId = auth.status === 'signed-in' ? (auth.actor?.id ?? null) : null;
   const key = requestId && actorId ? `${actorId}:${requestId}` : null;
@@ -48,7 +48,7 @@ export const useMcpConsent = (
     if (!key || !requestId) return;
     let live = true;
     void callExperts<{ consent: McpConsentView }>({
-      basePath,
+      handler,
       path: `mcp/consent/${encodeURIComponent(requestId)}`,
       method: 'GET',
     }).then((result) => {
@@ -67,7 +67,7 @@ export const useMcpConsent = (
     return () => {
       live = false;
     };
-  }, [basePath, key, requestId]);
+  }, [handler, key, requestId]);
 
   const answer = useCallback(
     async (kind: 'approve' | 'deny', body?: Record<string, unknown>) => {
@@ -75,7 +75,7 @@ export const useMcpConsent = (
       setAnswering(kind);
       setAnswerError(null);
       const result = await callExperts<{ redirect_url: string }>({
-        basePath,
+        handler,
         path: `mcp/consent/${encodeURIComponent(requestId)}/${kind}`,
         method: 'POST',
         body,
@@ -90,7 +90,7 @@ export const useMcpConsent = (
       }
       (navigate ?? ((url: string) => window.location.assign(url)))(result.data.redirect_url);
     },
-    [basePath, key, navigate, requestId],
+    [handler, key, navigate, requestId],
   );
 
   const approve = useCallback(

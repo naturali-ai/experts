@@ -36,6 +36,7 @@ export {
   type ViewPlace,
 } from './ExpertsProvider.js';
 export type { ExpertsError } from './api.js';
+export type { ExpertsFetch } from './handler.js';
 export type { MessageCitation } from '../shared/citations.js';
 export {
   useCase,
@@ -110,3 +111,11 @@ export {
   type LocaleProviderProps,
   type UseLocale,
 } from './locale.js';
+export {
+  useGroupMembers,
+  useGroups,
+  type GroupMemberError,
+  type UseGroupMembers,
+  type UseGroups,
+} from './groups.js';
+export type { GroupMemberView, GroupRole, GroupView } from '../shared/groups.js';

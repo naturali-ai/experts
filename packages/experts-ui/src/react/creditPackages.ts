@@ -5,6 +5,7 @@ import type { CreditPackageView } from '../shared/credits.js';
 import { callExperts, type ExpertsError } from './api.js';
 import type { ReadStatus } from './data.js';
 import { useExperts, useOptionalExperts } from './ExpertsProvider.js';
+import { contextIdOf } from './context.js';
 
 export type UseCreditPackages = {
   status: ReadStatus;
@@ -17,40 +18,40 @@ export type UseCreditPackages = {
   refresh: () => void;
 };
 
-type Read = Omit<UseCreditPackages, 'refresh'> & { actorId: string };
+type Read = Omit<UseCreditPackages, 'refresh'> & { contextId: string };
 
 const NONE: CreditPackageView[] = [];
 
 /** The packages on sale, read only while `wanted`; none outside `<ExpertsProvider>`. */
 export const usePackagesWhen = (wanted: boolean): UseCreditPackages => {
   const experts = useOptionalExperts();
-  const basePath = experts?.basePath;
+  const handler = experts?.handler;
   const auth = experts?.auth;
-  const actorId = auth?.status === 'signed-in' ? (auth.actor?.id ?? null) : null;
+  const contextId = auth ? contextIdOf(auth) : null;
   const [version, setVersion] = useState(0);
   const [read, setRead] = useState<Read | null>(null);
 
   useEffect(() => {
-    if (!wanted || basePath === undefined || !actorId) return;
+    if (!wanted || handler === undefined || !contextId) return;
     let live = true;
     void callExperts<{ packages: CreditPackageView[] }>({
-      basePath,
+      handler,
       path: 'credit-packages',
       method: 'GET',
     }).then((result) => {
       if (!live) return;
       setRead((previous) => {
         if (result.ok) {
-          return { actorId, status: 'ready', enabled: true, packages: result.data.packages, error: null };
+          return { contextId, status: 'ready', enabled: true, packages: result.data.packages, error: null };
         }
         // The handler serves no credits route without a ledger.
         if (result.error.status === 404) {
-          return { actorId, status: 'ready', enabled: false, packages: NONE, error: null };
+          return { contextId, status: 'ready', enabled: false, packages: NONE, error: null };
         }
         // A failed re-read keeps what is on screen.
-        const kept = previous?.actorId === actorId ? previous : null;
+        const kept = previous?.contextId === contextId ? previous : null;
         return {
-          actorId,
+          contextId,
           status: 'unavailable',
           enabled: kept?.enabled ?? false,
           packages: kept?.packages ?? NONE,
@@ -61,10 +62,10 @@ export const usePackagesWhen = (wanted: boolean): UseCreditPackages => {
     return () => {
       live = false;
     };
-  }, [actorId, basePath, version, wanted]);
+  }, [contextId, handler, version, wanted]);
 
   const refresh = useCallback(() => setVersion((count) => count + 1), []);
-  const shown = read !== null && read.actorId === actorId ? read : null;
+  const shown = read !== null && read.contextId === contextId ? read : null;
   return {
     status: shown?.status ?? 'loading',
     enabled: shown?.enabled ?? false,
@@ -95,7 +96,7 @@ export type UseCreditCheckout = {
 
 /** Buying a package of credits. */
 export const useCreditCheckout = (): UseCreditCheckout => {
-  const { basePath } = useExperts();
+  const { handler } = useExperts();
   const [opening, setOpening] = useState<string | null>(null);
   const [error, setError] = useState<ExpertsError | null>(null);
 
@@ -111,7 +112,7 @@ export const useCreditCheckout = (): UseCreditCheckout => {
       setOpening(creditPackageId);
       setError(null);
       const result = await callExperts<{ checkout_url: string }>({
-        basePath,
+        handler,
         path: `credit-packages/${encodeURIComponent(creditPackageId)}/checkouts`,
         method: 'POST',
       });
@@ -123,7 +124,7 @@ export const useCreditCheckout = (): UseCreditCheckout => {
       window.location.assign(result.data.checkout_url);
       return true;
     },
-    [basePath],
+    [handler],
   );
 
   return { open, opening, error };

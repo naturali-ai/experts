@@ -445,6 +445,54 @@ export type ProfilesMessages = {
   failed: string;
 };
 
+/** The account menu's groups and the page of the active group's members. */
+export type GroupsMessages = {
+  /** The caption above the switch. */
+  title: string;
+  /** The option that acts in no group. */
+  personal: string;
+  /** The menu item, and the list's heading. */
+  members: string;
+  selectFailed: string;
+  /** Above the group's name on its page. */
+  group: string;
+  intro: string;
+  /** The page while the person acts in no group. */
+  noGroup: string;
+  loading: string;
+  unavailable: string;
+  loadMore: string;
+  /** Beside the person's own row. */
+  you: string;
+  /** A member with no name the reader may see. */
+  unnamed: string;
+  addTitle: string;
+  addIntro: string;
+  emailLabel: string;
+  emailPlaceholder: string;
+  roleLabel: string;
+  add: string;
+  adding: string;
+  cancel: string;
+  remove: string;
+  removeIntro: string;
+  leave: string;
+  leaveIntro: string;
+  /** After adding someone, when the app sent them no notice. */
+  added: (email: string) => string;
+  /** After adding someone the app sent its notice to. */
+  addedNotified: (email: string) => string;
+  /** A role control's accessible name. */
+  roleOf: (name: string) => string;
+  /** A remove button's accessible name. */
+  removeLabel: (name: string) => string;
+  removeTitle: (name: string) => string;
+  leaveTitle: (name: string) => string;
+  roles: Record<'admin' | 'member', string>;
+  /** Why a change failed, by its code. */
+  errors: ErrorMessages;
+};
+
 /** The card where the person allows an AI client to connect as them. */
 export type McpConsentMessages = {
   title: (client: string) => string;

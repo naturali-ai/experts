@@ -47,7 +47,7 @@ const forget = () => {
  * or a bound, when every part showing credits reads them again.
  */
 export const useCheckoutReturn = (): UseCheckoutReturn => {
-  const { basePath, auth, refreshCredits } = useExperts();
+  const { handler, auth, refreshCredits } = useExperts();
   const actorId = auth.status === 'signed-in' ? (auth.actor?.id ?? null) : null;
   const [checkoutId] = useState(readCheckoutId);
   const [credits, setCredits] = useState<string | null>(null);
@@ -59,7 +59,7 @@ export const useCheckoutReturn = (): UseCheckoutReturn => {
     let live = true;
     const read = async () => {
       const result = await callExperts<{ checkout: CheckoutView }>({
-        basePath,
+        handler,
         path: `credits/checkouts/${encodeURIComponent(checkoutId)}`,
         method: 'GET',
       });
@@ -81,7 +81,7 @@ export const useCheckoutReturn = (): UseCheckoutReturn => {
       live = false;
       clearTimeout(timer);
     };
-  }, [actorId, basePath, checkoutId, reads, refreshCredits, waiting]);
+  }, [actorId, handler, checkoutId, reads, refreshCredits, waiting]);
 
   const checkAgain = useCallback(() => setReads(0), []);
   const status =

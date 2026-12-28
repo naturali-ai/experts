@@ -39,6 +39,8 @@ the handler and renders `<ExpertsApp/>`.
   a service the Expert's tools reach as them.
 - [Profiles](guides/profiles.md): one person working as one of several
   actors, such as one per brand.
+- [Groups](guides/groups.md): the people who use the Expert together, their
+  roles, and the page that manages them.
 - [Credits](guides/credits.md): each person's balance, and the refusal once
   they run out, welcome credits, and the page selling more.
 - [`<ExpertsApp/>`](guides/experts-app.md): the whole app.

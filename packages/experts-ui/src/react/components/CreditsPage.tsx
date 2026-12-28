@@ -1,7 +1,7 @@
 'use client';
 
 import type { ComponentType } from 'react';
-import { useCheckoutReturn, useCredits } from '../hooks.js';
+import { useCheckoutReturn, useCredits, useExperts } from '../hooks.js';
 import { CreditHistory } from './CreditHistory.js';
 import { CreditPackages } from './CreditPackages.js';
 import type { CreditsMessages } from './messages.js';
@@ -54,6 +54,7 @@ const CheckoutReturn = (props: { text: CreditsMessages }) => {
  * (`paths.credits`), where a checkout returns the person and shows how it went.
  */
 export const CreditsPage = (props: CreditsPageProps) => {
+  const { auth } = useExperts();
   const { status, enabled, credits } = useCredits();
   const text = useCreditsText(props.messages);
   const { CreditPackages: Packages = CreditPackages, CreditHistory: History = CreditHistory } =
@@ -82,7 +83,8 @@ export const CreditsPage = (props: CreditsPageProps) => {
           </p>
         )}
       </PageSection>
-      {Packages ? <Packages /> : null}
+      {/* A group's credits are not sold here. */}
+      {Packages && !auth.actor?.group ? <Packages /> : null}
       {History ? <History /> : null}
     </PageLayout>
   );

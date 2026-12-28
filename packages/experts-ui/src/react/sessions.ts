@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callExperts, type ExpertsError } from './api.js';
+import type { ExpertsHandlerTarget } from './handler.js';
 
 /** A person's session with the Expert, as the handler answers it. */
 export type SessionSummary = {
@@ -52,19 +53,19 @@ const merge = (first: SessionSummary[], then: SessionSummary[]) => {
   return [...first, ...then.filter((session) => !seen.has(session.id))];
 };
 
-/** The signed-in person's open sessions, newest first; `actorId` `null` reads nothing. */
-export const useSessions = (args: { basePath: string; actorId: string | null }): UseSessions => {
-  const { basePath, actorId } = args;
+/** The signed-in person's open sessions, newest first; `contextId` `null` reads nothing. */
+export const useSessions = (args: { handler: ExpertsHandlerTarget; contextId: string | null }): UseSessions => {
+  const { handler, contextId } = args;
   const [list, setList] = useState<List>(() => emptyList(null));
-  const reading = useRef(actorId);
+  const reading = useRef(contextId);
   useEffect(() => {
-    reading.current = actorId;
+    reading.current = contextId;
   });
 
   const read = useCallback(
     async (owner: string, cursor: string | null) => {
       const page = await callExperts<PageBody>({
-        basePath,
+        handler,
         path: cursor ? `chat/sessions?cursor=${encodeURIComponent(cursor)}` : 'chat/sessions',
         method: 'GET',
       });
@@ -89,36 +90,36 @@ export const useSessions = (args: { basePath: string; actorId: string | null }):
         };
       });
     },
-    [basePath],
+    [handler],
   );
 
   useEffect(() => {
-    if (actorId) void read(actorId, null);
-  }, [actorId, read]);
+    if (contextId) void read(contextId, null);
+  }, [contextId, read]);
 
   const loadMore = useCallback(async () => {
-    if (actorId && list.owner === actorId && list.cursor && !list.pending) {
-      setList((current) => (current.owner === actorId ? { ...current, pending: true } : current));
-      await read(actorId, list.cursor);
+    if (contextId && list.owner === contextId && list.cursor && !list.pending) {
+      setList((current) => (current.owner === contextId ? { ...current, pending: true } : current));
+      await read(contextId, list.cursor);
     }
-  }, [actorId, list.cursor, list.owner, list.pending, read]);
+  }, [contextId, list.cursor, list.owner, list.pending, read]);
 
   const refresh = useCallback(async () => {
-    if (actorId) await read(actorId, null);
-  }, [actorId, read]);
+    if (contextId) await read(contextId, null);
+  }, [contextId, read]);
 
   const add = useCallback(
     (session: SessionSummary) => {
       setList((current) =>
-        current.owner === actorId
+        current.owner === contextId
           ? { ...current, sessions: merge([session], current.sessions) }
           : current,
       );
     },
-    [actorId],
+    [contextId],
   );
 
-  const current = actorId !== null && list.owner === actorId;
+  const current = contextId !== null && list.owner === contextId;
   return {
     status: current ? list.status : 'loading',
     sessions: current ? list.sessions : [],

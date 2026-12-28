@@ -6,6 +6,7 @@ const API_KEY = 'nat_sk_test_project_key';
 const ORIGIN = 'https://app.example.com';
 const NATURALI = 'https://api.naturali.ai/v1/projects/proj_test';
 const LISTED = `GET ${NATURALI}/addresses?actor_id=actor_ana&limit=100`;
+const ACTOR = `GET ${NATURALI}/actors/actor_ana`;
 const CODE = `POST ${NATURALI}/actor-auth/link/channel-code`;
 const IDENTITIES = `GET ${NATURALI}/actors/actor_ana/identities?limit=100`;
 
@@ -157,6 +158,7 @@ describe('chats linked by a code', () => {
   it('never shows an address naturali answered of another actor', async () => {
     const { handler, cookie } = await signedIn();
     naturali[LISTED] = () => page(address('addr_1', 'whatsapp:dm:1', { actor_id: 'actor_other' }));
+    naturali[ACTOR] = () => reply(200, { id: 'actor_ana', name: 'Ana', tags: {} });
     const response = await handler.handler(get('accounts', cookie));
     expect(await response.json()).toMatchObject({ accounts: [{ accounts: [] }, { accounts: [] }] });
   });
@@ -235,11 +237,34 @@ describe('chats linked by a code', () => {
         address('addr_2', 'whatsapp:dm:2', { actor_id: 'actor_other' }),
         address('addr_3', 'x:dm:3'),
       );
+    naturali[ACTOR] = () => reply(200, { id: 'actor_ana', name: 'Ana', tags: {} });
     naturali[`PATCH ${NATURALI}/addresses/addr_1`] = () => reply(200, address('addr_1', 'whatsapp:dm:1'));
     const response = await handler.handler(post('accounts/whatsapp/unlink', {}, cookie));
     expect(response.status).toBe(204);
-    expect(calls.map((call) => call.call)).toEqual([LISTED, `PATCH ${NATURALI}/addresses/addr_1`]);
-    expect(calls[1]?.body).toEqual({ actor_id: null } satisfies AddressUpdate);
+    expect(calls.map((call) => call.call)).toEqual([LISTED, ACTOR, `PATCH ${NATURALI}/addresses/addr_1`]);
+    expect(calls[2]?.body).toEqual({ actor_id: null } satisfies AddressUpdate);
+  });
+
+  // naturali answers a joined actor's id as the one it was joined into.
+  it('shows and releases the chats of the actor the person’s was joined into', async () => {
+    const { handler, cookie } = await signedIn();
+    naturali[LISTED] = () => page(address('addr_1', 'whatsapp:dm:1', { actor_id: 'actor_into' }));
+    naturali[ACTOR] = () => reply(200, { id: 'actor_into', name: 'Ana', tags: {} });
+    naturali[`PATCH ${NATURALI}/addresses/addr_1`] = () => reply(200, address('addr_1', 'whatsapp:dm:1'));
+    const listed = await handler.handler(get('accounts', cookie));
+    expect(await listed.json()).toMatchObject({ accounts: [{ accounts: [{ account_id: '1' }] }, {}] });
+    const response = await handler.handler(post('accounts/whatsapp/unlink', {}, cookie));
+    expect(response.status).toBe(204);
+    expect(calls.at(-1)?.call).toBe(`PATCH ${NATURALI}/addresses/addr_1`);
+  });
+
+  it('unlinks nothing when the actor an address is bound to cannot be told apart', async () => {
+    const { handler, cookie } = await signedIn();
+    naturali[LISTED] = () => page(address('addr_1', 'whatsapp:dm:1', { actor_id: 'actor_into' }));
+    naturali[ACTOR] = () => refusal(500, 'INTERNAL_ERROR');
+    const response = await handler.handler(post('accounts/whatsapp/unlink', {}, cookie));
+    expect(response.status).toBe(502);
+    expect(calls.map((call) => call.call)).toEqual([LISTED, ACTOR]);
   });
 
   it('says a chat was not unlinked when naturali refuses to release it', async () => {

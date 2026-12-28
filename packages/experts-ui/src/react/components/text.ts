@@ -12,6 +12,7 @@ import type {
   McpMessages,
   ShellMessages,
   ProfilesMessages,
+  GroupsMessages,
   SignInMessages,
 } from './messages.js';
 
@@ -366,6 +367,45 @@ export const profilesText = ({ t }: Catalog): ProfilesMessages => ({
   rename: (name) => t('experts.profiles.rename', { name }),
   limitReached: t('experts.profiles.limitReached'),
   failed: t('experts.profiles.failed'),
+});
+
+export const groupsText = ({ t, prefixed }: Catalog): GroupsMessages => ({
+  title: t('experts.groups.title'),
+  personal: t('experts.groups.personal'),
+  members: t('experts.groups.members'),
+  selectFailed: t('experts.groups.selectFailed'),
+  group: t('experts.groups.group'),
+  intro: t('experts.groups.intro'),
+  noGroup: t('experts.groups.noGroup'),
+  loading: t('experts.groups.loading'),
+  unavailable: t('experts.groups.unavailable'),
+  loadMore: t('experts.groups.loadMore'),
+  you: t('experts.groups.you'),
+  unnamed: t('experts.groups.unnamed'),
+  addTitle: t('experts.groups.addTitle'),
+  addIntro: t('experts.groups.addIntro'),
+  emailLabel: t('experts.groups.emailLabel'),
+  emailPlaceholder: t('experts.groups.emailPlaceholder'),
+  roleLabel: t('experts.groups.roleLabel'),
+  add: t('experts.groups.add'),
+  adding: t('experts.groups.adding'),
+  cancel: t('experts.groups.cancel'),
+  remove: t('experts.groups.remove'),
+  removeIntro: t('experts.groups.removeIntro'),
+  leave: t('experts.groups.leave'),
+  leaveIntro: t('experts.groups.leaveIntro'),
+  added: (email) => t('experts.groups.added', { email }),
+  addedNotified: (email) => t('experts.groups.addedNotified', { email }),
+  roleOf: (name) => t('experts.groups.roleOf', { name }),
+  removeLabel: (name) => t('experts.groups.removeLabel', { name }),
+  removeTitle: (name) => t('experts.groups.removeTitle', { name }),
+  leaveTitle: (name) => t('experts.groups.leaveTitle', { name }),
+  roles: { admin: t('experts.groups.roles.admin'), member: t('experts.groups.roles.member') },
+  errors: {
+    ...prefixed('experts.groups.errors.'),
+    ...prefixed('experts.errors.'),
+    DEFAULT: t('experts.groups.errors.DEFAULT'),
+  },
 });
 
 export const deleteAccountText = ({ t }: Catalog): DeleteAccountMessages => ({

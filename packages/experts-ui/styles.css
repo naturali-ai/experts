@@ -61,7 +61,8 @@
 .experts-chat *,
 .experts-chat *::before,
 .experts-chat *::after {
-  box-sizing: inherit;
+  /* Set, not inherited: the box a browser puts inside <details> breaks the chain. */
+  box-sizing: border-box;
 }
 
 .experts-icon {
@@ -761,6 +762,14 @@ a.experts-nav-item {
   overflow: hidden;
   font-size: 0.875rem;
   white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.experts-account__group {
+  display: block;
+  overflow: hidden;
+  font-size: 0.75rem;
+  color: var(--experts-color-muted);
   text-overflow: ellipsis;
 }
 
@@ -2373,4 +2382,58 @@ a.experts-nav-item {
 .experts-mcp__client-name {
   margin: 0;
   font-weight: 500;
+}
+
+/* The members of a group */
+
+.experts-members__form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.experts-members__form > .experts-input {
+  flex: 1 1 220px;
+}
+
+.experts-members__form > .experts-members__role,
+.experts-members__role {
+  flex: none;
+  width: auto;
+  padding: 8px 12px;
+}
+
+.experts-members__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.experts-members__member {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px var(--experts-space);
+  padding: 12px 0;
+  border-bottom: 1px solid var(--experts-color-rule);
+}
+
+.experts-members__who {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.experts-members__name {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.experts-members__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--experts-space);
 }

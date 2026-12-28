@@ -9,6 +9,7 @@ From `@naturali/experts-ui/react`, with `@naturali/experts-ui/styles.css`.
 | `app`                                                              | An app made with [`defineApp`](#defineapp)                       |
 | `mount`                                                            | Where the views of `app` start; default `/` ([mount](../guides/define-app.md#where-it-is-mounted)) |
 | `basePath`                                                         | Where the handler is mounted                                     |
+| `fetch`                                                            | Sends the calls in place of the global `fetch` ([another origin](../guides/compose.md#a-handler-on-another-origin)) |
 | `onSignedIn`, `onSignedOut`                                        |                                                                  |
 | `locale`, `initialLocale`, `locales`, `onLocaleChange`, `messages` | [Languages](../guides/languages.md)                              |
 | `components`                                                       | Replaces or removes parts ([slots](../guides/layout.md))         |
@@ -30,8 +31,8 @@ and `buyCreditsUrl`; the other props of `<ExpertsApp/>` are type errors.
 
 | Component   | Props                                                                             |
 | ----------- | --------------------------------------------------------------------------------- |
-| `<SignIn/>` | `basePath`, `onSignedIn`, `onSignedOut`, `messages`, `errorMessages`, `className` |
-| `<Chat/>`   | `basePath`, `messages`, `errorMessages`, `MessageContent`, `buyCreditsUrl`, `className` |
+| `<SignIn/>` | `basePath`, `fetch`, `onSignedIn`, `onSignedOut`, `messages`, `errorMessages`, `className` |
+| `<Chat/>`   | `basePath`, `fetch`, `messages`, `errorMessages`, `MessageContent`, `buyCreditsUrl`, `className` |
 
 On its own, `<Chat/>` resumes the person's latest open session under a header
 of its own; inside `<ExpertsProvider>`, it shows the selected one, and the
@@ -66,6 +67,8 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<AccountMenu/>`            | The person, the profiles, "Connections", the language, "Delete account" and "Sign out"                                                                  |
 | `<LocaleMenu/>`             | The language switch                                                                                                                                       |
 | `<ProfileMenu/>`          | The profile switch: select, rename the active one, create; nothing without profiles ([Profiles](../guides/profiles.md))                          |
+| `<GroupMenu/>`            | The group switch and the link to its members (`members={false}` leaves the link out); nothing for a person in no group ([Groups](../guides/groups.md)) |
+| `<GroupMembers/>`         | The members of the active group, which an admin adds, changes and removes ([Groups](../guides/groups.md#the-members-page)) |
 | `<DataLink/>`, `<Data/>`    | "Your data", and the page it opens                                                                                                                        |
 | `<ConnectionsLink/>`, `<Connections/>` | "Connections", and the page whose tabs are `<Mcp/>`, `<LinkedAccounts/>` and `<ConnectedServices/>`; `components` replaces or leaves out a tab |
 | `<Mcp/>`                    | The "AI assistants" tab: how to connect an AI client, and the clients connected                                                                           |

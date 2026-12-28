@@ -11,7 +11,9 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { contextIdOf } from './context.js';
 import { CHECKOUT_PARAM } from './checkoutParam.js';
+import { useHandler, type ExpertsFetch, type ExpertsHandlerTarget } from './handler.js';
 import { readAnswered, storeAnswered, type Answered } from './answered.js';
 import { useSessions, type SessionSummary, type UseSessions } from './sessions.js';
 import {
@@ -43,6 +45,11 @@ export type ExpertsProviderProps = {
   /** Where `createExpertsHandler` is mounted. Default `/api/experts`. */
   basePath?: string;
   /**
+   * Sends every call in place of the global `fetch`, such as one that adds an
+   * `Authorization` header for a handler on another origin.
+   */
+  fetch?: ExpertsFetch;
+  /**
    * The open session; `null` is a new conversation. Leave it out and the
    * provider keeps it in the page URL's `?session=`.
    */
@@ -53,7 +60,7 @@ export type ExpertsProviderProps = {
   onSignedOut?: () => void;
   /**
    * Where each page lives; by default `/`, `/data`, `/mcp`, `/accounts`,
-   * `/services`, `/credits` and `/delete-account`.
+   * `/services`, `/credits`, `/group-members` and `/delete-account`.
    */
   paths?: Partial<ExpertsPaths>;
   /**
@@ -89,6 +96,8 @@ export type ExpertsPaths = {
   services: string;
   /** The person's credits and the packages on sale. */
   credits: string;
+  /** The members of the group the person acts in. */
+  groupMembers: string;
   /** Confirms deleting the person's account. */
   deleteAccount: string;
 };
@@ -111,6 +120,7 @@ export type ExpertsPage =
   | { kind: 'accounts' }
   | { kind: 'services' }
   | { kind: 'credits' }
+  | { kind: 'group-members' }
   | { kind: 'delete-account' }
   | { kind: 'view'; viewId: string; params: ViewParams }
   | { kind: 'not-found' }
@@ -118,6 +128,8 @@ export type ExpertsPage =
 
 export type ExpertsContextValue = {
   basePath: string;
+  /** What the hooks call the handler through. */
+  handler: ExpertsHandlerTarget;
   /** Sign-in state and actions for the person. */
   auth: UseSignIn;
   /** The person's open sessions with the Expert. */
@@ -143,6 +155,8 @@ export type ExpertsContextValue = {
   openServices: () => void;
   /** Shows the person's credits and the packages on sale (`paths.credits`). */
   openCredits: () => void;
+  /** Shows the members of the active group (`paths.groupMembers`). */
+  openGroupMembers: () => void;
   /** Shows the page confirming the account's deletion (`paths.deleteAccount`). */
   openDeleteAccount: () => void;
   /** Opens a new conversation whose first message is `message`, sent by the chat. */
@@ -227,6 +241,7 @@ const DEFAULT_PATHS: ExpertsPaths = {
   accounts: '/accounts',
   services: '/services',
   credits: '/credits',
+  groupMembers: '/group-members',
   deleteAccount: '/delete-account',
 };
 
@@ -271,6 +286,7 @@ export const readPage = (
   if (path === paths.accounts) return { kind: 'accounts' };
   if (path === paths.services) return { kind: 'services' };
   if (path === paths.credits) return { kind: 'credits' };
+  if (path === paths.groupMembers) return { kind: 'group-members' };
   if (path === paths.deleteAccount) return { kind: 'delete-account' };
   if (path === paths.data) {
     const playbookId = url.searchParams.get(PLAYBOOK);
@@ -312,14 +328,16 @@ const navigate = (
 };
 
 export const ExpertsProvider = (props: ExpertsProviderProps) => {
-  const basePath = (props.basePath ?? '/api/experts').replace(/\/+$/, '');
+  const handler = useHandler({ basePath: props.basePath, fetch: props.fetch });
+  const { basePath } = handler;
   const auth = useSignIn({
     basePath,
+    fetch: handler.fetch,
     onSignedIn: props.onSignedIn,
     onSignedOut: props.onSignedOut,
   });
   const actorId = auth.status === 'signed-in' ? (auth.actor?.id ?? null) : null;
-  const sessions = useSessions({ basePath, actorId });
+  const sessions = useSessions({ handler, contextId: contextIdOf(auth) });
   const own = props.paths;
   const paths = useMemo<ExpertsPaths>(
     () => ({
@@ -329,6 +347,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       accounts: trimPath(own?.accounts ?? DEFAULT_PATHS.accounts),
       services: trimPath(own?.services ?? DEFAULT_PATHS.services),
       credits: trimPath(own?.credits ?? DEFAULT_PATHS.credits),
+      groupMembers: trimPath(own?.groupMembers ?? DEFAULT_PATHS.groupMembers),
       deleteAccount: trimPath(own?.deleteAccount ?? DEFAULT_PATHS.deleteAccount),
     }),
     [
@@ -338,6 +357,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       own?.accounts,
       own?.services,
       own?.credits,
+      own?.groupMembers,
       own?.deleteAccount,
     ],
   );
@@ -433,6 +453,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
   const openAccounts = useCallback(() => goTo(paths.accounts, {}), [goTo, paths]);
   const openServices = useCallback(() => goTo(paths.services, {}), [goTo, paths]);
   const openCredits = useCallback(() => goTo(paths.credits, {}), [goTo, paths]);
+  const openGroupMembers = useCallback(() => goTo(paths.groupMembers, {}), [goTo, paths]);
   const openDeleteAccount = useCallback(() => goTo(paths.deleteAccount, {}), [goTo, paths]);
 
   // Kept per person: the next one to sign in never goes back to another's page.
@@ -548,6 +569,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
   const value = useMemo<ExpertsContextValue>(
     () => ({
       basePath,
+      handler,
       auth,
       sessions,
       sessionId,
@@ -561,6 +583,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       openAccounts,
       openServices,
       openCredits,
+      openGroupMembers,
       openDeleteAccount,
       ask,
       takeAsked,
@@ -599,11 +622,13 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       compiled,
       creditReads,
       detailsOpen,
+      handler,
       openData,
       openMcp,
       openAccounts,
       openServices,
       openCredits,
+      openGroupMembers,
       openDeleteAccount,
       openPanel,
       openView,
