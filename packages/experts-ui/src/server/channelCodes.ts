@@ -11,9 +11,6 @@ export type ChannelCode = {
   expiresAt: number;
 };
 
-// Called by path: the SDK has no typed method yet. Once it has, swap it in here.
-const CHANNEL_CODE_URL = '/v1/projects/{project_id}/actor-auth/link/channel-code';
-
 const readCode = (data: unknown): ChannelCode | null => {
   if (!isRecord(data) || typeof data.code !== 'string' || !data.code) return null;
   const expiresAt = new Date(String(data.expires_at)).getTime();
@@ -33,15 +30,13 @@ export const createChannelCodes =
   }) =>
     call({
       run: () =>
-        args.clientFor(request.accessToken).http.post({
-          url: CHANNEL_CODE_URL,
+        args.clientFor(request.accessToken).actorAuth.createActorChannelLinkCode({
           path: { project_id: args.projectId },
           body: {
             channel_id: request.channelId,
             ...(request.language ? { language: request.language } : {}),
             ...(request.bringCases === null ? {} : { bring_cases: request.bringCases }),
           },
-          headers: { 'Content-Type': 'application/json' },
         }),
       read: readCode,
     });
