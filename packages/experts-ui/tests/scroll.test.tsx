@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Chat, ExpertsProvider, useExperts, type ExpertsView } from '../src/react/index.js';
 
@@ -18,7 +18,7 @@ const runs: ExpertsView = {
 let experts: ReturnType<typeof useExperts>;
 const Probe = () => {
   const value = useExperts();
-  useEffect(() => {
+  useLayoutEffect(() => {
     experts = value;
   });
   return null;
