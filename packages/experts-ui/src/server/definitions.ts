@@ -1,6 +1,7 @@
 import type {
   CaseField,
   CaseNodeView,
+  CasePause,
   CaseView,
   NodeKind,
   NodeState,
@@ -265,7 +266,11 @@ const nodeView = (definition: DefinitionNode, node: Record<string, unknown>): Ca
 };
 
 /** A case as its definition lays it out: the definition's nodes, in order. */
-export const caseView = (args: { data: unknown; definition: Definition }): CaseView | null => {
+export const caseView = (args: {
+  data: unknown;
+  definition: Definition;
+  paused: CasePause | null;
+}): CaseView | null => {
   const data = args.data;
   if (!isRecord(data) || !text(data.id) || !text(data.playbook_id)) return null;
   const nodes = new Map<string, Record<string, unknown>>();
@@ -278,6 +283,7 @@ export const caseView = (args: { data: unknown; definition: Definition }): CaseV
     subject: text(data.subject),
     created_at: time(data.created_at),
     updated_at: time(data.updated_at),
+    paused: args.paused,
     nodes: args.definition.nodes.map((node) => nodeView(node, nodes.get(node.id) ?? {})),
   };
 };

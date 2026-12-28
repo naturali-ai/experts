@@ -186,6 +186,11 @@ export const dataText = ({ t, locale, prefixed }: Catalog): DataMessages => ({
   answeredPromptMany: (count) => t('experts.data.answeredPromptMany', { count }),
   answeredPromptManyIn: ({ count, names }) =>
     t('experts.data.answeredPromptManyIn', { count, names }),
+  outOfCredits: t('experts.data.outOfCredits'),
+  buyCredits: t('experts.chat.buyCredits'),
+  resumeCase: t('experts.data.resumeCase'),
+  resumeFailed: t('experts.data.resumeFailed'),
+  stopped: t('experts.data.stopped'),
   conversationCases: (count) => t('experts.data.conversationCases', { count }),
   expertHere: t('experts.data.expertHere'),
   expertMoved: (name) => t('experts.data.expertMoved', { name }),

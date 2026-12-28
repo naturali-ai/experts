@@ -182,6 +182,14 @@ export type DataMessages = {
   answeredPromptMany: (count: number) => string;
   /** The same, when some are in a case the Expert is not on; `names` is the cases'. */
   answeredPromptManyIn: (args: { count: number; names: string }) => string;
+  /** A case stopped because the person's account cannot pay. */
+  outOfCredits: string;
+  buyCredits: string;
+  /** Continues it. */
+  resumeCase: string;
+  resumeFailed: string;
+  /** The state of a step it stopped, in place of the working one. */
+  stopped: string;
   /** Opens the list of the conversation's cases. */
   conversationCases: (count: number) => string;
   /** Marks the Expert's case in that list. */

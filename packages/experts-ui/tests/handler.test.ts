@@ -1231,6 +1231,7 @@ describe('data', () => {
         subject: '2026-10',
         created_at: '2026-12-10T10:00:00.000Z',
         updated_at: '2026-12-10T10:05:00.000Z',
+        paused: null,
         nodes: [
           {
             id: 'sales',
@@ -1721,6 +1722,194 @@ describe('data', () => {
       ] as const) {
         expect((await experts().handler(post(path, body))).status).toBe(401);
       }
+      expect(calls).toHaveLength(0);
+    });
+  });
+
+  describe('a paused case', () => {
+    const casePath = 'data/playbooks/pbk_month/cases/pbk_case_oct';
+    const resumePath = `${casePath}/resume`;
+    const paused = { automation_status: 'paused', pause_requested_at: '2026-12-10T10:06:00.000Z' };
+    const run = (status: string, code: string | null) => ({
+      id: `pbk_exe_${status}`,
+      node_id: 'result',
+      status,
+      error: code && { code, message: `${code} message` },
+    });
+    const unpayable = run('queued', 'ACTOR_SPEND_UNPAYABLE');
+    const runs = (...data: unknown[]) => reply(200, { data, next_cursor: null });
+    const playbooksRead = () => [
+      reply(200, playbookRecord('pbk_entry')),
+      reply(200, playbookRecord('pbk_month')),
+    ];
+    const definitionRead = () =>
+      reply(200, { playbook_id: 'pbk_month', version: 2, config: { definition: monthDefinition } });
+    const caseReads = (read: unknown) => {
+      replies.push(...playbooksRead(), reply(200, read), definitionRead());
+    };
+    const pausedIn = async (response: Response) => {
+      expect(response.status).toBe(200);
+      return ((await response.json()) as { case: { paused: unknown } }).case.paused;
+    };
+    const runsRead = projectRead(
+      'playbook-cases/pbk_case_oct/executions?actor_id=actor_ana&playbook_id=pbk_month&limit=100',
+    );
+    const resumed = {
+      url: `${NATURALI}/playbook-cases/pbk_case_oct/resume?actor_id=actor_ana&playbook_id=pbk_month`,
+      method: 'POST',
+      authorization: `Bearer ${API_KEY}`,
+      body: undefined,
+    };
+    const resumes = () => calls.filter((call) => call.method === 'POST');
+
+    it('says it stopped for lack of credits when a run of it waits unpaid', async () => {
+      const { cookie, handler } = await signedIn();
+      caseReads(caseRecord(paused));
+      // One beside it failed on its own since.
+      replies.push(runs(run('failed', 'AI_PROVIDER_ERROR'), unpayable, run('completed', null)));
+      expect(await pausedIn(await handler.handler(get(casePath, cookie)))).toBe('credits');
+      expect(calls[2]?.authorization).toBe(ACTOR_TOKEN);
+      expect(calls.slice(4)).toEqual([runsRead]);
+    });
+
+    it.each([
+      ['no run', []],
+      ['a run the project cannot pay', [run('queued', 'SPEND_UNPAYABLE')]],
+      ['an unpaid run that has started again', [run('running', 'ACTOR_SPEND_UNPAYABLE')]],
+      ['runs that wait their turn', [run('queued', null)]],
+    ])('says it is another pause with %s', async (_, list) => {
+      const { cookie, handler } = await signedIn();
+      caseReads(caseRecord(paused));
+      replies.push(runs(...list));
+      expect(await pausedIn(await handler.handler(get(casePath, cookie)))).toBe('other');
+    });
+
+    it('reads no runs of a case that is not paused itself', async () => {
+      const { cookie, handler } = await signedIn();
+      caseReads(caseRecord({ automation_status: 'running', pause_requested_at: null }));
+      expect(await pausedIn(await handler.handler(get(casePath, cookie)))).toBeNull();
+      replies.push(reply(200, caseRecord({ automation_status: 'paused', pause_requested_at: null })));
+      expect(await pausedIn(await handler.handler(get(casePath, cookie)))).toBe('other');
+      expect(calls).toHaveLength(5);
+    });
+
+    it('still shows the case when its runs cannot be read', async () => {
+      const { cookie, handler } = await signedIn();
+      caseReads(caseRecord(paused));
+      replies.push(refusal(403, 'FORBIDDEN'));
+      expect(await pausedIn(await handler.handler(get(casePath, cookie)))).toBe('other');
+      expect(console.error).toHaveBeenCalled();
+    });
+
+    it('continues one stopped for lack of credits, held to the person', async () => {
+      const { cookie, handler } = await signedIn();
+      caseReads(caseRecord(paused));
+      replies.push(runs(unpayable), reply(200, caseRecord()), reply(200, caseRecord()));
+      const response = await handler.handler(post(resumePath, { actor_id: 'actor_bia' }, cookie));
+      expect(await pausedIn(response)).toBeNull();
+      expect(calls.slice(4)).toEqual([
+        runsRead,
+        resumed,
+        {
+          url: `${NATURALI}/playbook-cases/pbk_case_oct?actor_id=actor_ana`,
+          method: 'GET',
+          authorization: ACTOR_TOKEN,
+          body: undefined,
+        },
+      ]);
+    });
+
+    it('answers it stopped again when the person still cannot pay', async () => {
+      const { cookie, handler } = await signedIn();
+      caseReads(caseRecord(paused));
+      replies.push(
+        runs(unpayable),
+        reply(200, caseRecord()),
+        reply(200, caseRecord(paused)),
+        runs(unpayable),
+      );
+      expect(await pausedIn(await handler.handler(post(resumePath, {}, cookie)))).toBe('credits');
+      expect(resumes()).toHaveLength(1);
+    });
+
+    it('leaves any other pause, and a case that runs, as they are', async () => {
+      const { cookie, handler } = await signedIn();
+      caseReads(caseRecord(paused));
+      replies.push(runs(run('failed', 'AI_PROVIDER_ERROR')));
+      expect(await pausedIn(await handler.handler(post(resumePath, {}, cookie)))).toBe('other');
+      replies.push(reply(200, caseRecord()));
+      expect(await pausedIn(await handler.handler(post(resumePath, {}, cookie)))).toBeNull();
+      expect(resumes()).toHaveLength(0);
+    });
+
+    it('continues once from two tabs at the same time, and both succeed', async () => {
+      const { cookie, handler } = await signedIn();
+      let stopped = true;
+      let lifted = 0;
+      let reading = 0;
+      let bothRead = () => {};
+      const both = new Promise<void>((resolve) => {
+        bothRead = resolve;
+      });
+      vi.mocked(fetch).mockImplementation(async (input) => {
+        const { pathname } = new URL((input as Request).url);
+        const path = pathname.split(`${PROJECT_ID}/`)[1] ?? '';
+        if (path.endsWith('/versions/2')) return definitionRead();
+        if (path.startsWith('playbooks/')) return reply(200, playbookRecord(path.split('/')[1] ?? ''));
+        if (path.endsWith('/executions')) {
+          // Each tab sees the stop before either lifts it.
+          reading += 1;
+          if (reading === 2) bothRead();
+          await both;
+          return runs(unpayable);
+        }
+        if (path.endsWith('/resume')) {
+          if (!stopped) return refusal(409, 'PLAYBOOK_CASE_NOT_PAUSED');
+          stopped = false;
+          lifted += 1;
+        }
+        return reply(200, caseRecord(stopped ? paused : {}));
+      });
+      const answers = await Promise.all(
+        [1, 2].map(() => handler.handler(post(resumePath, {}, cookie))),
+      );
+      expect(await Promise.all(answers.map(pausedIn))).toEqual([null, null]);
+      expect(lifted).toBe(1);
+    });
+
+    it.each([casePath, resumePath])('answers 404 at %s for a case of another person', async (path) => {
+      const { cookie, handler } = await signedIn();
+      replies.push(...playbooksRead(), refusal(404, 'RESOURCE_NOT_FOUND'));
+      const request = path === resumePath ? post(path, {}, cookie) : get(path, cookie);
+      const response = await handler.handler(request);
+      expect(response.status).toBe(404);
+      expect(calls).toHaveLength(3);
+      expect(calls[2]?.url).toContain('actor_id=actor_ana');
+    });
+
+    it.each([
+      ['the case is gone', refusal(404, 'RESOURCE_NOT_FOUND'), 404, 'RESOURCE_NOT_FOUND'],
+      ['the project is paused', refusal(409, 'PROJECT_PAUSED'), 409, 'PROJECT_PAUSED'],
+      ['the project key may not', refusal(403, 'FORBIDDEN'), 502, 'EXPERT_UNAVAILABLE'],
+    ])('says why it did not continue when %s', async (_, refused, status, code) => {
+      const { cookie, handler } = await signedIn();
+      caseReads(caseRecord(paused));
+      replies.push(runs(unpayable), refused);
+      const response = await handler.handler(post(resumePath, {}, cookie));
+      expect(response.status).toBe(status);
+      expect(await response.json()).toMatchObject({ error: { code } });
+    });
+
+    it('does not continue one whose runs cannot be read', async () => {
+      const { cookie, handler } = await signedIn();
+      caseReads(caseRecord(paused));
+      replies.push(refusal(403, 'FORBIDDEN'));
+      expect((await handler.handler(post(resumePath, {}, cookie))).status).toBe(502);
+      expect(resumes()).toHaveLength(0);
+    });
+
+    it('refuses someone not signed in', async () => {
+      expect((await experts().handler(post(resumePath, {}))).status).toBe(401);
       expect(calls).toHaveLength(0);
     });
   });

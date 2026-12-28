@@ -105,9 +105,9 @@ export type UseCase = {
   status: ReadStatus;
   case: CaseView | null;
   error: ExpertsError | null;
-  /** A write or confirmation is on its way. */
+  /** A write, confirmation or resume is on its way. */
   pending: boolean;
-  /** Why the last write or confirmation was refused; cleared by the next. */
+  /** Why the last write, confirmation or resume was refused; cleared by the next. */
   actionError: ExpertsError | null;
   /** Reads the case again. */
   refresh: () => Promise<void>;
@@ -119,6 +119,12 @@ export type UseCase = {
     decision: 'approve' | 'reject';
     reason?: string;
   }) => Promise<ExpertsError | null>;
+  /**
+   * Continues a case stopped for lack of credits (`case.paused === 'credits'`);
+   * any other is left as it is. `null` once done, also when the person still
+   * cannot pay: the case then reads as stopped again.
+   */
+  resume: () => Promise<ExpertsError | null>;
 };
 
 type CaseState = {
@@ -152,7 +158,7 @@ const writesOf = (counts: WriteCounts, key: string) => {
 /**
  * One of the person's cases, laid out by its playbook version; `null` reads
  * none. It is read again while a node is working, so a result shows once it is
- * ready.
+ * ready, and less often while the case is stopped for lack of credits.
  */
 export const useCase = (args: { playbookId: string; caseId: string } | null): UseCase => {
   const { basePath, auth } = useExperts();
@@ -202,14 +208,15 @@ export const useCase = (args: { playbookId: string; caseId: string } | null): Us
 
   const shown = state.key === key && key ? state : null;
   const working = !!shown?.case?.nodes.some(isWorking);
+  const stopped = shown?.case?.paused === 'credits';
   useEffect(() => {
     if (!key || !working) return;
     const timer = setTimeout(() => {
       setPolled({ key, count: polls + 1 });
       void load(key);
-    }, polls < FAST_POLLS ? POLL_MS : SLOW_POLL_MS);
+    }, polls < FAST_POLLS && !stopped ? POLL_MS : SLOW_POLL_MS);
     return () => clearTimeout(timer);
-  }, [key, load, polls, working, shown?.case]);
+  }, [key, load, polls, working, stopped, shown?.case]);
 
   const act = useCallback(
     async (target: string, body: unknown): Promise<ExpertsError | null> => {
@@ -264,6 +271,8 @@ export const useCase = (args: { playbookId: string; caseId: string } | null): Us
     [act, shown?.case],
   );
 
+  const resume = useCallback(() => act('resume', {}), [act]);
+
   return {
     status: shown ? shown.status : 'loading',
     case: shown?.case ?? null,
@@ -273,6 +282,7 @@ export const useCase = (args: { playbookId: string; caseId: string } | null): Us
     refresh,
     write,
     confirm,
+    resume,
   };
 };
 

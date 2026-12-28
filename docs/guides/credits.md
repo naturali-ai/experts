@@ -33,6 +33,10 @@ there, and no other:
 - **The refusal.** naturali refuses a turn the account cannot pay with
   `402 ACTOR_SPEND_UNPAYABLE`. The chat shows "You are out of credits." and the
   same "Buy credits" link.
+- **The case that stopped.** When an agent of a playbook case cannot be paid,
+  the case stops, its answers kept. Beside the chat and in "Your data" it says
+  so, with the same "Buy credits" link and "Continue", which runs what stopped.
+  A person who still cannot pay sees it stopped again.
 - **The Credits page**, at `/credits` (`CreditsPage` slot): the balance and the
   packages on sale, each with its price and a "Buy" button that sends the
   person to the payment page. When that page does not open, the reason shows
@@ -131,10 +135,10 @@ account, newest first, each row dated and signed:
 
 ### A screen of your own
 
-`useCreditPackages()` and `useCreditCheckout()` sell, and
-`useCheckoutReturn()` tells how the checkout went, and `useCreditHistory()`
-lists the history
-([Hooks](../reference/hooks.md#credits)):
+`useCreditPackages()` and `useCreditCheckout()` sell, `useCheckoutReturn()`
+tells how the checkout went, `useCreditHistory()` lists the history
+([Hooks](../reference/hooks.md#credits)), and [`useCase`](../reference/hooks.md#data)
+tells and continues a case stopped for lack of credits:
 
 ```tsx
 const { packages } = useCreditPackages();
@@ -157,14 +161,18 @@ policies needs:
 - to sell, `credit-packages:ListCreditPackages`,
   `credit-packages:GetCreditPackage` and
   `credit-packages:CreateCreditPackageCheckout`;
-- to follow a checkout and list the history, `ledgers:ListLedgerTransfers`.
+- to follow a checkout and list the history, `ledgers:ListLedgerTransfers`;
+- to tell and continue a case stopped for lack of credits,
+  `playbooks:ListPlaybookCaseExecutions` and `playbooks:ResumePlaybookCase`.
 
 ## Your own words and parts
 
 The texts are `experts.credits.*`, such as `experts.credits.balance` (with
 `{amount}`), `experts.credits.title` and `experts.credits.buy`;
 `experts.credits.errors.<CODE>`, why a checkout did not open;
-`experts.chat.errors.ACTOR_SPEND_UNPAYABLE` and `experts.chat.buyCredits`
+`experts.chat.errors.ACTOR_SPEND_UNPAYABLE` and `experts.chat.buyCredits`;
+`experts.data.outOfCredits`, `experts.data.resumeCase` and
+`experts.data.resumeFailed`, on a case that stopped
 ([Languages](languages.md)):
 
 ```tsx

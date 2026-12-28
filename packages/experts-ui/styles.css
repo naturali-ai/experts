@@ -1176,6 +1176,19 @@ a.experts-nav-item {
   flex: none;
 }
 
+.experts-case-stop {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px;
+  font-size: 0.875rem;
+  background: var(--experts-color-hover);
+  border-bottom: 1px solid var(--experts-color-border);
+}
+
+.experts-case-stop > p {
+  margin: 0;
+}
+
 .experts-case__header > *,
 .experts-case__field > * {
   margin: 0;

@@ -11,8 +11,17 @@ import {
   type UseCase,
   type UseSessionCase,
 } from '../hooks.js';
-import { actionText, Control, fieldLabel, initialDraft, readable, valueOf, type Draft } from './CaseAnswers.js';
-import { awaitsApproval, formatValue, Node, playbookTitle } from './Data.js';
+import {
+  actionText,
+  Control,
+  CreditsStop,
+  fieldLabel,
+  initialDraft,
+  readable,
+  valueOf,
+  type Draft,
+} from './CaseAnswers.js';
+import { awaitsApproval, formatValue, Node, playbookTitle, stateText } from './Data.js';
 import type { DataMessages } from './messages.js';
 import { useDataText } from './strings.js';
 
@@ -302,7 +311,8 @@ type Start = { caseId: string; unset: ReadonlySet<string> };
  * The case the conversation is working on, for the person to follow and fill
  * beside the chat: the next few answers it needs, then its other steps,
  * folded. Answers are saved as they are given, without a turn; "Continue"
- * hands them to the Expert whenever the person wants. When the Expert moves to
+ * hands them to the Expert whenever the person wants. A case stopped for lack
+ * of credits says so, and "Continue" then resumes it. When the Expert moves to
  * another case while the person is answering, this one stays and says so.
  */
 export const SessionCase = (props: SessionCaseProps) => {
@@ -426,6 +436,7 @@ export const SessionCase = (props: SessionCaseProps) => {
           </button>
         </div>
       ) : null}
+      <CreditsStop key={view.id} answers={read} text={text} onResume={() => setActedOn(null)} />
       <header className="experts-case__header">
         {subject && title ? <p className="experts-label experts-label--accent">{title}</p> : null}
         <h2 className="experts-details__title">{subject ?? title}</h2>
@@ -457,7 +468,7 @@ export const SessionCase = (props: SessionCaseProps) => {
           <ul className="experts-case__steps" role="status">
             {working.map((item) => (
               <li key={item.id}>
-                {item.title ?? readable(item.id)} · {text.states[item.state]}
+                {item.title ?? readable(item.id)} · {stateText(item, view, text)}
               </li>
             ))}
           </ul>
@@ -480,7 +491,8 @@ export const SessionCase = (props: SessionCaseProps) => {
           </details>
         ) : null}
       </div>
-      {answered.length ? (
+      {/* The Expert's turn would be refused too while the case is stopped. */}
+      {answered.length && view.paused !== 'credits' ? (
         <footer className="experts-case__footer">
           <span role="status">
             {offScreen

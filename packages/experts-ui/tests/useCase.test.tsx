@@ -1,23 +1,37 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ExpertsProvider, useCase } from '../src/react/index.js';
 
 let node: { id: string; kind: string; state: string; decision_id: string | null };
+let paused: string | null;
 let reads: number;
+/** What continuing the case does, before it answers the case. */
+let onResume: () => Response | void;
+let resumes: number;
 
 beforeEach(() => {
   vi.useFakeTimers();
   node = { id: 'draft', kind: 'execute', state: 'running', decision_id: null };
+  paused = null;
   reads = 0;
+  onResume = () => {
+    paused = null;
+  };
+  resumes = 0;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string) => {
       const path = input.replace('/api/experts/', '');
       if (path === 'session') return Response.json({ actor: { id: 'actor_ana', email: null } });
       if (path === 'chat/sessions') return Response.json({ sessions: [], next_cursor: null });
+      const view = () => Response.json({ case: { id: 'case_1', paused, nodes: [node] } });
+      if (path === 'data/playbooks/pbk_1/cases/case_1/resume') {
+        resumes += 1;
+        return onResume() ?? view();
+      }
       reads += 1;
-      return Response.json({ case: { id: 'case_1', nodes: [node] } });
+      return view();
     }),
   );
 });
@@ -31,7 +45,16 @@ afterEach(() => {
 const State = () => {
   const read = useCase({ playbookId: 'pbk_1', caseId: 'case_1' });
   const shown = read.case?.nodes[0];
-  return <p>{shown?.decision_id ?? shown?.state ?? read.status}</p>;
+  return (
+    <>
+      <p>{shown?.decision_id ?? shown?.state ?? read.status}</p>
+      <p>paused: {String(read.case?.paused)}</p>
+      <p>refused: {String(read.actionError?.code)}</p>
+      <button type="button" onClick={() => void read.resume()}>
+        Resume
+      </button>
+    </>
+  );
 };
 
 // One `act` holds React's updates until it ends, so each second takes its own.
@@ -92,4 +115,64 @@ it('reads on until a ready executor has run', async () => {
   node = { ...node, state: 'done' };
   await pass(3000);
   expect(screen.getByText('done')).toBeTruthy();
+});
+
+const open = async () => {
+  render(
+    <ExpertsProvider>
+      <State />
+    </ExpertsProvider>,
+  );
+  await pass(1000);
+};
+const resume = async () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+};
+
+it('tells a case stopped for lack of credits and reads it less often until it continues', async () => {
+  await open();
+  paused = 'credits';
+  await pass(3000);
+  expect(screen.getByText('paused: credits')).toBeTruthy();
+
+  const stopped = reads;
+  await pass(20_000);
+  expect(reads - stopped).toBeLessThanOrEqual(2);
+
+  await resume();
+  expect(resumes).toBe(1);
+  expect(screen.getByText('paused: null')).toBeTruthy();
+  const continued = reads;
+  await pass(10_000);
+  expect(reads - continued).toBeGreaterThanOrEqual(4);
+});
+
+it('tells any other pause apart, and reads the case as before', async () => {
+  paused = 'other';
+  await open();
+  expect(screen.getByText('paused: other')).toBeTruthy();
+  const before = reads;
+  await pass(10_000);
+  expect(reads - before).toBeGreaterThanOrEqual(4);
+});
+
+it('shows the case stopped again when the person still cannot pay', async () => {
+  paused = 'credits';
+  await open();
+  await resume();
+  expect(screen.getByText('paused: null')).toBeTruthy();
+  paused = 'credits';
+  await pass(3000);
+  expect(screen.getByText('paused: credits')).toBeTruthy();
+});
+
+it('keeps the case stopped and says why when it does not continue', async () => {
+  paused = 'credits';
+  await open();
+  onResume = () =>
+    Response.json({ error: { code: 'PROJECT_PAUSED', message: '' } }, { status: 409 });
+  await resume();
+  expect(screen.getByText('refused: PROJECT_PAUSED')).toBeTruthy();
+  expect(screen.getByText('paused: credits')).toBeTruthy();
 });

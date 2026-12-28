@@ -43,6 +43,7 @@ const caseOf = (id: string, playbook: string, nodes: CaseView['nodes']): CaseVie
   subject: null,
   created_at: null,
   updated_at: null,
+  paused: null,
   nodes,
 });
 
@@ -59,6 +60,9 @@ let onTurn: () => void;
 let holdTurn: Promise<void> | null;
 /** Whether naturali runs a turn no one here started. */
 let generating: boolean;
+/** Whether the person can pay when they continue a case. */
+let payable: boolean;
+let resumed: string[];
 
 const answer = (caseId: string, name: string, value: unknown) => {
   for (const node of cases[caseId]!.nodes) {
@@ -71,6 +75,7 @@ const answer = (caseId: string, name: string, value: unknown) => {
 const read = (id: string) => {
   const view = structuredClone(cases[id]!);
   for (const node of view.nodes) {
+    if (node.kind !== 'collect') continue;
     node.missing = node.fields
       .filter((item) => item.required && item.manual && item.value === null)
       .map((item) => item.name);
@@ -109,6 +114,8 @@ beforeEach(() => {
   onTurn = () => {};
   holdTurn = null;
   generating = false;
+  payable = true;
+  resumed = [];
   const session = {
     id: 'sess_1',
     name: 'Severance',
@@ -144,6 +151,17 @@ beforeEach(() => {
         return new Response('event: done\ndata: {"status":"completed"}\n\n', {
           headers: { 'Content-Type': 'text/event-stream' },
         });
+      }
+      const [, stopped] = path.match(/cases\/(\w+)\/resume$/) ?? [];
+      if (stopped) {
+        resumed.push(stopped);
+        if (refusal) {
+          const { status, code } = refusal;
+          refusal = null;
+          return Response.json({ error: { code, message: code } }, { status });
+        }
+        if (payable) cases[stopped]!.paused = null;
+        return Response.json({ case: read(stopped) });
       }
       const [, caseId, write] = path.match(/cases\/(\w+)(\/inputs)?$/) ?? [];
       if (!caseId) return Response.json({}, { status: 404 });
@@ -437,6 +455,92 @@ describe('the case beside the chat', () => {
     await user.type(within(side).getByLabelText('Field 1'), 'bad{Enter}');
     expect(await within(side).findByRole('alert')).toBeTruthy();
     expect((within(side).getByLabelText('Field 1') as HTMLInputElement).value).toBe('bad');
+  });
+
+  describe('stopped for lack of credits', () => {
+    const BUY = 'https://pay.example.com/credits';
+    const stop = () => {
+      cases.case_1!.nodes.push({
+        ...collect('letter', []),
+        title: 'Letter',
+        kind: 'execute',
+        state: 'running',
+      });
+      cases.case_1!.paused = 'credits';
+    };
+
+    it('says so with where to buy them, and continues', async () => {
+      const user = userEvent.setup();
+      stop();
+      render(<ExpertsApp buyCreditsUrl={BUY} />);
+      const side = await panel();
+      expect(within(side).getByText(/You ran out of credits/)).toBeTruthy();
+      expect(within(side).getByRole('link', { name: 'Buy credits' }).getAttribute('href')).toBe(BUY);
+      expect(within(side).getByText('Letter · Stopped')).toBeTruthy();
+
+      await user.click(within(side).getByRole('button', { name: 'Continue' }));
+      await waitFor(() => expect(within(side).queryByText(/You ran out of credits/)).toBeNull());
+      expect(resumed).toEqual(['case_1']);
+      expect(sent).toEqual([]);
+      expect(within(side).getByText('Letter · Working')).toBeTruthy();
+    });
+
+    it('hands answers to the Expert only once it continues', async () => {
+      const user = userEvent.setup();
+      stop();
+      render(<ExpertsApp buyCreditsUrl={BUY} />);
+      const side = await panel();
+      await user.type(within(side).getByLabelText('Field 1'), 'one{Enter}');
+      await within(side).findByText('1 of 31 answers');
+      await user.click(within(side).getByRole('button', { name: 'Continue' }));
+      expect(await within(side).findByText('1 answer saved')).toBeTruthy();
+      await user.click(within(side).getByRole('button', { name: 'Continue' }));
+      await waitFor(() => expect(sent).toHaveLength(1));
+      expect(resumed).toEqual(['case_1']);
+    });
+
+    it('stays when the person still cannot pay, and says when it could not continue', async () => {
+      const user = userEvent.setup();
+      stop();
+      payable = false;
+      render(<ExpertsApp buyCreditsUrl={BUY} />);
+      const side = await panel();
+      const go = within(side).getByRole('button', { name: 'Continue' });
+      await user.click(go);
+      await waitFor(() => expect(resumed).toHaveLength(1));
+      expect(within(side).getByText(/You ran out of credits/)).toBeTruthy();
+      expect(within(side).queryByRole('alert')).toBeNull();
+
+      refusal = { status: 409, code: 'PROJECT_PAUSED' };
+      await waitFor(() => expect(go).toHaveProperty('disabled', false));
+      await user.click(go);
+      expect((await within(side).findByRole('alert')).textContent).toContain('could not be continued');
+    });
+
+    it('shows on the data page, in the person’s language', async () => {
+      const user = userEvent.setup();
+      stop();
+      window.history.replaceState(null, '', '/data?playbook=pbk_1&case=case_1');
+      render(<ExpertsApp locale="pt-BR" buyCreditsUrl={BUY} />);
+      const page = await screen.findByRole('main');
+      expect(await within(page).findByText(/Seus créditos acabaram/)).toBeTruthy();
+      expect(within(page).getByRole('link', { name: 'Comprar créditos' }).getAttribute('href')).toBe(
+        BUY,
+      );
+      expect(within(page).getByText('Parou')).toBeTruthy();
+      await user.click(within(page).getByRole('button', { name: 'Continuar' }));
+      await waitFor(() => expect(within(page).queryByText(/Seus créditos acabaram/)).toBeNull());
+      expect(within(page).getByText('Trabalhando')).toBeTruthy();
+    });
+
+    it('says nothing of credits on another pause', async () => {
+      stop();
+      cases.case_1!.paused = 'other';
+      render(<ExpertsApp buyCreditsUrl={BUY} />);
+      const side = await panel();
+      expect(within(side).queryByText(/You ran out of credits/)).toBeNull();
+      expect(within(side).queryByRole('button', { name: 'Continue' })).toBeNull();
+    });
   });
 
   it('shows the conversation’s facts while it has no case', async () => {

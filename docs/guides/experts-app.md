@@ -44,7 +44,9 @@ of a result, and what is still needed. The person can:
 - answer and correct a `collect` node's manual inputs, of the types the page
   draws: text, number, yes or no, a choice or several;
 - approve a `decision` node, or reject it with a reason;
-- open a case, and continue it in a conversation.
+- open a case, and continue it in a conversation;
+- continue a case that stopped for lack of credits
+  ([Credits](credits.md#what-the-person-sees)).
 
 An answer changed in a conversation since the page read it is
 `409 PLAYBOOK_INPUT_CONFLICT`, and nothing is written.

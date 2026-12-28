@@ -83,8 +83,9 @@ name, read with the project key; `null` when the key may not read it
 ## Data
 
 The person's cases in the Expert's playbooks. Definitions are read with the
-project key, cases with the person's token. A playbook that is not the
-Expert's, or a case of another playbook, is `404`.
+project key, cases with the person's token. Why a case is paused, and its
+resume, take the project key, held to the person's actor. A playbook that is
+not the Expert's, or a case of another playbook, is `404`.
 
 | Route                                                                    | Does                                                                              |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
@@ -94,12 +95,16 @@ Expert's, or a case of another playbook, is `404`.
 | `POST /data/playbooks/{id}/cases`                                        | Opens the person's case on `{ subject }`: `{ case }`, `201` new or `200` existing |
 | `POST /data/playbooks/{id}/cases/{case_id}/inputs`                       | Writes `{ inputs: [{ node_id, name, value, expected_revision }] }`: `{ case }`    |
 | `POST /data/playbooks/{id}/cases/{case_id}/nodes/{node_id}/confirmation` | Answers a decision node: `{ decision, reason?, decision_id }`: `{ case }`         |
+| `POST /data/playbooks/{id}/cases/{case_id}/resume`                       | Continues a case stopped for lack of credits; any other is left as it is: `{ case }` |
 
 - A playbook is `{ id, name, description, entry, per_actor, subject }`. A
   `per_actor` playbook takes no subject: its case is the person's.
 - A case's `nodes` follow its version, each `{ id, title, kind, state, final,
 missing, fields, output, presentation, upstream, decision_id,
 decision_expired }`.
+- A case's `paused` is `null`, `credits` when it stopped because the person's
+  account cannot pay, or `other` for any other pause of it or its project. It is
+  also `other` when the project key may not read the case's runs.
 - A field is `{ name, value, revision, title, description, type, format,
 options, minimum, maximum, pattern, required, manual, editable }`. `required`
   says the case needs the answer; `manual`, that it is asked of the person, not
@@ -111,6 +116,8 @@ options, minimum, maximum, pattern, required, manual, editable }`. `required`
 | `409 PLAYBOOK_INPUT_CONFLICT`        | An answer changed since it was read; nothing is written                                   |
 | `409 DECISION_NOT_PENDING`           | `decision_id` is not the node's pending decision                                          |
 | `409 DECISION_EXPIRED`               | The decision expired unanswered                                                           |
+| `409 PROJECT_PAUSED`                 | The project is paused, so the case does not resume                                        |
+| `502 EXPERT_UNAVAILABLE`             | The project key could not read the case's runs or resume it                               |
 | `400 PLAYBOOK_CASE_UPSTREAM_INVALID` | The playbook reads another playbook's case the person lacks, named in `error.playbook_id` |
 
 ## MCP

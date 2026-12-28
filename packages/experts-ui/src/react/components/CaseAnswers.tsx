@@ -2,6 +2,7 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import type { CaseField, CaseNodeView, ExpertsError, UseCase } from '../hooks.js';
+import { useBuyCredits } from './buyCredits.js';
 import type { DataMessages } from './messages.js';
 
 /** `receita_bruta` → `Receita bruta`. */
@@ -26,6 +27,55 @@ export const actionText = (error: ExpertsError, text: DataMessages): string => {
     default:
       return text.saveFailed;
   }
+};
+
+/** A case stopped for lack of credits: where to buy them, and what continues it. */
+export const CreditsStop = (props: {
+  answers: UseCase;
+  text: DataMessages;
+  onResume: () => void;
+}) => {
+  const { answers, text } = props;
+  const wanted = answers.case?.paused === 'credits';
+  const buy = useBuyCredits({ wanted });
+  const [resuming, setResuming] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (!wanted) return null;
+
+  const resume = async () => {
+    props.onResume();
+    setFailed(false);
+    setResuming(true);
+    setFailed((await answers.resume()) !== null);
+    setResuming(false);
+  };
+
+  return (
+    <div className="experts-case-stop">
+      <p role="status">{text.outOfCredits}</p>
+      <div className="experts-data__actions">
+        {/* A field being saved does not disable it: the click that left the field counts. */}
+        <button
+          type="button"
+          className="experts-button"
+          disabled={resuming}
+          onClick={() => void resume()}
+        >
+          {text.resumeCase}
+        </button>
+        {buy ? (
+          <a className="experts-link" {...buy}>
+            {text.buyCredits}
+          </a>
+        ) : null}
+      </div>
+      {failed ? (
+        <p role="alert" className="experts-data__error">
+          {text.resumeFailed}
+        </p>
+      ) : null}
+    </div>
+  );
 };
 
 export type Draft = string | string[];
