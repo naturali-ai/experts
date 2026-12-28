@@ -108,8 +108,10 @@ decision_expired }`.
 - A field is `{ name, value, revision, title, description, type, format,
 options, minimum, maximum, pattern, required, manual, editable }`. `required`
   says the case needs the answer; `manual`, that it is asked of the person, not
-  read from another node or the case; `editable` marks a collect node's manual
-  input of a type the page draws, and the inputs route writes nothing else.
+  read from another node or the case; `editable`, that the page draws an editor
+  for it.
+- The inputs route writes the manual inputs of collect nodes, `editable` or
+  not, and nothing else. naturali checks each value by its schema.
 
 | Error                                | When                                                                                      |
 | ------------------------------------ | ----------------------------------------------------------------------------------------- |

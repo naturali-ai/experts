@@ -42,10 +42,12 @@ const number = (value: unknown): number | null =>
 
 const EDITABLE_TYPES = new Set(['string', 'number', 'integer', 'boolean']);
 
-// What the person's view can draw an editor for; anything else is answered in a conversation.
+const isAnswer = (kind: NodeKind, input: DefinitionInput): boolean => kind === 'collect' && input.manual;
+
+// What the person's view can draw an editor for; anything else is answered in
+// a conversation or on a screen of the app's own.
 const editable = (kind: NodeKind, input: DefinitionInput): boolean =>
-  kind === 'collect' &&
-  input.manual &&
+  isAnswer(kind, input) &&
   (EDITABLE_TYPES.has(input.type ?? '') || (input.type === 'array' && input.options !== null));
 
 const readOptions = (schema: Record<string, unknown>): Record<string, string | null> | null => {
@@ -288,11 +290,11 @@ export const caseView = (args: {
   };
 };
 
-/** Whether the person may write `name` of `nodeId` in a case of this definition. */
-export const isEditable = (definition: Definition, nodeId: string, name: string): boolean => {
+/** Whether `name` of `nodeId` is the person's to answer; naturali checks the value by its schema. */
+export const isWritable = (definition: Definition, nodeId: string, name: string): boolean => {
   const node = definition.nodes.find((item) => item.id === nodeId);
   const input = node?.inputs.find((item) => item.name === name);
-  return !!node && !!input && editable(node.kind, input);
+  return !!node && !!input && isAnswer(node.kind, input);
 };
 
 /** Whether `nodeId` is a decision node of this definition. */

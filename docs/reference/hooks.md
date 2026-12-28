@@ -114,9 +114,10 @@ send succeeds, the same text is a new message.
 for its decision to open, every 2 seconds in the first minute and every 10 after
 it, so a result shows once it is ready. While the case is stopped for lack of
 credits it reads every 10.
-`write(inputs)` writes on the revisions read, and a conflict reads the case
-again; `confirm({ nodeId, decision, reason? })` approves or rejects a decision
-node. Both answer `null` once done, or the error.
+`write(inputs)` writes any manual answer of a collect node, objects and lists
+included, on the revisions read, and a conflict reads the case again;
+`confirm({ nodeId, decision, reason? })` approves or rejects a decision node.
+Both answer `null` once done, or the error.
 
 `case.paused` tells a case that waits from one that works:
 
