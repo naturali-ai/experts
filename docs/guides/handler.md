@@ -34,8 +34,8 @@ export const { GET, POST } = experts;
 | `basePath`      | Where it is mounted; default `/api/experts`                 |
 | `publicUrl`     | The origin people reach the app at; default `request.url`'s |
 | `audience`      | The access token's `aud`; default `https://api.naturali.ai` |
-| `cookieName`    | Default `experts_session`                                   |
-| `secureCookie`  | Default `true`                                              |
+| `cookieName`    | Default `experts_session` ([below](#cookies))               |
+| `secureCookie`  | Marks every cookie `Secure`; default `true`                 |
 | `fetch`         | Sends the handler's requests to naturali; default the global `fetch` ([below](#reaching-naturali-another-way)) |
 
 A provider sign-in or a checkout returns the browser to the origin of `request.url`. Behind
@@ -103,6 +103,34 @@ counts as naturali being unreachable.
 Handlers built in one process with the same `sessionSecret`, `cookieName` and
 `projectId` share the refresh of a person's token, so building the handler again
 signs nobody out.
+
+## Cookies
+
+The session cookie is named `cookieName`, and the short-lived cookie of a
+provider sign-in, a linked account or a connected service adds `_oauth`,
+`_link` or `_service` to it. All are `HttpOnly` and `SameSite=Lax`.
+
+Where a sibling subdomain runs code you do not control, start the name with
+`__Host-`: a browser then refuses these cookies from any other host, so a
+sibling cannot plant one. It can still sign a person out, by setting so many
+cookies that the browser evicts yours.
+
+```ts
+const experts = createExpertsHandler({
+  // …
+  cookieName: '__Host-experts_session',
+});
+```
+
+- Every cookie is then `Secure` and on `Path=/`, as the prefix demands. Under
+  another name, the short-lived ones are kept to their routes' path.
+- It needs https. Over plain http a browser drops the cookies, so nobody stays
+  signed in; some, such as Chromium, still take them on `localhost`. Use a plain
+  name with `secureCookie: false` for development over http.
+- `createExpertsHandler` throws for a `__Host-` or `__Secure-` name with
+  `secureCookie: false`.
+- Changing the name signs everyone out once: a cookie under another name is not
+  read.
 
 ## The key's permissions
 

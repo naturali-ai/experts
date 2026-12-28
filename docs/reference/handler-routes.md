@@ -8,6 +8,8 @@ A route that reads the session answers `503 SESSION_UNAVAILABLE` with
 `Retry-After` when naturali did not answer the refresh of an expired access
 token; the person stays signed in ([Sign-in](../guides/sign-in.md)).
 
+The names and attributes of the cookies are in [Cookies](../guides/handler.md#cookies).
+
 ## Sign-in
 
 | Route                              | Does                                                                                         |
