@@ -6,6 +6,10 @@ connect an AI. A person becomes an actor of your project; the browser holds
 only an encrypted httpOnly session cookie, and the project API key and the
 person's refresh token stay on your server.
 
+It serves one of an Expert's [interfaces](https://naturali.ai/experts/docs/concepts/interfaces),
+your app. A view you add complements a case; it is never the only way to
+finish it.
+
 | Entry                             | Exports                                                                                          |
 | --------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `@naturali/experts-ui/server`     | `createExpertsHandler(config)`, `readLocale`                                                     |

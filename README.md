@@ -8,6 +8,10 @@
 Expert in: sign-in, the chat, their data and a page to connect an AI, from one
 component to your own markup.
 
+Your app is one of the [interfaces](https://naturali.ai/experts/docs/concepts/interfaces)
+an Expert serves: the same playbooks run in all of them, and the screens you
+add here complement the work.
+
 A person signs in with a code emailed to them, or an OAuth provider, and
 becomes an actor of your naturali project. The browser holds only an
 encrypted httpOnly session cookie; the project API key and the person's
