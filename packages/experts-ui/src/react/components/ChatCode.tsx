@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { encode } from 'uqr';
 import type { AccountCode, AccountProviderView } from '../hooks.js';
 import { CopyField } from './CopyField.js';
@@ -23,6 +23,56 @@ const QrCode = (props: { value: string; label: string }) => {
       <rect width={size} height={size} fill="#fff" />
       <path d={path} fill="#000" />
     </svg>
+  );
+};
+
+/** What becomes of the chat's cases, chosen before the code is asked for. */
+export const ChatChoice = (props: {
+  text: LinkedAccountsMessages;
+  bringCases: boolean;
+  requesting: boolean;
+  onBringCases: (bringCases: boolean) => void;
+  onContinue: () => void;
+  onCancel: () => void;
+}) => {
+  const { text } = props;
+  const helpId = useId();
+  return (
+    <div className="experts-accounts__code">
+      <div>
+        <label className="experts-accounts__choice">
+          <input
+            type="checkbox"
+            checked={props.bringCases}
+            disabled={props.requesting}
+            aria-describedby={helpId}
+            onChange={(event) => props.onBringCases(event.target.checked)}
+          />
+          <span>{text.bringCases}</span>
+        </label>
+        <p id={helpId} className="experts-data__intro">
+          {text.bringCasesHelp}
+        </p>
+      </div>
+      <div className="experts-accounts__actions">
+        <button
+          type="button"
+          className="experts-button"
+          disabled={props.requesting}
+          onClick={props.onContinue}
+        >
+          {props.requesting ? text.gettingCode : text.goOn}
+        </button>
+        <button
+          type="button"
+          className="experts-link"
+          disabled={props.requesting}
+          onClick={props.onCancel}
+        >
+          {text.cancel}
+        </button>
+      </div>
+    </div>
   );
 };
 

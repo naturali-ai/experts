@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import {
   useAccountLinkResult,
   useLinkedAccounts,
@@ -8,7 +9,7 @@ import {
   type AccountProviderView,
 } from '../hooks.js';
 import { CODE_LIMIT } from '../../shared/accounts.js';
-import { ChatCode } from './ChatCode.js';
+import { ChatChoice, ChatCode } from './ChatCode.js';
 import type { LinkedAccountsMessages } from './messages.js';
 import { PageSection } from './PageLayout.js';
 import { useLinkedAccountsText } from './strings.js';
@@ -28,10 +29,14 @@ const Provider = (props: {
   code: AccountCode | null;
   unlinking: boolean;
   onLink: () => void;
+  /** Asks for a code; `false` when there is none. */
+  onRequestCode: (bringCases: boolean) => Promise<boolean>;
   onCancelCode: () => void;
   onUnlink: () => void;
 }) => {
   const { provider, text } = props;
+  const [choosing, setChoosing] = useState(false);
+  const [bringCases, setBringCases] = useState(true);
   const linked = provider.accounts.length > 0;
   const chat = provider.method === 'chat';
   const known = provider.accounts.flatMap((account) => {
@@ -40,6 +45,13 @@ const Provider = (props: {
   });
   const details = linked ? (known.length ? known.join(' · ') : text.linked) : text.notLinked;
   const reconnect = linked && provider.missing_scopes.length > 0;
+  const choose = () => {
+    setBringCases(true);
+    setChoosing(true);
+  };
+  const requestCode = async () => {
+    if (await props.onRequestCode(bringCases)) setChoosing(false);
+  };
   return (
     <li className="experts-accounts__provider">
       <div>
@@ -56,8 +68,17 @@ const Provider = (props: {
           code={props.code}
           text={text}
           requesting={props.linking}
-          onNewCode={props.onLink}
+          onNewCode={() => void requestCode()}
           onCancel={props.onCancelCode}
+        />
+      ) : choosing && !linked ? (
+        <ChatChoice
+          text={text}
+          bringCases={bringCases}
+          requesting={props.linking}
+          onBringCases={setBringCases}
+          onContinue={() => void requestCode()}
+          onCancel={() => setChoosing(false)}
         />
       ) : linked ? (
         <div className="experts-accounts__actions">
@@ -85,13 +106,9 @@ const Provider = (props: {
           type="button"
           className="experts-button"
           disabled={props.linking}
-          onClick={props.onLink}
+          onClick={chat ? choose : props.onLink}
         >
-          {!props.linking
-            ? text.link(provider.name)
-            : chat
-              ? text.gettingCode
-              : text.linking}
+          {props.linking ? text.linking : text.link(provider.name)}
         </button>
       )}
     </li>
@@ -157,9 +174,8 @@ export const LinkedAccounts = (props: LinkedAccountsProps) => {
                 linking={read.linking === provider.id || read.requestingCode === provider.id}
                 code={read.code?.providerId === provider.id ? read.code : null}
                 unlinking={read.unlinking === provider.id}
-                onLink={() =>
-                  void (provider.method === 'chat' ? read.requestCode : read.link)(provider.id)
-                }
+                onLink={() => void read.link(provider.id)}
+                onRequestCode={(bringCases) => read.requestCode(provider.id, { bringCases })}
                 onCancelCode={read.closeCode}
                 onUnlink={() => void read.unlink(provider.id)}
               />

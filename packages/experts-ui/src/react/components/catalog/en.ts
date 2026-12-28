@@ -272,6 +272,10 @@ export const EN = {
   'experts.accounts.linkedAs': 'Linked as {name}',
   'experts.accounts.unlinkErases':
     'Unlinking erases what was said in that chat. Your cases stay here.',
+  'experts.accounts.bringCases': 'Bring the cases from this chat to my account',
+  'experts.accounts.bringCasesHelp':
+    'If you leave this unchecked, the cases and what was saved in that chat are deleted.',
+  'experts.accounts.goOn': 'Continue',
   'experts.accounts.gettingCode': 'Getting a code…',
   'experts.accounts.openChat': 'Open {provider}',
   'experts.accounts.openChatSteps':
@@ -286,7 +290,7 @@ export const EN = {
   'experts.accounts.copy': 'Copy',
   'experts.accounts.copied': 'Copied',
   'experts.accounts.codeErases':
-    'When you answer YES, what was said before in that chat is erased. If it has cases, the chat asks whether you want to bring them to this account.',
+    'When you answer YES, what was said before in that chat is erased.',
   'experts.accounts.codePrivate':
     'Do not share this code: it links the chat it is sent from to your account.',
   'experts.accounts.waiting': 'Waiting for your answer in the chat…',

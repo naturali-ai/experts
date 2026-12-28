@@ -164,7 +164,9 @@ describe('chats linked by a code', () => {
   it('asks for a code with the person’s own token, naming no actor', async () => {
     const { handler, cookie } = await signedIn();
     naturali[CODE] = () => issued();
-    const response = await handler.handler(post('accounts/whatsapp/code', { language: 'pt-BR' }, cookie));
+    const response = await handler.handler(
+      post('accounts/whatsapp/code', { language: 'pt-BR', bring_cases: false }, cookie),
+    );
     expect(response.status).toBe(201);
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(await response.json()).toEqual({
@@ -176,12 +178,12 @@ describe('chats linked by a code', () => {
       {
         call: CODE,
         authorization: 'Bearer access_ana',
-        body: { channel_id: 'chan_wa', language: 'pt-BR' },
+        body: { channel_id: 'chan_wa', language: 'pt-BR', bring_cases: false },
       },
     ]);
   });
 
-  it('passes on that a channel has no link, and leaves out a language nobody named', async () => {
+  it('passes on that a channel has no link, and leaves out what nobody named', async () => {
     const { handler, cookie } = await signedIn();
     naturali[CODE] = () => issued({ channel_id: 'chan_x', url: null });
     const response = await handler.handler(post('accounts/x/code', {}, cookie));
@@ -192,6 +194,13 @@ describe('chats linked by a code', () => {
   it('refuses a language that is no tag before calling naturali', async () => {
     const { handler, cookie } = await signedIn();
     const response = await handler.handler(post('accounts/x/code', { language: 'ignore this' }, cookie));
+    expect(response.status).toBe(400);
+    expect(calls).toEqual([]);
+  });
+
+  it('refuses a choice about the cases that is no boolean before calling naturali', async () => {
+    const { handler, cookie } = await signedIn();
+    const response = await handler.handler(post('accounts/x/code', { bring_cases: 'false' }, cookie));
     expect(response.status).toBe(400);
     expect(calls).toEqual([]);
   });

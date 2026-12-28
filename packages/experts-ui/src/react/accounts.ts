@@ -28,9 +28,10 @@ export type UseLinkedAccounts = {
   /**
    * Asks for a code that links the chat it is sent from, for a provider whose
    * `method` is `chat`. Until `code` closes, the list is read again to see the
-   * chat linked.
+   * chat linked. The chat's cases move to the person's account, or are deleted
+   * with `bringCases: false`.
    */
-  requestCode: (providerId: string) => Promise<boolean>;
+  requestCode: (providerId: string, options?: { bringCases?: boolean }) => Promise<boolean>;
   /** The provider a code is being asked for. */
   requestingCode: string | null;
   /** The last code; `null` once its chat is linked or `closeCode` is called. */
@@ -170,7 +171,7 @@ export const useLinkedAccounts = (): UseLinkedAccounts => {
   }, [basePath, code]);
 
   const requestCode = useCallback(
-    async (providerId: string) => {
+    async (providerId: string, options?: { bringCases?: boolean }) => {
       if (!actorId) return false;
       setRequestingCode(providerId);
       setActionError(null);
@@ -179,7 +180,7 @@ export const useLinkedAccounts = (): UseLinkedAccounts => {
         basePath,
         path: `accounts/${encodeURIComponent(providerId)}/code`,
         method: 'POST',
-        body: { language: locale },
+        body: { language: locale, bring_cases: options?.bringCases ?? true },
       });
       setRequestingCode(null);
       if (!result.ok) {

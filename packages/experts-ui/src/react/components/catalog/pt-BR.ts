@@ -275,6 +275,10 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.accounts.linkedAs': 'Vinculada como {name}',
   'experts.accounts.unlinkErases':
     'Desvincular apaga o que foi dito nessa conversa. Os seus casos continuam aqui.',
+  'experts.accounts.bringCases': 'Trazer os casos desta conversa para a minha conta',
+  'experts.accounts.bringCasesHelp':
+    'Se não marcar, os casos e o que foi salvo nessa conversa são apagados.',
+  'experts.accounts.goOn': 'Continuar',
   'experts.accounts.gettingCode': 'Pedindo um código…',
   'experts.accounts.openChat': 'Abrir {provider}',
   'experts.accounts.openChatSteps':
@@ -289,7 +293,7 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.accounts.copy': 'Copiar',
   'experts.accounts.copied': 'Copiado',
   'experts.accounts.codeErases':
-    'Quando você responder SIM, o que foi dito antes nessa conversa é apagado. Se ela tiver casos, a conversa pergunta se você quer trazê-los para esta conta.',
+    'Quando você responder SIM, o que foi dito antes nessa conversa é apagado.',
   'experts.accounts.codePrivate':
     'Não compartilhe este código: ele vincula à sua conta a conversa de onde for enviado.',
   'experts.accounts.waiting': 'Esperando a sua resposta na conversa…',

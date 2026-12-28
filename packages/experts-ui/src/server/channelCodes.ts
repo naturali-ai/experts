@@ -24,7 +24,13 @@ const readCode = (data: unknown): ChannelCode | null => {
 /** Asks for channel link codes as the person: their access token says whose account it is. */
 export const createChannelCodes =
   (args: { projectId: string; clientFor: ClientFor }) =>
-  (request: { accessToken: string; channelId: string; language: string | null }) =>
+  (request: {
+    accessToken: string;
+    channelId: string;
+    language: string | null;
+    /** Whether the chat's cases move to the person's account; `null` leaves it to naturali. */
+    bringCases: boolean | null;
+  }) =>
     call({
       run: () =>
         args.clientFor(request.accessToken).http.post({
@@ -33,6 +39,7 @@ export const createChannelCodes =
           body: {
             channel_id: request.channelId,
             ...(request.language ? { language: request.language } : {}),
+            ...(request.bringCases === null ? {} : { bring_cases: request.bringCases }),
           },
           headers: { 'Content-Type': 'application/json' },
         }),

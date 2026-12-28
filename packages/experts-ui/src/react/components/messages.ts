@@ -319,6 +319,12 @@ export type LinkedAccountsMessages = {
   linkedAs: (name: string) => string;
   /** Beside a linked chat, what unlinking it does. */
   unlinkErases: string;
+  /** The choice to move the chat's cases to the account, before the code. */
+  bringCases: string;
+  /** What leaving `bringCases` unchecked does. */
+  bringCasesHelp: string;
+  /** Goes on to the code. */
+  goOn: string;
   /** While a code is asked for. */
   gettingCode: string;
   /** The link that opens the chat with the code written. */

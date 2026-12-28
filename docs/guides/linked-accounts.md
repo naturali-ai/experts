@@ -41,19 +41,23 @@ code too. Without `accounts`, the `accounts` routes are `404` and
 - `contact` is how the person finds the channel there. Set it for a kind with
   no link that opens the chat, such as X: the page says to send the code to it.
 
-1. The page posts `accounts/{provider}/code` with its language. The handler
-   asks naturali for a code with the person's own access token, so a code only
-   ever links to the account that is signed in.
-2. The page shows the link that opens the chat with the code written, and its
+1. The page asks whether to bring the chat's cases to the account, checked by
+   default, and says that they are deleted otherwise.
+2. The page posts `accounts/{provider}/code` with that choice and its language.
+   The handler asks naturali for a code with the person's own access token, so
+   a code only ever links to the account that is signed in.
+3. The page shows the link that opens the chat with the code written, and its
    QR code; or, where the channel has no such link, the code to copy and where
-   to send it. It says that what the chat said before is erased, and that the
-   chat asks whether to bring its cases.
-3. The person sends the code and answers yes in the chat. naturali binds the
+   to send it. It says that what the chat said before is erased.
+4. The person sends the code and answers yes in the chat. naturali binds the
    address; the handler binds nothing.
-4. The page reads `GET accounts` every five seconds and shows the chat as
+5. The page reads `GET accounts` every five seconds and shows the chat as
    linked once naturali lists its address for the actor. A code works for ten
    minutes; after that the page offers a new one, and keeps looking for ten
    more, for a code sent just in time.
+
+A code carries its choice: to change it, the person cancels and starts again,
+and the new code replaces the last one.
 
 A person gets a limited number of codes a day; past it the page says to come
 back tomorrow. Any other refusal is logged and answers

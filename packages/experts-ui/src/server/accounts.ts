@@ -306,12 +306,20 @@ export const createAccountRoutes = (args: {
   const code: Serve = async (request, params) => {
     const body = await args.readJson(request);
     if (body instanceof Response) return body;
-    const { language } = body;
+    const { language, bring_cases: bringCases } = body;
     if (language !== undefined && (typeof language !== 'string' || !LANGUAGE.test(language))) {
       return errorResponse({
         status: 400,
         code: 'VALIDATION_FAILED',
         message: '`language` must be a language tag such as `pt-BR`.',
+      });
+    }
+    // Refused, never guessed: `false` deletes the chat's cases.
+    if (bringCases !== undefined && typeof bringCases !== 'boolean') {
+      return errorResponse({
+        status: 400,
+        code: 'VALIDATION_FAILED',
+        message: '`bring_cases` must be a boolean.',
       });
     }
     return args.withActor(request, async (actor) => {
@@ -321,6 +329,7 @@ export const createAccountRoutes = (args: {
         accessToken: actor.accessToken,
         channelId: provider.channelId,
         language: language ?? null,
+        bringCases: bringCases ?? null,
       });
       if (!issued.ok) {
         const { refusal } = issued;

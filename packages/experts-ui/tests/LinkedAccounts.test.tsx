@@ -235,6 +235,11 @@ describe('a chat linked by a code', () => {
     return screen.findByRole('button', { name: /^(Link|Vincular) / });
   };
 
+  const goOn = () => fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+  const codesAsked = () =>
+    requests.filter((r) => r.call === 'POST accounts/whatsapp/code').map((r) => r.body);
+
   const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
   beforeEach(() => {
@@ -249,14 +254,25 @@ describe('a chat linked by a code', () => {
     routes['GET accounts'] = [chat('whatsapp', 'WhatsApp')];
     routes['POST accounts/whatsapp/code'] = [code(URL_WITH_CODE)];
     fireEvent.click(await open('pt-BR'));
+    const bring = await screen.findByRole('checkbox', {
+      name: 'Trazer os casos desta conversa para a minha conta',
+    });
+    expect((bring as HTMLInputElement).checked).toBe(true);
+    expect(
+      screen.getByText('Se não marcar, os casos e o que foi salvo nessa conversa são apagados.'),
+    ).toBeTruthy();
+    expect(requests.some((r) => r.call === 'POST accounts/whatsapp/code')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
     const link = await screen.findByRole('link', { name: 'Abrir WhatsApp' });
     expect(link.getAttribute('href')).toBe(URL_WITH_CODE);
     expect(screen.getByRole('img', { name: 'Código QR que abre WhatsApp' })).toBeTruthy();
-    expect(screen.getByText(/o que foi dito antes nessa conversa é apagado/)).toBeTruthy();
-    expect(screen.getByText(/pergunta se você quer trazê-los/)).toBeTruthy();
+    expect(
+      screen.getByText('Quando você responder SIM, o que foi dito antes nessa conversa é apagado.'),
+    ).toBeTruthy();
     expect(screen.queryByDisplayValue('LINK-7K2M-9QXD-4TBW-R3HN')).toBeNull();
     expect(requests.find((r) => r.call === 'POST accounts/whatsapp/code')?.body).toEqual({
       language: 'pt-BR',
+      bring_cases: true,
     });
   });
 
@@ -264,6 +280,7 @@ describe('a chat linked by a code', () => {
     routes['GET accounts'] = [chat('x', 'X', [], '@acme')];
     routes['POST accounts/x/code'] = [code(null)];
     fireEvent.click(await open());
+    goOn();
     expect(await screen.findByDisplayValue('LINK-7K2M-9QXD-4TBW-R3HN')).toBeTruthy();
     expect(screen.getByText(/in a direct message to @acme on X/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
@@ -274,6 +291,7 @@ describe('a chat linked by a code', () => {
     routes['GET accounts'] = [chat('whatsapp', 'WhatsApp')];
     routes['POST accounts/whatsapp/code'] = [code(URL_WITH_CODE)];
     fireEvent.click(await open());
+    goOn();
     await screen.findByRole('link', { name: 'Open WhatsApp' });
     routes['GET accounts'] = [{ status: 502 }];
     await pass(5_000);
@@ -292,6 +310,7 @@ describe('a chat linked by a code', () => {
     routes['GET accounts'] = [chat('whatsapp', 'WhatsApp')];
     routes['POST accounts/whatsapp/code'] = [code(URL_WITH_CODE, 60)];
     fireEvent.click(await open());
+    goOn();
     await screen.findByRole('link', { name: 'Open WhatsApp' });
     await pass(61_000);
     expect(screen.getByText(/This code expired/)).toBeTruthy();
@@ -308,11 +327,50 @@ describe('a chat linked by a code', () => {
     routes['GET accounts'] = [chat('whatsapp', 'WhatsApp')];
     routes['POST accounts/whatsapp/code'] = [code(URL_WITH_CODE)];
     fireEvent.click(await open());
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    goOn();
+    expect((screen.getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(true);
+    await screen.findByRole('link', { name: 'Open WhatsApp' });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(await screen.findByRole('button', { name: 'Link WhatsApp' })).toBeTruthy();
     const asked = requests.length;
     await pass(30_000);
     expect(requests.length).toBe(asked);
+  });
+
+  it('asks to leave the cases behind when the person says so, for the next code too', async () => {
+    routes['GET accounts'] = [chat('whatsapp', 'WhatsApp')];
+    routes['POST accounts/whatsapp/code'] = [code(URL_WITH_CODE, 60)];
+    fireEvent.click(await open());
+    fireEvent.click(screen.getByRole('checkbox'));
+    goOn();
+    await screen.findByRole('link', { name: 'Open WhatsApp' });
+    await pass(61_000);
+    fireEvent.click(screen.getByRole('button', { name: 'Get a new code' }));
+    await screen.findByRole('link', { name: 'Open WhatsApp' });
+    expect(codesAsked()).toEqual([
+      { language: 'en', bring_cases: false },
+      { language: 'en', bring_cases: false },
+    ]);
+  });
+
+  it('asks for no code when the choice is cancelled, and for a new one when it changes', async () => {
+    routes['GET accounts'] = [chat('whatsapp', 'WhatsApp')];
+    routes['POST accounts/whatsapp/code'] = [code(URL_WITH_CODE)];
+    fireEvent.click(await open());
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(codesAsked()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Link WhatsApp' }));
+    goOn();
+    await screen.findByRole('link', { name: 'Open WhatsApp' });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Link WhatsApp' }));
+    fireEvent.click(screen.getByRole('checkbox'));
+    goOn();
+    await screen.findByRole('link', { name: 'Open WhatsApp' });
+    expect(codesAsked()).toEqual([
+      { language: 'en', bring_cases: true },
+      { language: 'en', bring_cases: false },
+    ]);
   });
 
   it('says when the person asked for too many codes', async () => {
@@ -321,6 +379,7 @@ describe('a chat linked by a code', () => {
       { status: 429, body: { error: { code: 'CHANNEL_LINK_CODE_LIMIT', message: 'm' } } },
     ];
     fireEvent.click(await open());
+    goOn();
     expect(await screen.findByText('You asked for too many codes today. Try again tomorrow.')).toBeTruthy();
   });
 

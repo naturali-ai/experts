@@ -2321,6 +2321,12 @@ a.experts-nav-item {
   margin: 0;
 }
 
+.experts-accounts__choice {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
 .experts-accounts__open {
   text-decoration: none;
 }
