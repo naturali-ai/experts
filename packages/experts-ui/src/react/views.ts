@@ -12,8 +12,8 @@ export type ViewPlace = {
 };
 
 /**
- * Something of the app's own that the side panel, a page of its own or both
- * show, named by `id` and opened with `params`.
+ * Something of the app's own that the side panel, a page of its own, the chat
+ * or any of them show, named by `id` and opened with `params`.
  */
 export type ExpertsView = {
   /** Names the view for `openPanel(id)`, `openView(id)` and `viewHref(id)`. */
@@ -40,6 +40,13 @@ export type ExpertsView = {
   panel?: ComponentType<{ params: ViewParams }>;
   /** Renders the view as a page of its own, at `path`. */
   page?: ComponentType<{ params: ViewParams }>;
+  /**
+   * Renders the view in the chat, where a message cites its page: a link
+   * alone in its paragraph shows it in a frame with the view's icon and
+   * title, and "View details" when the view has a `panel`. Needs `page` and
+   * `path` to be cited.
+   */
+  inline?: ComponentType<{ params: ViewParams }>;
   /**
    * The page draws its own `<PageLayout/>`: a title from what it loaded,
    * breadcrumbs, actions. Without it, the page renders under `title`.
@@ -139,8 +146,8 @@ export const compileViews = (
     const { id } = view;
     if (ids.has(id)) throw new Error(`View "${id}": another view has the same id.`);
     ids.add(id);
-    if (!view.panel && !view.page) {
-      throw new Error(`View "${id}": give it a panel, a page or both.`);
+    if (!view.panel && !view.page && !view.inline) {
+      throw new Error(`View "${id}": give it a panel, a page, an inline component or any of them.`);
     }
     if (view.ownLayout && !view.page) {
       throw new Error(`View "${id}": only a view with a page has its own layout.`);

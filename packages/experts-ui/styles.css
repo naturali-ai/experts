@@ -1614,6 +1614,60 @@ a.experts-nav-item {
   text-overflow: ellipsis;
 }
 
+/* An inline view in the chat: a row of its own, full width, in its frame. */
+.experts-inline {
+  min-width: 0;
+}
+
+.experts-inline:focus-visible {
+  outline: 2px solid var(--experts-color-accent);
+  outline-offset: 2px;
+}
+
+.experts-inline-frame {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  white-space: normal;
+  border: 1px solid var(--experts-color-rule);
+  border-radius: var(--experts-radius);
+}
+
+.experts-inline-frame__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.experts-inline-frame__icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.experts-inline-frame__icon svg {
+  width: 1em;
+  height: 1em;
+}
+
+.experts-inline-frame__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.experts-inline-frame__body {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.experts-inline-frame__details {
+  justify-self: start;
+}
+
 .experts-citation:focus-visible {
   outline: 2px solid var(--experts-color-accent);
   outline-offset: 1px;

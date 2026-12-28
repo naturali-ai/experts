@@ -14,10 +14,18 @@ import remarkGfm from 'remark-gfm';
 import type { MessageCitation } from '../../shared/citations.js';
 import { remarkCitations } from './citationMarks.js';
 import type { MessageMarkdownProps } from './MessageMarkdown.js';
+import { InlineView } from './InlineView.js';
 import { useChatPartText } from './strings.js';
 import { ViewLink } from './ViewLink.js';
 
-type Hast = { type: string; value?: string; children?: Hast[] };
+type Hast = {
+  type: string;
+  value?: string;
+  tagName?: string;
+  properties?: Record<string, unknown>;
+  children?: Hast[];
+  position?: { start: { offset?: number }; end: { offset?: number } };
+};
 
 const textOf = (node: Hast | undefined): string =>
   node?.type === 'text' ? (node.value ?? '') : (node?.children ?? []).map(textOf).join('');
@@ -101,6 +109,35 @@ const BodyLink = ({ href, node, children }: ComponentProps<'a'> & ExtraProps) =>
   return <ViewLink url={absolute(href)} label={bare ? undefined : label} fallback={out} />;
 };
 
+// The link that is a paragraph's only text, as a bare URL; `null` for any other paragraph.
+const aloneLink = (node: Hast | undefined) => {
+  const children = (node?.children ?? []).filter(
+    (child) => !(child.type === 'text' && !child.value?.trim()),
+  );
+  const [link] = children;
+  if (children.length !== 1 || link?.type !== 'element' || link.tagName !== 'a') return null;
+  const href = link.properties?.href;
+  if (typeof href !== 'string' || !/^https?:\/\/\S+$/.test(textOf(link).trim())) return null;
+  return { href, end: link.position?.end.offset };
+};
+
+// A paragraph whose only text is one URL may show the view it cites (`<InlineView/>`).
+const BodyParagraph = ({ node, children }: ComponentProps<'p'> & ExtraProps) => {
+  const { text, streaming } = useContext(BodyContext);
+  const plain = <p>{children}</p>;
+  const link = aloneLink(node as Hast | undefined);
+  if (!link || link.href.startsWith('#')) return plain;
+  // The next chunk may continue a URL at the very end.
+  if (streaming && (link.end === undefined || !/\s/.test(text.slice(link.end)))) return plain;
+  return (
+    <InlineView
+      url={absolute(link.href)}
+      offset={node?.position?.start.offset ?? 0}
+      fallback={plain}
+    />
+  );
+};
+
 const Cite = ({ node }: ComponentProps<'cite'> & ExtraProps) => {
   const { citations, cited, setCited } = useContext(BodyContext);
   const index = Number(node?.properties.dataCitation);
@@ -119,6 +156,7 @@ const Cite = ({ node }: ComponentProps<'cite'> & ExtraProps) => {
 const COMPONENTS: Components = {
   a: BodyLink,
   cite: Cite,
+  p: BodyParagraph,
   // An image would load from any host the answer names, with no click.
   img: ({ src, alt }) =>
     typeof src === 'string' && src ? <OutLink href={src}>{alt || src}</OutLink> : <>{alt}</>,
