@@ -10,7 +10,7 @@ import type { ChatSession } from './chat.js';
 import {
   caseView,
   isDecision,
-  isEditable,
+  isWritable,
   isRecord,
   pendingDecision,
   type Definition,
@@ -370,7 +370,7 @@ export const createDataRoutes = (args: {
         return args.withActor(request, async (actor) => {
           const read = await readCase(actor, params);
           if (read instanceof Response) return read;
-          if (!inputs.every((input) => isEditable(read.definition, input.node_id, input.name))) {
+          if (!inputs.every((input) => isWritable(read.definition, input.node_id, input.name))) {
             return invalid('Only the person’s own answers are written here.');
           }
           const written = await args.cases.write(actor, read.id, inputs);

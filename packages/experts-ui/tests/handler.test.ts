@@ -1532,6 +1532,44 @@ describe('data', () => {
       expect(calls[5]?.url).toBe(`${NATURALI}/playbook-cases/pbk_case_oct?actor_id=actor_ana`);
     });
 
+    it('writes an answer the page draws no editor for', async () => {
+      const { cookie, handler } = await signedIn();
+      const items = { type: 'array', items: { type: 'object', properties: { text: { type: 'string' } } } };
+      replies.push(
+        reply(200, playbookRecord('pbk_entry')),
+        reply(200, playbookRecord('pbk_month')),
+        reply(200, reviewCase()),
+        reply(200, {
+          playbook_id: 'pbk_month',
+          version: 2,
+          config: {
+            definition: {
+              ...reviewDefinition,
+              nodes: reviewDefinition.nodes.map((node) =>
+                node.id === 'sales'
+                  ? { ...node, inputs: [...node.inputs, { name: 'evidence', schema: items, source: 'manual' }] }
+                  : node,
+              ),
+            },
+          },
+        }),
+        reply(200, reviewCase()),
+        reply(200, reviewCase()),
+      );
+      const inputs = [
+        { node_id: 'sales', name: 'evidence', value: [{ text: 'Payslip' }], expected_revision: null },
+      ];
+      const response = await handler.handler(
+        post('data/playbooks/pbk_month/cases/pbk_case_oct/inputs', { inputs }, cookie),
+      );
+      expect(response.status).toBe(200);
+      expect(calls[4]).toMatchObject({ method: 'POST', authorization: ACTOR_TOKEN, body: { inputs } });
+      const body = (await response.json()) as { case: { nodes: { fields: unknown[] }[] } };
+      expect(body.case.nodes[0]?.fields).toContainEqual(
+        expect.objectContaining({ name: 'evidence', manual: true, editable: false }),
+      );
+    });
+
     it('writes no answer to a field the person does not fill', async () => {
       const { cookie, handler } = await signedIn();
       for (const [round, write] of [
