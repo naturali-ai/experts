@@ -9,7 +9,7 @@ export type { NaturaliFetch } from './client.js';
 export type { CreditsConfig } from './credits.js';
 export type { AccountProvider } from './accounts.js';
 export type { ServiceProvider } from './services.js';
-export type { SessionResult } from './session.js';
+export { SessionUnavailableError, type SessionResult } from './session.js';
 export type { SignInEvent, SignInProvider } from './oauthSignIn.js';
 export type { SignInProfile } from './naturali.js';
 export type { ProfileCreatedEvent, ProfilesConfig } from './profiles.js';

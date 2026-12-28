@@ -26,7 +26,7 @@ import {
   type SignInProvider,
 } from './oauthSignIn.js';
 import type { Refusal } from './sdk.js';
-import { createSessionStore, type SessionResult } from './session.js';
+import { createSessionStore, SessionUnavailableError, type SessionResult } from './session.js';
 import { eventStream, relayTurn } from './stream.js';
 import {
   createProfiles,
@@ -188,6 +188,20 @@ const withCookie = (response: Response, setCookie: string | null): Response => {
   return copy;
 };
 
+// Seconds a browser waits before asking again after naturali did not answer a refresh.
+const SESSION_RETRY_AFTER_SECONDS = 5;
+
+const sessionUnavailable = (error: SessionUnavailableError): Response =>
+  withCookie(
+    errorResponse({
+      status: 503,
+      code: 'SESSION_UNAVAILABLE',
+      message: 'Your session could not be checked right now. Try again shortly.',
+      headers: { 'Retry-After': String(SESSION_RETRY_AFTER_SECONDS) },
+    }),
+    error.setCookie,
+  );
+
 // Every write must be JSON: a cross-site form post then fails its CORS preflight.
 const isJson = (request: Request): boolean =>
   request.headers.get('content-type')?.toLowerCase().startsWith('application/json') === true;
@@ -338,13 +352,20 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
 
   /**
    * Runs `run` as the signed-in actor and carries any refreshed cookie onto its
-   * response; answers `401 UNAUTHENTICATED` when nobody is signed in.
+   * response; answers `401 UNAUTHENTICATED` when nobody is signed in, and
+   * `503 SESSION_UNAVAILABLE` when naturali did not answer a refresh.
    */
   const withActor = async (
     request: Request,
     run: (actor: Actor) => Promise<Response>,
   ): Promise<Response> => {
-    const session = await sessions.getSession(request);
+    let session: SessionResult;
+    try {
+      session = await sessions.getSession(request);
+    } catch (error) {
+      if (error instanceof SessionUnavailableError) return sessionUnavailable(error);
+      throw error;
+    }
     if (!session.signedIn) {
       return withCookie(
         errorResponse({ status: 401, code: 'UNAUTHENTICATED', message: 'Sign in first.' }),
@@ -509,7 +530,8 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
 
   /**
    * The signed-in actor for a request, refreshing an expired access token once.
-   * Send `setCookie` back on the response when it is set.
+   * Send `setCookie` back on the response when it is set. Throws
+   * `SessionUnavailableError` when naturali did not answer the refresh.
    */
   const getSession = (request: Request): Promise<SessionResult> =>
     sessions.getSession(request);
@@ -719,7 +741,12 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     if ((request.method === 'POST' || request.method === 'PATCH') && !isJson(request)) {
       return notJson();
     }
-    return serve(request, matched.params);
+    try {
+      return await serve(request, matched.params);
+    } catch (error) {
+      if (error instanceof SessionUnavailableError) return sessionUnavailable(error);
+      throw error;
+    }
   };
 
   return { handler, GET: handler, POST: handler, PATCH: handler, getSession, withActor };

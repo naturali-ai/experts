@@ -4,6 +4,10 @@ Every route `createExpertsHandler` serves, under its `basePath` (default
 `/api/experts`). Every `POST` and `PATCH` takes `application/json`; any other body is
 `415 UNSUPPORTED_MEDIA_TYPE`. An error is `{ error: { code, message } }`.
 
+A route that reads the session answers `503 SESSION_UNAVAILABLE` with
+`Retry-After` when naturali did not answer the refresh of an expired access
+token; the person stays signed in ([Sign-in](../guides/sign-in.md)).
+
 ## Sign-in
 
 | Route                              | Does                                                                                         |

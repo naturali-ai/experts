@@ -8,7 +8,11 @@ import type {
   UpdateAddressData,
 } from '@naturali/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createExpertsHandler, type ExpertsConfig } from '../src/server/index.js';
+import {
+  createExpertsHandler,
+  SessionUnavailableError,
+  type ExpertsConfig,
+} from '../src/server/index.js';
 
 const API_KEY = 'nat_sk_test_project_key';
 const PROJECT_ID = 'proj_test';
@@ -440,6 +444,37 @@ describe('createExpertsHandler', () => {
     const cleared = response.headers.get('set-cookie') ?? '';
     expect(cleared).toMatch(/^experts_session=; /);
     expect(cleared).toContain('Max-Age=0');
+  });
+
+  it.each<[string, Response[]]>([
+    ['a 5xx', [refusal(503, 'SERVICE_UNAVAILABLE')]],
+    ['a 429', [refusal(429, 'RATE_LIMITED')]],
+    ['no answer', []],
+  ])('keeps the session when the refresh gets %s', async (_, failure) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { cookie, handler } = await verify();
+    vi.setSystemTime(Date.now() + 601 * 1000);
+    replies.push(...failure);
+    const response = await handler.handler(get('session', cookie));
+    expect(response.status).toBe(503);
+    expect(response.headers.get('retry-after')).toBe('5');
+    expect(await response.json()).toMatchObject({ error: { code: 'SESSION_UNAVAILABLE' } });
+    expect(response.headers.get('set-cookie')).toBeNull();
+
+    replies.push(...failure);
+    await expect(handler.getSession(get('session', cookie))).rejects.toBeInstanceOf(
+      SessionUnavailableError,
+    );
+    replies.push(...failure);
+    const run = vi.fn(async () => Response.json({}));
+    const guarded = await handler.withActor(get('session', cookie), run);
+    expect(guarded.status).toBe(503);
+    expect(run).not.toHaveBeenCalled();
+
+    replies.push(reply(200, signIn(2)));
+    const back = await handler.handler(get('session', cookie));
+    expect(await back.json()).toMatchObject({ actor: { id: 'actor_ana' } });
+    expect(cookieOf(back)).not.toBe(cookie);
   });
 
   it('signs out by clearing the cookie', async () => {

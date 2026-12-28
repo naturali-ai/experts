@@ -2,7 +2,7 @@ import type { Admits } from './allowedEmails.js';
 import { readCookie, serializeCookie } from './cookie.js';
 import { deriveKey, seal, unseal } from './crypto.js';
 import type { Naturali, Tokens } from './naturali.js';
-import { shareRefresh } from './refreshes.js';
+import { isRefusedRefresh, shareRefresh } from './refreshes.js';
 
 /** An actor's tokens as the cookie keeps them. */
 type StoredTokens = {
@@ -46,6 +46,25 @@ export type SessionResult =
       /** A `Set-Cookie` value clearing a cookie that no longer signs anyone in. */
       setCookie: string | null;
     };
+
+/**
+ * Thrown by `getSession` when naturali did not answer a token refresh: the
+ * person stays signed in. Send `setCookie` back when it is set.
+ */
+export class SessionUnavailableError extends Error {
+  readonly setCookie: string | null;
+
+  constructor(setCookie: string | null) {
+    super('The session could not be refreshed: naturali did not answer.');
+    this.name = 'SessionUnavailableError';
+    this.setCookie = setCookie;
+  }
+}
+
+type Fresh =
+  | { kind: 'fresh'; tokens: StoredTokens; changed: boolean }
+  | { kind: 'refused' }
+  | { kind: 'unanswered' };
 
 const REFRESH_TOKEN_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 // Refresh slightly early so a token does not expire on its way to naturali.
@@ -148,23 +167,24 @@ export const createSessionStore = (args: {
         args.naturali.refresh({ refreshToken: tokens.refreshToken, actorId: tokens.actorId }),
     });
 
-  // The tokens, refreshed when the access token expired; `null` when that failed.
-  const fresh = async (
-    tokens: StoredTokens,
-    now: number,
-  ): Promise<{ tokens: StoredTokens; changed: boolean } | null> => {
-    if (tokens.refreshExpiresAt <= now) return null;
-    if (tokens.accessExpiresAt - EXPIRY_SKEW_MS > now) return { tokens, changed: false };
+  // The tokens, refreshed when the access token expired.
+  const fresh = async (tokens: StoredTokens, now: number): Promise<Fresh> => {
+    if (tokens.refreshExpiresAt <= now) return { kind: 'refused' };
+    if (tokens.accessExpiresAt - EXPIRY_SKEW_MS > now) {
+      return { kind: 'fresh', tokens, changed: false };
+    }
     const refreshed = await refresh(tokens);
-    return refreshed.ok ? { tokens: storedTokens(refreshed.value), changed: true } : null;
+    if (refreshed.ok) return { kind: 'fresh', tokens: storedTokens(refreshed.value), changed: true };
+    return isRefusedRefresh(refreshed.refusal) ? { kind: 'refused' } : { kind: 'unanswered' };
   };
 
   type Loaded =
     | { signedIn: true; session: StoredSession; changed: boolean }
     | { signedIn: false; setCookie: string | null };
 
-  // The person and the active profile are refreshed each on its own; a
-  // profile whose tokens no longer work falls back to the person's own.
+  // Person and profile refresh each on their own; a refused profile falls back
+  // to the person's own. An unanswered refresh throws with what did rotate
+  // sealed, since a rotated refresh token works once.
   const load = async (request: Request): Promise<Loaded> => {
     const sealed = readCookie({ request, name: args.cookieName });
     if (!sealed) return { signedIn: false, setCookie: null };
@@ -176,13 +196,19 @@ export const createSessionStore = (args: {
       fresh(stored, now),
       storedProfile ? fresh(storedProfile, now) : Promise.resolve(null),
     ]);
-    if (!person) return { signedIn: false, setCookie: clearCookie() };
+    if (person.kind === 'refused') return { signedIn: false, setCookie: clearCookie() };
+    const kept = (tokens: StoredTokens, result: Fresh): StoredTokens | null =>
+      result.kind === 'fresh' ? result.tokens : result.kind === 'unanswered' ? tokens : null;
+    const profileTokens = storedProfile && profile ? kept(storedProfile, profile) : null;
     const identity = { email: stored.email ?? null, name: stored.name ?? null };
-    const session = build(person.tokens, profile?.tokens ?? null, identity);
+    const session = build(person.kind === 'fresh' ? person.tokens : stored, profileTokens, identity);
     const changed =
-      person.changed ||
-      (profile?.changed ?? false) ||
-      (storedProfile !== null && profile === null);
+      (person.kind === 'fresh' && person.changed) ||
+      (profile?.kind === 'fresh' && profile.changed) ||
+      (storedProfile !== null && profileTokens === null);
+    if (person.kind === 'unanswered' || profile?.kind === 'unanswered') {
+      throw new SessionUnavailableError(changed ? await sealSession(session) : null);
+    }
     return { signedIn: true, session, changed };
   };
 

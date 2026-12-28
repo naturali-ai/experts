@@ -509,6 +509,44 @@ describe('profiles', () => {
     expect(calls).toHaveLength(0);
   });
 
+  it('keeps the profile active when its refresh gets no answer', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { handler, cookie } = await signIn();
+    const selected = await select(handler, cookie, BRAND);
+    vi.setSystemTime(Date.now() + 601 * 1000);
+    on('POST', '/actor-tokens/refresh', reply(200, tokens(PERSON, 2)), refusal(503, 'SERVICE_UNAVAILABLE'));
+    const response = await handler.handler(get('session', selected));
+    expect(response.status).toBe(503);
+    const kept = cookieOf(response);
+    calls = [];
+    on('POST', '/actor-tokens/refresh', reply(200, tokens(BRAND, 2)));
+    expect(await handler.getSession(get('session', kept))).toMatchObject({
+      actorId: BRAND,
+      personActorId: PERSON,
+      accessToken: `access_${BRAND}_2`,
+    });
+    expect(calls.map((call) => call.body)).toEqual([{ refresh_token: `asrt_${BRAND}_1` }]);
+  });
+
+  it('keeps the profile active when the person’s refresh gets no answer', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { handler, cookie } = await signIn();
+    const selected = await select(handler, cookie, BRAND);
+    vi.setSystemTime(Date.now() + 601 * 1000);
+    on('POST', '/actor-tokens/refresh', refusal(500, 'INTERNAL_ERROR'), reply(200, tokens(BRAND, 2)));
+    const response = await handler.handler(get('session', selected));
+    expect(response.status).toBe(503);
+    const kept = cookieOf(response);
+    calls = [];
+    on('POST', '/actor-tokens/refresh', reply(200, tokens(PERSON, 2)));
+    expect(await handler.getSession(get('session', kept))).toMatchObject({
+      actorId: BRAND,
+      personActorId: PERSON,
+      accessToken: `access_${BRAND}_2`,
+    });
+    expect(calls.map((call) => call.body)).toEqual([{ refresh_token: `asrt_${PERSON}_1` }]);
+  });
+
   it('signs a cookie whose active actor is under an unread key in as the person’s own', async () => {
     const { handler, cookie } = await signIn();
     const selected = await select(handler, cookie, BRAND);
