@@ -1,4 +1,4 @@
-import { matchView, type CompiledView, type ViewMatch } from './views.js';
+import { matchView, trimPath, type CompiledView, type ViewMatch } from './views.js';
 
 /** A piece of a message's text: plain text, or a URL as written. */
 export type MessagePart = { kind: 'text'; text: string } | { kind: 'url'; url: string };
@@ -71,13 +71,18 @@ export const splitMessage = (text: string, streaming = false): MessageRun[] => {
 /**
  * The view whose page `href` is, with its params: only an absolute URL on
  * `origin` whose path and query a view with a page matches (`parse`
- * included); `null` otherwise.
+ * included); `null` otherwise. A path that is no view's from the site's root,
+ * nor one of the library's `pages`, is read from `mount`, as `defineApp` and
+ * the Expert's instructions write it.
  */
-export const matchViewUrl = (
-  views: readonly CompiledView[],
-  href: string,
-  origin: string,
-): ViewMatch | null => {
+export const matchViewUrl = (args: {
+  views: readonly CompiledView[];
+  href: string;
+  origin: string;
+  mount: string;
+  pages: readonly string[];
+}): ViewMatch | null => {
+  const { views, href, origin } = args;
   let url: URL;
   try {
     url = new URL(href);
@@ -85,5 +90,9 @@ export const matchViewUrl = (
     return null;
   }
   if (url.origin !== origin) return null;
-  return matchView(views, url.pathname, url.searchParams);
+  const { pathname, searchParams } = url;
+  const match = matchView(views, pathname, searchParams);
+  const mount = trimPath(args.mount);
+  if (match || mount === '/' || args.pages.includes(trimPath(pathname))) return match;
+  return matchView(views, `${mount}${pathname}`, searchParams);
 };

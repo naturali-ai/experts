@@ -1,11 +1,14 @@
 'use client';
 
-import { Fragment, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, Fragment, useContext, useSyncExternalStore, type ReactNode } from 'react';
 import { useOptionalExperts } from '../hooks.js';
 import { matchViewUrl, splitMessage } from '../messageLinks.js';
 import { viewLabel, type CompiledView } from '../views.js';
 import { plainClick } from './plainClick.js';
 import { Optional } from './ScreenBoundary.js';
+
+/** Where the app's views start, which a message's link may leave out. */
+export const MountContext = createContext('/');
 
 const subscribeNothing = () => () => {};
 
@@ -36,11 +39,19 @@ export type ViewLinkProps = {
 export const ViewLink = (props: ViewLinkProps) => {
   const experts = useOptionalExperts();
   const mounted = useMounted();
+  const mount = useContext(MountContext);
   const fallback = <>{props.fallback ?? props.url}</>;
   if (!experts || !mounted) return fallback;
   // The provider's views are compiled.
   const views = experts.views as CompiledView[];
-  const match = matchViewUrl(views, props.url, window.location.origin);
+  const { origin } = window.location;
+  const match = matchViewUrl({
+    views,
+    href: props.url,
+    origin,
+    mount,
+    pages: Object.values(experts.paths),
+  });
   if (!match) return fallback;
   const { view, params } = match;
   const href = experts.viewHref(view.id, params) ?? props.url;
@@ -49,7 +60,7 @@ export const ViewLink = (props: ViewLinkProps) => {
     <a
       href={href}
       className="experts-view-link"
-      title={props.url}
+      title={new URL(href, origin).href}
       onClick={(event) => {
         if (!plainClick(event)) return;
         event.preventDefault();
