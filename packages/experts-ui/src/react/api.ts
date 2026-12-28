@@ -1,3 +1,5 @@
+import type { SendMessageBody } from '../shared/chat.js';
+
 export type ExpertsError = {
   status: number;
   code: string;
@@ -104,13 +106,13 @@ const parseFrame = (frame: string): { event: string; data: unknown } | null => {
 };
 
 /**
- * POSTs `body` and calls `onEvent` for each server-sent event as it arrives.
+ * Sends a message and calls `onEvent` for each server-sent event as it arrives.
  * `opened` says whether the stream began, which it does once the turn runs.
  */
 export const streamExperts = async (args: {
   basePath: string;
   path: string;
-  body: unknown;
+  body: SendMessageBody;
   onEvent: (event: string, data: unknown) => void;
 }): Promise<{ opened: boolean; error: ExpertsError | null }> => {
   let response: Response;

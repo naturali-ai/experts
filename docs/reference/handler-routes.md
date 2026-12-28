@@ -40,9 +40,9 @@ Each called as the signed-in person.
 | ----------------------------------- | -------------------------------------------------------------------------------------------- |
 | `GET /chat/session`                 | The person's latest open session with the agent, or `null`                                   |
 | `GET /chat/sessions`                | Their open sessions, newest first: `{ sessions, next_cursor }`; `?cursor=` for the next page |
-| `POST /chat/sessions`               | Opens a session, named by an optional `{ name }`: `{ session }`                              |
+| `POST /chat/sessions`               | Opens a session, from an optional `{ name, idempotency_key }`: `{ session }`             |
 | `GET /chat/sessions/{id}/messages`  | The history: `{ messages: [{ id, role, content, citations? }], generating }` |
-| `POST /chat/sessions/{id}/messages` | Posts `{ message }` and streams the answer (`text/event-stream`)                    |
+| `POST /chat/sessions/{id}/messages` | Posts `{ message, idempotency_key?, turn_idempotency_key? }` and streams the answer (`text/event-stream`) |
 | `GET /chat/sessions/{id}/case`      | The case the Expert is working on: `{ case: { playbook_id, case_id } }`, or `null`  |
 | `GET /chat/sessions/{id}/cases`     | The cases changed since the conversation started, and the current one: `{ cases }`  |
 
@@ -50,6 +50,20 @@ A session is `{ id, name, status, created_at, last_activity_at }`; a name is
 kept on one line and cut at 80 characters. The stream sends `text` events
 (`{ text }`, each step's text as it ends), then `done` (`{ status }`) or
 `error` (`{ error: { code, message } }`).
+
+The keys make a repeated request safe, and are 1 to 255 visible ASCII
+characters each; any other is `400 VALIDATION_FAILED`. The chat sends them;
+a request without one is never taken for a repeat.
+
+| Key                                        | A repeat answers                                        |
+| ------------------------------------------ | ------------------------------------------------------- |
+| `idempotency_key` of `POST /chat/sessions` | The session it opened                                   |
+| `idempotency_key` of a message             | The message it stored, and the turn it started unless `turn_idempotency_key` is sent |
+| `turn_idempotency_key`                     | The turn it started, running, answered or failed; another key with the same `idempotency_key` runs a new turn on the same message |
+
+A key sent again with another name or message is `409 IDEMPOTENCY_KEY_REUSED`.
+naturali keeps the keys:
+[sessions](https://naturali.ai/docs/modules/sessions#starting-a-turn-at-most-once).
 
 A turn goes on when its stream is cut. `generating` says one is running: it
 turns `false` once the answer is stored in `messages`, or the turn ended without
