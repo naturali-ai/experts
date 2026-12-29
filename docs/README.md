@@ -65,7 +65,7 @@ the handler and renders `<ExpertsApp/>`.
   hooks in your layout.
 - [Languages](guides/languages.md): English and Brazilian Portuguese, and your
   own messages.
-- [Theme](guides/theme.md): fonts, colors and corners.
+- [Theme](guides/theme.md): fonts, colors, corners and the shape of buttons, links, titles, fields, options and errors.
 - [Host apps without a bundler](guides/hosting.md): the files of each release
   for a browser, the page that loads them and an app's screens built apart.
 
