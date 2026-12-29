@@ -251,7 +251,9 @@ names the conversation and holds the actions on the page itself.
 
 - **Default:** the open conversation's name ("New conversation" before the
   first message); "New conversation" while one is open; and the details
-  button.
+  button. The header's "New conversation" hides while the sidebar beside the
+  chat shows `SessionActions`. In a layout of your own, hide
+  `.experts-chat__new` where yours shows them.
 - **Use it** to add actions on the open conversation. Read `session` for its
   name, `detailsOpen` and `setDetailsOpen` for the details, `openPanel` for
   a button of yours that opens a view.
