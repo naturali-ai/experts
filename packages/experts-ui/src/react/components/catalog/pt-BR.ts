@@ -385,6 +385,9 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.credits.intro': 'O que você ainda tem, e mais quando precisar.',
   'experts.credits.balanceTitle': 'Seu saldo',
   'experts.credits.packagesTitle': 'Comprar créditos',
+  'experts.credits.groupIntro': 'Um saldo só, que todos os membros usam.',
+  'experts.credits.groupBalanceTitle': 'Saldo de {name}',
+  'experts.credits.groupPackagesTitle': 'Comprar créditos para {name}',
   'experts.credits.buyPackage': 'Comprar',
   'experts.credits.buyPackageLabel': 'Comprar {name} por {price}',
   'experts.credits.opening': 'Abrindo…',
@@ -394,7 +397,7 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.credits.noPackages': 'Nenhum pacote de créditos está à venda agora.',
   'experts.credits.off': 'Este app não usa créditos.',
   'experts.credits.confirming': 'Confirmando o seu pagamento…',
-  'experts.credits.paid': 'Pagamento recebido. {amount} créditos entraram no seu saldo.',
+  'experts.credits.paid': 'Pagamento recebido. {amount} créditos entraram no saldo.',
   'experts.credits.pending':
     'Os seus créditos chegam assim que o pagamento for confirmado. No Pix, isso pode levar alguns minutos; no boleto, alguns dias. Você pode sair desta página.',
   'experts.credits.late':
@@ -414,6 +417,7 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.credits.history.showMore': 'Mostrar mais',
   'experts.credits.checkoutFailed': 'Não foi possível abrir a página de pagamento. Nada foi cobrado.',
   'experts.credits.errors.CREDIT_PACKAGE_ARCHIVED': 'Este pacote não está mais à venda.',
+  'experts.credits.errors.FORBIDDEN': 'Peça a um administrador para comprar créditos.',
   'experts.credits.errors.RESOURCE_NOT_FOUND': 'Este pacote não está mais à venda.',
   'experts.credits.errors.STRIPE_ACCOUNT_NOT_ACTIVE': 'As compras não estão abertas agora.',
   'experts.credits.errors.CREDITS_UNAVAILABLE': 'Tente de novo mais tarde.',

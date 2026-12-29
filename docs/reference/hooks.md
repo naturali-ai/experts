@@ -237,7 +237,7 @@ what depends on it by both ids.
 | Hook           | Answers                                          |
 | -------------- | ------------------------------------------------ |
 | `useCredits()` | `{ status, enabled, credits, refresh(), error }` |
-| `useCreditPackages()` | `{ status, enabled, packages, refresh(), error }` |
+| `useCreditPackages()` | `{ status, enabled, packages, mayBuy, refresh(), error }` |
 | `useCreditCheckout()` | `{ open(creditPackageId), opening, error }` |
 | `useCheckoutReturn()` | `{ status, credits, checkAgain() }` |
 | `useCreditHistory()` | `{ status, enabled, rows, hasMore, loadMore(), pending, error }` |

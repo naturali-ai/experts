@@ -27,7 +27,7 @@ const refused = (status: number, code: string): Route => ({
 });
 const balance = (value: string) =>
   ok({ credits: { balance: value, min_balance: '0.00', frozen: false } });
-const packages = (...items: Record<string, unknown>[]) => ok({ packages: items });
+const packages = (...items: Record<string, unknown>[]) => ok({ packages: items, may_buy: true });
 const SMALL = { id: 'cpkg_small', name: 'Starter', credits: '100.00', price: '49.90', currency: 'BRL' };
 const BIG = { id: 'cpkg_big', name: 'Team', credits: '1500.00', price: '1199.00', currency: 'BRL' };
 const BUY = 'https://app.example.com/billing';
@@ -91,6 +91,24 @@ describe('the Credits page', () => {
     expect(await screen.findByRole('heading', { name: 'Créditos', level: 1 })).toBeTruthy();
     expect(await (await main()).findByText('1.500,00 créditos')).toBeTruthy();
     expect((await main()).getByRole('button', { name: /^Comprar Team por R\$\s1\.199,00$/ })).toBeTruthy();
+  });
+
+  it('sells a group’s credits, naming it, to those who may buy for it', async () => {
+    const group = { id: 'agrp_bakery', name: 'Bakery' };
+    routes['GET session'] = [ok({ actor: { id: 'actor_ana', email: 'ana@example.com', group } })];
+    const { unmount } = render(<ExpertsApp />);
+    expect(await (await main()).findByRole('heading', { name: 'Buy credits for Bakery' })).toBeTruthy();
+    expect((await main()).getByRole('heading', { name: 'Balance of Bakery' })).toBeTruthy();
+    expect((await main()).getByRole('button', { name: /^Buy Starter/ })).toBeTruthy();
+    unmount();
+
+    routes['GET credit-packages'] = [ok({ packages: [], may_buy: false })];
+    render(<ExpertsApp />);
+    expect(await (await main()).findByText('12.50 credits')).toBeTruthy();
+    await waitFor(() => expect(requests.filter((key) => key === 'GET credit-packages').length).toBeGreaterThan(1));
+    expect((await main()).queryByRole('heading', { name: /^Buy credits/ })).toBeNull();
+    expect((await main()).queryByRole('button', { name: /^Buy/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Buy credits' })).toBeNull();
   });
 
   it('opens the checkout and sends the browser there', async () => {
@@ -213,7 +231,7 @@ describe('the return from a checkout', () => {
 
     await wait(4000);
     expect(within(screen.getByRole('main')).getByRole('status').textContent).toBe(
-      'Payment received. 100.00 credits were added to your balance.',
+      'Payment received. 100.00 credits were added to the balance.',
     );
     expect(screen.getAllByText('112.50 credits')).toHaveLength(2);
     // A reload does not say it again, and nothing is read any more.

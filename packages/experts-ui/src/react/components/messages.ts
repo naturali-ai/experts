@@ -388,6 +388,10 @@ export type CreditsMessages = {
   intro: string;
   balanceTitle: string;
   packagesTitle: string;
+  /** The same three in a group, whose members share the balance. */
+  groupIntro: string;
+  groupBalanceTitle: (name: string) => string;
+  groupPackagesTitle: (name: string) => string;
   /** A price in the package's currency, such as `R$ 49,90`. */
   price: (amount: string, currency: string) => string;
   buyPackage: string;

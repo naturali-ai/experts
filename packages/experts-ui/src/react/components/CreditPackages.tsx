@@ -1,6 +1,6 @@
 'use client';
 
-import { useCreditCheckout, useCreditPackages } from '../hooks.js';
+import { useCreditCheckout, useCreditPackages, useExperts } from '../hooks.js';
 import type { CreditsMessages } from './messages.js';
 import { PageSection } from './PageLayout.js';
 import { useCreditsText } from './strings.js';
@@ -12,13 +12,18 @@ export type CreditPackagesProps = {
 
 /**
  * The packages of credits on sale, each with a button that sends the person to
- * its payment page; nothing when the handler serves no credits.
+ * its payment page; nothing when the handler serves no credits, or in a group
+ * whose credits the person may not buy.
  */
 export const CreditPackages = (props: CreditPackagesProps) => {
-  const { status, enabled, packages, refresh } = useCreditPackages();
+  const { auth } = useExperts();
+  const { status, enabled, packages, mayBuy, refresh } = useCreditPackages();
   const checkout = useCreditCheckout();
   const text = useCreditsText(props.messages);
-  if (status === 'ready' && !enabled) return null;
+  const group = auth.actor?.group;
+  if (status === 'ready' && (!enabled || !mayBuy)) return null;
+  // Whether the section is theirs is not known yet.
+  if (status === 'loading' && group) return null;
 
   const buy = async (id: string) => {
     // The error is read from the hook; a list that changed is read again.
@@ -27,7 +32,7 @@ export const CreditPackages = (props: CreditPackagesProps) => {
 
   const className = ['experts-credit-packages', props.className].filter(Boolean).join(' ');
   return (
-    <PageSection title={text.packagesTitle} className={className}>
+    <PageSection title={group ? text.groupPackagesTitle(group.name) : text.packagesTitle} className={className}>
       {checkout.error ? (
         <p className="experts-data__error" role="alert">
           {text.checkoutFailed} {text.errors[checkout.error.code] ?? checkout.error.message}

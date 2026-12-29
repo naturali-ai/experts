@@ -161,6 +161,7 @@ describe('GET /credit-packages', () => {
     const response = await handler.handler(get('credit-packages', cookie));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
+      may_buy: true,
       packages: [
         { id: 'cpkg_small', name: '100 credits', credits: '100.00', price: '49.90', currency: 'BRL' },
         { id: 'cpkg_big', name: '500 credits', credits: '500.00', price: '199.00', currency: 'BRL' },
