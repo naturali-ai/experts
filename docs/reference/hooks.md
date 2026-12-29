@@ -120,7 +120,10 @@ send succeeds, the same text is a new message.
 `useCase` reads the case again while a node is working, is about to run or waits
 for its decision to open, every 2 seconds in the first minute and every 10 after
 it, so a result shows once it is ready. While the case is stopped for lack of
-credits it reads every 10.
+credits it reads every 10. A `stale` execute node with no `missing` input runs
+again: the case is read again until it does, at most 5 times in a row while
+nothing else works. It is also read once each time a chat turn ends, so what the
+Expert wrote shows with no read of the app's own.
 `write(inputs)` writes any manual answer of a collect node, objects and lists
 included, on the revisions read, and a conflict reads the case again;
 `confirm({ nodeId, decision, reason? })` approves or rejects a decision node.

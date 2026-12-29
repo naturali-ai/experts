@@ -148,6 +148,12 @@ const isWorking = (node: CaseView['nodes'][number]) =>
   (node.state === 'ready' &&
     (node.kind === 'execute' || (node.kind === 'decision' && !node.decision_id)));
 
+// A stale executor with its inputs set runs again a moment after the write that
+// made it stale; one whose refresh never comes stays so, and is read only a few times.
+const STALE_POLLS = 5;
+const isRerunning = (node: CaseView['nodes'][number]) =>
+  node.state === 'stale' && node.kind === 'execute' && node.missing.length === 0;
+
 type WriteCounts = Map<string, { started: number; ended: number }>;
 
 const writesOf = (counts: WriteCounts, key: string) => {
@@ -158,11 +164,12 @@ const writesOf = (counts: WriteCounts, key: string) => {
 
 /**
  * One of the person's cases, laid out by its playbook version; `null` reads
- * none. It is read again while a node is working, so a result shows once it is
- * ready, and less often while the case is stopped for lack of credits.
+ * none. It is read again while a node is working or about to run again, so a
+ * result shows once it is ready, less often while the case is stopped for lack
+ * of credits, and once when a chat turn ends.
  */
 export const useCase = (args: { playbookId: string; caseId: string } | null): UseCase => {
-  const { handler, auth } = useExperts();
+  const { handler, auth, turns } = useExperts();
   const contextId = contextIdOf(auth);
   const path = args
     ? `data/playbooks/${encodeURIComponent(args.playbookId)}/cases/${encodeURIComponent(args.caseId)}`
@@ -176,8 +183,10 @@ export const useCase = (args: { playbookId: string; caseId: string } | null): Us
   const writes = useRef<WriteCounts>(new Map());
   // Kept by key, so another case or actor never shows this one's refusal or count.
   const [refused, setRefused] = useState<{ key: string; error: ExpertsError } | null>(null);
-  const [polled, setPolled] = useState<{ key: string; count: number } | null>(null);
+  // `stale`: the reads in a row that found only a node about to run again.
+  const [polled, setPolled] = useState<{ key: string; count: number; stale: number } | null>(null);
   const polls = polled && polled.key === key ? polled.count : 0;
+  const stalePolls = polled && polled.key === key ? polled.stale : 0;
   const live = useRef(key);
   useEffect(() => {
     live.current = key;
@@ -203,21 +212,24 @@ export const useCase = (args: { playbookId: string; caseId: string } | null): Us
     [handler, path],
   );
 
+  // One read for a new case and one for each chat turn that ends.
   useEffect(() => {
     if (key) void load(key);
-  }, [key, load]);
+  }, [key, load, turns]);
 
   const shown = state.key === key && key ? state : null;
-  const working = !!shown?.case?.nodes.some(isWorking);
+  const busy = !!shown?.case?.nodes.some(isWorking);
+  const rerunning = !busy && !!shown?.case?.nodes.some(isRerunning);
+  const working = busy || (rerunning && stalePolls < STALE_POLLS);
   const stopped = shown?.case?.paused === 'credits';
   useEffect(() => {
     if (!key || !working) return;
     const timer = setTimeout(() => {
-      setPolled({ key, count: polls + 1 });
+      setPolled({ key, count: polls + 1, stale: rerunning ? stalePolls + 1 : 0 });
       void load(key);
     }, polls < FAST_POLLS && !stopped ? POLL_MS : SLOW_POLL_MS);
     return () => clearTimeout(timer);
-  }, [key, load, polls, working, stopped, shown?.case]);
+  }, [key, load, polls, stalePolls, working, rerunning, stopped, shown?.case]);
 
   const act = useCallback(
     async (target: string, body: unknown): Promise<ExpertsError | null> => {
@@ -347,11 +359,15 @@ export const useSessionCase = (): UseSessionCase => {
   useEffect(() => {
     refresh.current = read.refresh;
   });
+  // `useCase` reads its case when a turn ends; locating then reads it no second time.
+  const located = useRef(turns);
 
   useEffect(() => {
     if (!key || !sessionId) return;
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let turnEnded = located.current !== turns;
+    located.current = turns;
     const locate = async () => {
       const result = await callExperts<{ case: SessionCaseTarget | null }>({
         handler,
@@ -375,7 +391,7 @@ export const useSessionCase = (): UseSessionCase => {
           };
         });
         // A case that comes on screen now is read by `useCase` itself.
-        void refresh.current();
+        if (!turnEnded) void refresh.current();
       } else {
         // A failed re-read keeps the case already shown.
         setFound((last) =>
@@ -384,6 +400,7 @@ export const useSessionCase = (): UseSessionCase => {
             : { key, target: null, kept: null, error: result.error },
         );
       }
+      turnEnded = false;
       if (turnRunning) timer = setTimeout(() => void locate(), TURN_POLL_MS);
     };
     void locate();
