@@ -181,7 +181,7 @@ export const GroupMembers = (props: GroupMembersProps) => {
             disabled={read.pending !== null}
             onClick={() => setConfirming('leave')}
           >
-            {text.leave}
+            {text.leaveLabel(group.name)}
           </button>
         ) : undefined
       }

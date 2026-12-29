@@ -393,6 +393,7 @@ export const groupsText = ({ t, prefixed }: Catalog): GroupsMessages => ({
   remove: t('experts.groups.remove'),
   removeIntro: t('experts.groups.removeIntro'),
   leave: t('experts.groups.leave'),
+  leaveLabel: (name) => t('experts.groups.leaveLabel', { name }),
   leaveIntro: t('experts.groups.leaveIntro'),
   added: (email) => t('experts.groups.added', { email }),
   addedNotified: (email) => t('experts.groups.addedNotified', { email }),
