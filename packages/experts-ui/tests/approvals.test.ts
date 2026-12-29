@@ -136,7 +136,6 @@ describe('the approvals option', () => {
     for (const path of ['approvals', 'approvals/mode', 'approvals/dec_1']) {
       expect((await experts.handler(request(path, cookie))).status).toBe(404);
     }
-    await expect(experts.approvalMode('actor_ana')).rejects.toThrow(/approvals/);
   });
 });
 
@@ -153,16 +152,12 @@ describe('the mode in force', () => {
   ] as const)('is, for %s among %j, %s', async (stored, modes, mode) => {
     chosen = stored;
     const fallback = modes.find((item) => item !== 'read') ?? 'read';
-    const experts = create({
+    const { experts, cookie } = await signedIn({
       modes: [...modes],
       default: (modes as readonly string[]).includes('click') ? 'click' : fallback,
     });
-    expect(await experts.approvalMode('actor_ana')).toBe(mode);
-  });
-
-  it('fails with getMode, so the change is refused', async () => {
-    const experts = create({ getMode: () => Promise.reject(new Error('down')) });
-    await expect(experts.approvalMode('actor_ana')).rejects.toThrow('down');
+    const response = await experts.handler(request('approvals/mode', cookie));
+    expect(await response.json()).toEqual({ mode, modes });
   });
 
   it('is read and chosen for the session’s actor only', async () => {

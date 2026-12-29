@@ -171,14 +171,10 @@ export const createApprovals = (args: {
   const modes = [...config.modes];
   const path = { project_id: args.projectId };
 
-  /** The mode in force for `actorId`. Throws what `getMode` throws. */
-  const modeOf = async (actorId: string): Promise<ApprovalModeId> =>
-    effectiveMode({ chosen: await config.getMode({ actorId }), modes, fallback });
-
-  /** The same, or `null` once the failure is logged. */
+  /** The mode in force for `actorId`, or `null` once a failed read is logged. */
   const readMode = async (actorId: string): Promise<ApprovalModeId | null> => {
     try {
-      return await modeOf(actorId);
+      return effectiveMode({ chosen: await config.getMode({ actorId }), modes, fallback });
     } catch (error) {
       console.error('experts-ui: `approvals.getMode` failed', error);
       return null;
@@ -387,5 +383,5 @@ export const createApprovals = (args: {
     'approvals/:approvalId/answer': { POST: settle },
   };
 
-  return { modeOf, readReply, approve, routes };
+  return { readReply, approve, routes };
 };

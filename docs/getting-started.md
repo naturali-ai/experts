@@ -57,4 +57,4 @@ to the Expert. The browser holds only an encrypted session cookie; the API key
 and the person's refresh token stay on your server ([The handler](guides/handler.md)).
 
 Does the Expert change things for people, not only answer? Next,
-[ask before changing something](tutorials/approvals.md).
+[ask before changing something](https://naturali.ai/experts/docs/tutorials/ask-before-changing-something).

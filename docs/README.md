@@ -31,8 +31,8 @@ the handler and renders `<ExpertsApp/>`.
 ## Tutorials
 
 - [Getting started](getting-started.md): the handler and the page in a Next.js app.
-- [Ask before changing something](tutorials/approvals.md): each person approves
-  what the Expert changes for them.
+- [Ask before changing something](https://naturali.ai/experts/docs/tutorials/ask-before-changing-something):
+  each person approves what the Expert changes for them.
 
 ## Guides
 
