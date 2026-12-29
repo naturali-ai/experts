@@ -3,7 +3,8 @@ import { UNPAYABLE_CODE, type CreditPackageView, type CreditsView } from '../sha
 import type { GroupRole, GroupView } from '../shared/groups.js';
 import type { CitedSource } from './citations.js';
 import { isRecord, readDefinition, readPlaybook } from './definitions.js';
-import { call } from './sdk.js';
+import { readText } from './readText.js';
+import { call, type SdkResult } from './sdk.js';
 
 export type Tokens = {
   actorId: string;
@@ -395,6 +396,24 @@ type CaseOf = { caseId: string; actorId: string; playbookId: string };
 
 // Every call here carries the project API key; nothing else in the package
 // holds it.
+const TOOL_OUTPUT_MAX_BYTES = 1024 * 1024;
+
+const OUTPUT_TOO_LARGE: SdkResult = {
+  error: {
+    error: { code: 'TOOL_RESPONSE_TOO_LARGE', message: 'The output passes the limit of a screen.' },
+  },
+};
+
+// Wrapped: a tool's output may be `null`.
+const readOutput = (body: string): { output: unknown } | null => {
+  if (!body) return { output: null };
+  try {
+    return { output: JSON.parse(body) as unknown };
+  } catch {
+    return null;
+  }
+};
+
 export const createNaturali = (args: {
   apiKey: string;
   projectId: string;
@@ -445,6 +464,32 @@ export const createNaturali = (args: {
             query: { actor_id: args.actorId, playbook_id: args.playbookId },
           }),
         read: () => true as const,
+      }),
+    /** Runs a tool for `actorId`, which the server vouches is the person's. */
+    callTool: (args: {
+      toolId: string;
+      action: string | undefined;
+      input: Record<string, unknown>;
+      actorId: string;
+      signal: AbortSignal;
+    }) =>
+      call({
+        run: async (): Promise<SdkResult> => {
+          const called = await client.tools.callTool({
+            path: { ...path, tool_id: args.toolId },
+            body: {
+              ...(args.action ? { action: args.action } : {}),
+              input: args.input,
+              actor_id: args.actorId,
+            },
+            signal: args.signal,
+            parseAs: 'stream',
+          });
+          if (called.error !== undefined || !called.response?.ok) return called;
+          const output = await readText(called.response.body, TOOL_OUTPUT_MAX_BYTES);
+          return output === null ? OUTPUT_TOO_LARGE : { data: output, response: called.response };
+        },
+        read: (data) => (typeof data === 'string' ? readOutput(data) : null),
       }),
     getSourceName: (source: CitedSource) =>
       call({

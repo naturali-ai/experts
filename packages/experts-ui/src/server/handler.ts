@@ -4,6 +4,7 @@ import { createChannelCodes } from './channelCodes.js';
 import { createAdmits } from './allowedEmails.js';
 import { createCases } from './cases.js';
 import { createServiceRoutes, validateServiceProviders, type ServiceProvider } from './services.js';
+import { createToolRoutes, validateTools, type ExpertTool } from './tools.js';
 import { createClients, type NaturaliFetch } from './client.js';
 import { createChat, type ChatSession, type IdempotencyKey } from './chat.js';
 import { prefixDemands } from './cookie.js';
@@ -105,6 +106,12 @@ export type ExpertsConfig = {
    * that use the client reach the service as them. Default: none.
    */
   services?: ServiceProvider[];
+  /**
+   * Tools of the project the app's screens call with `useTool`. Every
+   * signed-in person can call each, with any input its schema accepts; a tool
+   * it does not list is `404`. Default: none.
+   */
+  tools?: ExpertTool[];
   /**
    * What each actor gets once, and where the app sells credits, when the
    * Expert names a credits ledger. Default: no welcome credits.
@@ -340,6 +347,8 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   validateAccountProviders(accountProviders);
   const serviceProviders = config.services ?? [];
   validateServiceProviders(serviceProviders);
+  const tools = config.tools ?? [];
+  validateTools(tools);
   if (!emailSignIn && providers.length === 0) {
     throw new Error('createExpertsHandler: `signIn` must allow email or name a provider.');
   }
@@ -768,6 +777,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
           readJson,
         })
       : {}),
+    ...createToolRoutes({ tools, naturali, withActor }),
     ...createMcpRoutes({
       naturali,
       consent: createConsent({ projectId: config.projectId, clientFor }),

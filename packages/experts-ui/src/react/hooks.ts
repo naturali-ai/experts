@@ -52,6 +52,7 @@ export {
   type SessionCaseRef,
   type UseSessionCase,
 } from './data.js';
+export { useTool, type ToolResult, type UseTool } from './tools.js';
 export { useMcp, type UseMcp } from './mcp.js';
 export { useCredits, type UseCredits } from './credits.js';
 export { useCheckoutReturn, type UseCheckoutReturn } from './checkoutReturn.js';
