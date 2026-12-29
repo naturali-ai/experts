@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { ExpertsProvider, useCase } from '../src/react/index.js';
+import { ExpertsProvider, useCase, useExperts, useSessionCase } from '../src/react/index.js';
 
-let node: { id: string; kind: string; state: string; decision_id: string | null };
+let node: { id: string; kind: string; state: string; decision_id: string | null; missing: string[] };
 let paused: string | null;
 let reads: number;
 /** What continuing the case does, before it answers the case. */
@@ -12,7 +12,7 @@ let resumes: number;
 
 beforeEach(() => {
   vi.useFakeTimers();
-  node = { id: 'draft', kind: 'execute', state: 'running', decision_id: null };
+  node = { id: 'draft', kind: 'execute', state: 'running', decision_id: null, missing: [] };
   paused = null;
   reads = 0;
   onResume = () => {
@@ -25,6 +25,11 @@ beforeEach(() => {
       const path = input.replace('/api/experts/', '');
       if (path === 'session') return Response.json({ actor: { id: 'actor_ana', email: null } });
       if (path === 'chat/sessions') return Response.json({ sessions: [], next_cursor: null });
+      if (path === 'data/playbooks') return Response.json({ playbooks: [] });
+      if (path === 'chat/sessions/sess_1/case') {
+        return Response.json({ case: { playbook_id: 'pbk_1', case_id: 'case_1' } });
+      }
+      if (path === 'chat/sessions/sess_1/cases') return Response.json({ cases: [] });
       const view = () => Response.json({ case: { id: 'case_1', paused, nodes: [node] } });
       if (path === 'data/playbooks/pbk_1/cases/case_1/resume') {
         resumes += 1;
@@ -50,10 +55,20 @@ const State = () => {
       <p>{shown?.decision_id ?? shown?.state ?? read.status}</p>
       <p>paused: {String(read.case?.paused)}</p>
       <p>refused: {String(read.actionError?.code)}</p>
+      <TurnEnds />
       <button type="button" onClick={() => void read.resume()}>
         Resume
       </button>
     </>
+  );
+};
+
+const TurnEnds = () => {
+  const { turnEnded } = useExperts();
+  return (
+    <button type="button" onClick={() => turnEnded('sess_1')}>
+      End turn
+    </button>
   );
 };
 
@@ -86,7 +101,7 @@ it('shows the result of a node that works for minutes, reading less often after 
 });
 
 it('reads on until a ready decision can be answered', async () => {
-  node = { id: 'review', kind: 'decision', state: 'ready', decision_id: null };
+  node = { id: 'review', kind: 'decision', state: 'ready', decision_id: null, missing: [] };
   render(
     <ExpertsProvider>
       <State />
@@ -175,4 +190,71 @@ it('keeps the case stopped and says why when it does not continue', async () => 
   await resume();
   expect(screen.getByText('refused: PROJECT_PAUSED')).toBeTruthy();
   expect(screen.getByText('paused: credits')).toBeTruthy();
+});
+
+it('reads on while a stale executor with its inputs set runs again, and shows its result', async () => {
+  node = { ...node, state: 'stale' };
+  await open();
+  expect(screen.getByText('stale')).toBeTruthy();
+  node = { ...node, state: 'running' };
+  await pass(3000);
+  node = { ...node, state: 'done' };
+  await pass(3000);
+  expect(screen.getByText('done')).toBeTruthy();
+});
+
+it('stops reading a node that stays stale after a few reads', async () => {
+  node = { ...node, state: 'stale' };
+  await open();
+  await pass(30_000);
+  const settled = reads;
+  expect(settled).toBeGreaterThan(1);
+  await pass(60_000);
+  expect(reads).toBe(settled);
+});
+
+it('never reads again a stale node missing a required input', async () => {
+  node = { ...node, state: 'stale', missing: ['period'] };
+  await open();
+  const settled = reads;
+  await pass(30_000);
+  expect(reads).toBe(settled);
+});
+
+const endTurn = async () => {
+  fireEvent.click(screen.getByRole('button', { name: 'End turn' }));
+  await pass(1000);
+};
+
+it('reads the case again once when a turn of the chat ends', async () => {
+  node = { ...node, state: 'done' };
+  await open();
+  const settled = reads;
+  await endTurn();
+  expect(reads).toBe(settled + 1);
+});
+
+it('reads the case of the conversation once when a turn ends', async () => {
+  window.history.replaceState(null, '', '/?session=sess_1');
+  node = { ...node, state: 'done' };
+  const Session = () => {
+    const read = useSessionCase();
+    return (
+      <>
+        <p>{read.case?.nodes[0]?.state ?? read.status}</p>
+        <TurnEnds />
+      </>
+    );
+  };
+  render(
+    <ExpertsProvider>
+      <Session />
+    </ExpertsProvider>,
+  );
+  await pass(1000);
+  expect(screen.getByText('done')).toBeTruthy();
+  const settled = reads;
+  await endTurn();
+  expect(reads).toBe(settled + 1);
+  window.history.replaceState(null, '', '/');
 });
