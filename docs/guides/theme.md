@@ -84,8 +84,7 @@ default below, which follows the colors and the radius of the theme.
 | `--experts-button-danger-border` | `--experts-button-border` |
 | `--experts-button-danger-hover-background` | `--experts-button-hover-background` |
 
-The chat's send button keeps its own padding and the corners of the field
-beside it.
+The chat's send button keeps its own size.
 
 ### Text links
 
@@ -117,6 +116,7 @@ beside it.
 | `--experts-input-background` | `--experts-color-field` |
 | `--experts-input-border-color` | `--experts-color-rule` |
 | `--experts-input-radius` | `--experts-radius` |
+| `--experts-chat-box-radius` | `--experts-input-radius`, on the box around the chat's message |
 | `--experts-input-focus-border-color` | `--experts-color-border` |
 | `--experts-input-focus-shadow` | A 3px ring in `--experts-color-focus` |
 | `--experts-field-label-font` | `--experts-font-mono` |

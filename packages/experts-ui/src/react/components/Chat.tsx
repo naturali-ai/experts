@@ -260,26 +260,30 @@ export const Chat = (props: ChatProps) => {
         ) : null}
         {error}
         <form className="experts-chat__form" onSubmit={onSubmit}>
-          <label className="experts-field">
-            <span className="experts-field__label">{text.messageLabel}</span>
-            <textarea
-              className="experts-input experts-chat__input"
-              name="message"
-              rows={2}
-              placeholder={text.messagePlaceholder}
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={onKeyDown}
-            />
-          </label>
-          <button
-            type="submit"
-            className="experts-button experts-chat__send"
-            disabled={chat.pending}
-            aria-label={chat.pending ? text.sending : text.send}
-          >
-            <SendIcon />
-          </button>
+          <div className="experts-chat__box">
+            <label className="experts-field">
+              <span className="experts-field__label">{text.messageLabel}</span>
+              <textarea
+                className="experts-input experts-chat__input"
+                name="message"
+                rows={2}
+                placeholder={text.messagePlaceholder}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={onKeyDown}
+              />
+            </label>
+            <div className="experts-chat__tools">
+              <button
+                type="submit"
+                className="experts-button experts-chat__send"
+                disabled={chat.pending || !draft.trim()}
+                aria-label={chat.pending ? text.sending : text.send}
+              >
+                <SendIcon />
+              </button>
+            </div>
+          </div>
         </form>
       </section>
     </ChatTextContext.Provider>
