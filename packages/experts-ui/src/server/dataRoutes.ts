@@ -15,7 +15,8 @@ import {
   pendingDecision,
   type Definition,
 } from './definitions.js';
-import { errorResponse, json } from './errors.js';
+import { errorResponse, json, relayRefusal } from './errors.js';
+import { readJson } from './readJson.js';
 import type { ExpertIds, Naturali } from './naturali.js';
 import type { Outcome, Refusal } from './sdk.js';
 
@@ -41,13 +42,7 @@ const unread = (what: string, refusal: Refusal) => {
   return unavailable();
 };
 
-const relay = (refusal: Refusal) =>
-  errorResponse({
-    status: refusal.status,
-    code: refusal.code,
-    message: refusal.message,
-    ...(refusal.playbookId ? { playbookId: refusal.playbookId } : {}),
-  });
+const relay = (refusal: Refusal) => relayRefusal(refusal, { playbookId: true });
 
 const SUBJECT_MAX = 200;
 const REASON_MAX = 2000;
@@ -78,16 +73,6 @@ const readWrites = (value: unknown): InputWrite[] | null => {
 
 const invalid = (message: string) =>
   errorResponse({ status: 400, code: 'VALIDATION_FAILED', message });
-
-const readBody = async (request: Request): Promise<Record<string, unknown> | Response> => {
-  try {
-    const body: unknown = await request.json();
-    if (isRecord(body)) return body;
-  } catch {
-    // Answered below.
-  }
-  return invalid('The body must be a JSON object.');
-};
 
 /**
  * The person's data in the Expert's playbooks. Definitions are read with the
@@ -314,7 +299,7 @@ export const createDataRoutes = (args: {
       },
       // A playbook with one case per person opens it on the person.
       POST: async (request, params) => {
-        const body = await readBody(request);
+        const body = await readJson(request);
         if (body instanceof Response) return body;
         const given = body.subject;
         if (given !== undefined && typeof given !== 'string') return invalid('The subject must be text.');
@@ -363,7 +348,7 @@ export const createDataRoutes = (args: {
     },
     'data/playbooks/:playbookId/cases/:caseId/inputs': {
       POST: async (request, params) => {
-        const body = await readBody(request);
+        const body = await readJson(request);
         if (body instanceof Response) return body;
         const inputs = readWrites(body.inputs);
         if (!inputs) return invalid('List the answers to write, each on the revision read.');
@@ -382,7 +367,7 @@ export const createDataRoutes = (args: {
     // Answers the node's pending decision; the one the person read, so a value changed since is not approved.
     'data/playbooks/:playbookId/cases/:caseId/nodes/:nodeId/confirmation': {
       POST: async (request, params) => {
-        const body = await readBody(request);
+        const body = await readJson(request);
         if (body instanceof Response) return body;
         const decision = body.decision;
         if (decision !== 'approve' && decision !== 'reject') {

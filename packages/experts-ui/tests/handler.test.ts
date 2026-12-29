@@ -212,6 +212,24 @@ describe('createExpertsHandler', () => {
     },
   );
 
+  it('keeps the Retry-After of a relayed 429', async () => {
+    const limited = refusal(429, 'QUOTA_EXCEEDED');
+    limited.headers.set('Retry-After', '30');
+    replies.push(limited);
+    const response = await experts().handler(post('sign-in/code', { email: 'ana@example.com' }));
+    expect(response.status).toBe(429);
+    expect(response.headers.get('retry-after')).toBe('30');
+  });
+
+  it('refuses a body past 256 KiB, counted in bytes, without calling naturali', async () => {
+    const response = await experts().handler(
+      post('sign-in/code', { email: 'ana@example.com', pad: 'é'.repeat(140_000) }),
+    );
+    expect(response.status).toBe(413);
+    expect(await response.json()).toMatchObject({ error: { code: 'PAYLOAD_TOO_LARGE' } });
+    expect(calls).toHaveLength(0);
+  });
+
   it.each([
     [429, 'ACTOR_SIGN_IN_CODE_PROJECT_LIMIT'],
     [503, 'ACTOR_SIGN_IN_CODE_DELIVERY_NOT_CONFIGURED'],

@@ -6,7 +6,7 @@ import {
   type LinkedAccountView,
 } from '../shared/accounts.js';
 import type { RequestChannelCode } from './channelCodes.js';
-import { errorResponse, json } from './errors.js';
+import { errorResponse, json, relayRefusal } from './errors.js';
 import { createFlowCookie, redirect, returnTo } from './flow.js';
 import type { ActorAddressRead, IdentityRead, Naturali } from './naturali.js';
 import { safeNext } from './oauthSignIn.js';
@@ -355,7 +355,7 @@ export const createAccountRoutes = (args: {
       if (!issued.ok) {
         const { refusal } = issued;
         if (refusal.code === CODE_LIMIT) {
-          return errorResponse({ status: refusal.status, code: refusal.code, message: refusal.message });
+          return relayRefusal(refusal);
         }
         return logged(refusal, `naturali refused a ${provider.id} link code`);
       }

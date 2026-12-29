@@ -8,6 +8,8 @@ export type Refusal = {
   field?: string;
   /** naturali's `meta.playbook_id`: the playbook the refusal names. */
   playbookId?: string;
+  /** naturali's `Retry-After`, relayed with the refusal. */
+  retryAfter?: string;
 };
 
 export type Outcome<T> = { ok: true; value: T } | { ok: false; refusal: Refusal };
@@ -65,7 +67,9 @@ export const call = async <T>(args: {
   }
   const status = result.response?.status ?? 502;
   if (result.error !== undefined || status >= 400) {
-    return { ok: false, refusal: readRefusal({ status, error: result.error }) };
+    const refusal = readRefusal({ status, error: result.error });
+    const retryAfter = result.response?.headers.get('Retry-After');
+    return { ok: false, refusal: retryAfter ? { ...refusal, retryAfter } : refusal };
   }
   const value = args.read(result.data);
   if (value === null) {

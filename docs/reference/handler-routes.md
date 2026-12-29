@@ -2,7 +2,9 @@
 
 Every route `createExpertsHandler` serves, under its `basePath` (default
 `/api/experts`). Every `POST` and `PATCH` takes `application/json`; any other body is
-`415 UNSUPPORTED_MEDIA_TYPE`. An error is `{ error: { code, message } }`.
+`415 UNSUPPORTED_MEDIA_TYPE`, and a body past 256 KiB is `413 PAYLOAD_TOO_LARGE`,
+read no further. An error is `{ error: { code, message } }`; a refusal of naturali
+the handler passes on keeps naturali's `Retry-After`, such as on a `429`.
 
 A route that reads the session answers `503 SESSION_UNAVAILABLE` with
 `Retry-After` when naturali did not answer the refresh of an expired access
@@ -207,8 +209,7 @@ naturali call is `502 SERVICE_CONNECT_UNAVAILABLE`.
 | `POST /tools/{name}/call` | `{ input? }`: runs a tool of [`tools`](../guides/tools.md) for the person and answers `{ output }` |
 
 `input` is an object; any other field of the body is ignored. A tool the
-handler does not list is `404 RESOURCE_NOT_FOUND`, the same as a deleted one. A
-body past 256 KiB is `413 PAYLOAD_TOO_LARGE`. Every refusal:
+handler does not list is `404 RESOURCE_NOT_FOUND`, the same as a deleted one. Every refusal:
 [What it answers](../guides/tools.md#what-it-answers).
 
 ## Approvals
