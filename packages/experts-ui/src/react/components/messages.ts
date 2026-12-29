@@ -477,6 +477,7 @@ export type GroupsMessages = {
   remove: string;
   removeIntro: string;
   leave: string;
+  leaveLabel: (name: string) => string;
   leaveIntro: string;
   /** After adding someone, when the app sent them no notice. */
   added: (email: string) => string;

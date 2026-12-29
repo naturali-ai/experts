@@ -121,7 +121,7 @@ describe('the members page', () => {
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Email' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Leave group' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Leave Bakery' })).toBeTruthy();
   });
 
   it('adds a member by email and says no notice went out', async () => {
@@ -146,7 +146,7 @@ describe('the members page', () => {
       { status: 409, body: { error: { code: 'GROUP_LAST_ADMIN', message: 'x' } } },
     ];
     await user.selectOptions(screen.getByLabelText('Role of Ana'), 'member');
-    await screen.findByText(/^The group needs an admin/);
+    await screen.findByText(/^There must be an admin/);
   });
 
   it('removes a member once confirmed', async () => {
@@ -165,8 +165,8 @@ describe('the members page', () => {
     const user = userEvent.setup();
     await openMembers('member');
     routes['POST groups/agrp_bakery/leave'] = [{ status: 204 }];
-    await user.click(screen.getByRole('button', { name: 'Leave group' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Leave group' }));
-    await screen.findByText('Choose a group in the account menu to see its members.');
+    await user.click(screen.getByRole('button', { name: 'Leave Bakery' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Leave' }));
+    await screen.findByText('Choose where you act in the account menu to see the members.');
   });
 });

@@ -2,7 +2,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ExpertsApp, useLocale } from '../src/react/index.js';
+import { EN_MESSAGES, ExpertsApp, PT_BR_MESSAGES, useLocale } from '../src/react/index.js';
 import { readLocale } from '../src/server/index.js';
 
 type Route = { status: number; body?: unknown };
@@ -201,5 +201,17 @@ describe('readLocale', () => {
     expect(readLocale({ cookie: 'xx', acceptLanguage: 'pt-PT,pt;q=0.9' })).toBe('pt-BR');
     expect(readLocale({ cookie: undefined, acceptLanguage: null })).toBe('en');
     expect(readLocale({ cookie: 'es', acceptLanguage: null, locales: ['en', 'es'] })).toBe('es');
+  });
+});
+
+describe('the word for a group', () => {
+  it.each([
+    ['en', EN_MESSAGES],
+    ['pt-BR', PT_BR_MESSAGES],
+  ])('is in two %s messages only, which an app replaces', (_locale, catalog) => {
+    const naming = Object.entries(catalog).filter(
+      ([id, text]) => id.startsWith('experts.groups.') && /\b(group|grupo)/i.test(text),
+    );
+    expect(naming.map(([id]) => id)).toEqual(['experts.groups.title', 'experts.groups.group']);
   });
 });
