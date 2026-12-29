@@ -26,6 +26,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          # A deploy key, not the job token: only the key is on the bypass list
+          # of the `main` ruleset. Without the secret, checkout uses the token.
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
       - uses: pnpm/action-setup@v6
       # No pnpm cache: a push that releases nothing installs nothing, and
       # setup-node fails saving a store that does not exist.
@@ -73,8 +76,8 @@ jobs:
         run: |
           npm install -g npm@^12.2.3
           npm publish --access public --provenance
-      # A push by this workflow's token starts no other workflow, so the bump
-      # commit releases nothing. Published first: a failed publish bumps nothing.
+      # A push by the deploy key starts workflows; `[skip ci]` keeps the bump
+      # commit from starting any. Published first: a failed publish bumps nothing.
       - name: Commit the version and tag it
         if: steps.version.outputs.next != ''
         env:
@@ -84,7 +87,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           if ! git diff --quiet -- packages/experts-ui/package.json; then
-            git commit -m "chore(release): @naturali/experts-ui v$VERSION" -- packages/experts-ui/package.json
+            git commit -m "chore(release): @naturali/experts-ui v$VERSION [skip ci]" -- packages/experts-ui/package.json
             git pull --rebase origin main
             git push origin HEAD:main
           fi
