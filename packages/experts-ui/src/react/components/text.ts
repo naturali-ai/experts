@@ -102,6 +102,7 @@ export const shellText = ({ t, locale }: Catalog): ShellMessages => {
     closePanel: t('experts.shell.closePanel'),
     openFullPage: t('experts.shell.openFullPage'),
     resizePanel: t('experts.shell.resizePanel'),
+    viewDetails: t('experts.shell.viewDetails'),
     breadcrumbs: t('experts.shell.breadcrumbs'),
     started: t('experts.shell.started'),
     lastActivity: t('experts.shell.lastActivity'),

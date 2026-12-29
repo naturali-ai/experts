@@ -84,6 +84,8 @@ export type ShellMessages = {
   /** The side panel's link to the open view's own page. */
   openFullPage: string;
   resizePanel: string;
+  /** Below an inline view in the chat: opens the view's side panel. */
+  viewDetails: string;
   /** The name of a page's breadcrumbs, for screen readers. */
   breadcrumbs: string;
   started: string;

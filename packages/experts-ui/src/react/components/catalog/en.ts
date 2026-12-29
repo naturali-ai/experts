@@ -98,6 +98,7 @@ export const EN = {
   'experts.shell.closePanel': 'Close the panel',
   'experts.shell.openFullPage': 'Open full page',
   'experts.shell.resizePanel': 'Resize the panel',
+  'experts.shell.viewDetails': 'View details',
   'experts.shell.breadcrumbs': 'Breadcrumbs',
   'experts.shell.started': 'Started',
   'experts.shell.lastActivity': 'Last activity',

@@ -14,6 +14,7 @@ import {
 import { UNPAYABLE_CODE } from '../../shared/credits.js';
 import { useApprovalsOf } from '../approvals.js';
 import { useChat, useOptionalExperts, type UseChatOptions } from '../hooks.js';
+import { InlineRegistry, InlineViewsContext, MessagePositionContext } from '../inlineViews.js';
 import { ApprovalCard } from './ApprovalCard.js';
 import { useBuyCredits } from './buyCredits.js';
 import { SendIcon } from './icons.js';
@@ -79,6 +80,8 @@ export const Chat = (props: ChatProps) => {
   const invited = waiting.approvals.find((item) => item.accepts_reply)?.id;
   const { text, errors } = useChatText(props.messages, props.errorMessages);
   const [draft, setDraft] = useState('');
+  // Which message renders each inline view: the first that cites it.
+  const [inlineViews] = useState(() => new InlineRegistry());
   const end = useRef<HTMLLIElement>(null);
 
   const scroller = useRef<HTMLDivElement>(null);
@@ -196,40 +199,46 @@ export const Chat = (props: ChatProps) => {
           {empty ? (
             <p className="experts-chat__notice experts-chat__empty">{text.empty}</p>
           ) : (
-            <ol className="experts-chat__messages" aria-live="polite">
-              {chat.messages.map((item) => (
-                <li
-                  key={item.id}
-                  className={`experts-chat__message experts-chat__message--${item.role}`}
-                >
-                  <span className="experts-chat__author">
-                    {item.role === 'user' ? text.you : text.expert}
-                  </span>
-                  <div className="experts-chat__content">
-                    <Content message={item} />
-                  </div>
-                </li>
-              ))}
-              {chat.reply !== null ? (
-                <li
-                  className="experts-chat__message experts-chat__message--assistant"
-                  aria-busy="true"
-                >
-                  <span className="experts-chat__author">{text.expert}</span>
-                  {chat.reply ? (
+            <InlineViewsContext.Provider value={inlineViews}>
+              <ol className="experts-chat__messages" aria-live="polite">
+                {chat.messages.map((item, index) => (
+                  <li
+                    key={item.id}
+                    className={`experts-chat__message experts-chat__message--${item.role}`}
+                  >
+                    <span className="experts-chat__author">
+                      {item.role === 'user' ? text.you : text.expert}
+                    </span>
                     <div className="experts-chat__content">
-                      <Content
-                        message={{ id: 'reply', role: 'assistant', content: chat.reply }}
-                        streaming
-                      />
+                      <MessagePositionContext.Provider value={index}>
+                        <Content message={item} />
+                      </MessagePositionContext.Provider>
                     </div>
-                  ) : (
-                    <p className="experts-chat__thinking">{text.thinking}</p>
-                  )}
-                </li>
-              ) : null}
-              <li ref={end} className="experts-chat__end" aria-hidden="true" />
-            </ol>
+                  </li>
+                ))}
+                {chat.reply !== null ? (
+                  <li
+                    className="experts-chat__message experts-chat__message--assistant"
+                    aria-busy="true"
+                  >
+                    <span className="experts-chat__author">{text.expert}</span>
+                    {chat.reply ? (
+                      <div className="experts-chat__content">
+                        <MessagePositionContext.Provider value={chat.messages.length}>
+                          <Content
+                            message={{ id: 'reply', role: 'assistant', content: chat.reply }}
+                            streaming
+                          />
+                        </MessagePositionContext.Provider>
+                      </div>
+                    ) : (
+                      <p className="experts-chat__thinking">{text.thinking}</p>
+                    )}
+                  </li>
+                ) : null}
+                <li ref={end} className="experts-chat__end" aria-hidden="true" />
+              </ol>
+            </InlineViewsContext.Provider>
           )}
         </div>
         {chat.awaiting ? (

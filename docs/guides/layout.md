@@ -330,6 +330,41 @@ name, a real link to the page.
 - **While the answer streams**, a bare URL becomes a link once a space follows
   it or the turn ends.
 
+#### Inline views
+
+A view with an `inline` component shows it in the chat, where the answer cites
+its page. For each link to the view's page in an answer:
+
+1. **The view has no `inline`:** a chip, as above.
+2. **The link is inside a sentence** (its paragraph has other text): a chip.
+3. **The link is alone in its paragraph** (a single bare URL is the paragraph's
+   only text): the component, in a row of its own, full width, in the chat's
+   frame, with no chip.
+4. **While the component loads** (a `lazy` one, or one that suspends), the
+   chip holds its place; the frame replaces it once the component is ready.
+5. **The same URL more than once in a conversation:** the first link alone in
+   its paragraph, across the conversation's messages in order, shows the
+   component; every other link to it is a chip, and a plain click on one
+   scrolls to the component and moves focus to it, instead of opening the
+   side panel.
+6. **A component that throws** shows the chip; the rest of the message stays.
+
+The frame is the chat's (`.experts-inline-frame`), not yours: it holds the
+view's icon, its `label` (else its `title`), the component, and, when the view
+also has a `panel`, a "View details" button (`experts.shell.viewDetails`) that
+opens the side panel on the view with the same params (`openPanel`). Give the
+view a `page` and a `path` so the Expert can cite it, and tell the Expert to
+put the URL on a line of its own:
+
+```text
+When you show a dataset's charts, write its URL alone on its own line:
+
+https://app.example.com/datasets/<dataset id>
+```
+
+Outside `<Chat/>`, as in a `<MessageContent/>` of your own, every link alone in
+its paragraph shows its component.
+
 Tell the Expert in its instructions which URLs to give, built the way
 `viewHref` builds them, on the app's origin, for example:
 
@@ -486,12 +521,13 @@ const runsView: ExpertsView = {
 | `path`  | The page's URL from the site's root, or from the [mount](define-app.md#where-it-is-mounted) in a `defineApp` file; required with `page`. `:name` segments are required params      |
 | `panel` | Renders the view in the side panel; gets `{ params }`                                                |
 | `page`  | Renders the view as a page of its own; gets `{ params }`                                             |
+| `inline` | Optional: renders the view in the chat, where an answer cites its page alone in a paragraph ([inline views](#inline-views)); gets `{ params }` |
 | `ownLayout` | Optional: `true` when `page` draws its own `<PageLayout/>` ([detail pages](navigation.md#detail-pages)) |
 | `nav`, `sidebar` | Optional: its place in the [sidebars](#sidebars-of-your-own)                                |
 | `parse` | Optional: checks the params and returns them, normalized if you like, or `null` to reject them      |
 
-A view has a `panel`, a `page` or both, as two components: the side panel
-renders `panel`, the page renders `page`. A view with only a `panel` has no URL
+A view has a `panel`, a `page`, an `inline` component or any of them: the side
+panel renders `panel`, the page renders `page`, the chat renders `inline`. A view with only a `panel` has no URL
 for the Expert to write: open it with `openPanel`.
 
 **Params, not data.** A view's components get only `params`, a
@@ -509,7 +545,7 @@ query: `{ project: 'p_1', status: 'failed' }` is
 `consent_request` are the library's own and never a view's.
 
 **Checked at startup.** The provider throws an `Error` naming the view when:
-a view has neither `panel` nor `page`; it has a `page` without a `path`, or
+a view has no `panel`, `page` or `inline`; it has a `page` without a `path`, or
 `ownLayout` without a `page`; two
 views share an `id`; a path doesn't start with `/`, has an empty segment
 (`//`, a trailing `/`, or `/` alone) or repeats a param; a path's param is
@@ -539,6 +575,7 @@ pages.
 
 | What throws                                         | Shows in its place                                                |
 | --------------------------------------------------- | ----------------------------------------------------------------- |
+| A view's `inline`                                   | The view's chip ([inline views](#inline-views))                   |
 | A view's `page` or `panel`                          | "This content could not be shown." and "Try again" (`experts.shell.viewFailed`, `experts.shell.retry`) |
 | A component in `components`, or `<Chat/>`'s `MessageContent` | The slot's default part, until the slot leaves the screen |
 | An `icon`, a `badge` or a sidebar's `header`        | Nothing                                                           |

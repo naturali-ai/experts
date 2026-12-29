@@ -99,6 +99,7 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.shell.closePanel': 'Fechar o painel',
   'experts.shell.openFullPage': 'Abrir em página inteira',
   'experts.shell.resizePanel': 'Redimensionar o painel',
+  'experts.shell.viewDetails': 'Ver detalhes',
   'experts.shell.breadcrumbs': 'Caminho',
   'experts.shell.started': 'Começou',
   'experts.shell.lastActivity': 'Última mensagem',

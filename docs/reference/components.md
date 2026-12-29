@@ -54,9 +54,9 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<ChatPage/>`               | The chat page; `components` replaces its slots                                                                                                            |
 | `<ChatHeader/>`             | The chat page's header                                                                                                                                    |
 | `<MessageContent/>` | One message's content: the assistant's Markdown, the person's text; takes `message` and `streaming` |
-| `<MessageMarkdown/>` | An answer as Markdown, with [view links](../guides/layout.md#view-links) and [citations](../guides/layout.md#citations); takes `text`, `streaming` and `citations` |
+| `<MessageMarkdown/>` | An answer as Markdown, with [view links](../guides/layout.md#view-links), [inline views](../guides/layout.md#inline-views) in their frame (`.experts-inline-frame`, with "View details" for a view with a `panel`) and [citations](../guides/layout.md#citations); takes `text`, `streaming` and `citations` |
 | `<MessageText/>` | An answer without the Markdown parser: `**bold**` in bold and a `<ViewLink/>` for each URL; takes `text` and `streaming` |
-| `<ViewLink/>` | One URL: the chip of the view whose page it is, named `label`, else `fallback` (by default the URL as text); takes `url`, `label` and `fallback` |
+| `<ViewLink/>` | One URL: the chip of the view whose page it is, named `label`, else `fallback` (by default the URL as text); in `<Chat/>`, a chip of a view the conversation already shows inline scrolls to it; takes `url`, `label` and `fallback` |
 | `<SessionDetails/>`         | What the open session is about: `<SessionCase/>`, then its facts; takes `children`                                                                        |
 | `<SessionCase/>` | [The case beside the chat](../guides/layout.md#the-case-beside-the-chat); takes `read`, from `useSessionCase()`, and `messages` |
 | `<SidePanel/>`              | The side panel: the open view's panel, with a link to its page if it has one; a panel that throws shows a message with "Try again"                                               |

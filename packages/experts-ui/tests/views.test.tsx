@@ -54,8 +54,18 @@ describe('compileViews', () => {
     expect(compileViews([view('notes')], PAGES)[0]!.segments).toBeNull();
   });
 
+  it('compiles a view with only an inline component', () => {
+    const [compiled] = compileViews([view('chart', { panel: undefined, inline: Nothing })], PAGES);
+    expect(compiled!.inline).toBe(Nothing);
+    expect(compiled!.segments).toBeNull();
+  });
+
   it.each<[string, ExpertsView[], string]>([
-    ['neither panel nor page', [view('x', { panel: undefined })], 'View "x": give it a panel, a page or both.'],
+    [
+      'no panel, page or inline',
+      [view('x', { panel: undefined })],
+      'View "x": give it a panel, a page, an inline component or any of them.',
+    ],
     ['a page without a path', [view('x', { page: Nothing })], 'View "x": a view with a page needs a path.'],
     ['a path without a leading slash', [view('x', { path: 'runs' })], 'View "x": path "runs" must start with "/".'],
     ['an empty segment', [view('x', { path: '/projects//runs' })], 'View "x": path "/projects//runs" has an empty segment.'],
