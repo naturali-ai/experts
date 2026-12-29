@@ -4,6 +4,7 @@ import type { Mint } from './mint.js';
 import type { ActorRead, Naturali, Tokens } from './naturali.js';
 import type { Outcome, Refusal } from './sdk.js';
 import type { SessionActors, SessionResult } from './session.js';
+import { resolveSessionActor } from './sessionActor.js';
 
 /** `profiles` on `createExpertsHandler`. */
 export type ProfilesConfig = {
@@ -79,36 +80,53 @@ export const createProfiles = (args: {
   const { naturali } = args;
   const accountProviders = new Set(args.accountProviders);
 
-  const owned = async (personActorId: string): Promise<Outcome<ActorRead[]>> => {
-    const actors: ActorRead[] = [];
-    let cursor: string | null = null;
-    for (let page = 0; page < OWNED_PAGES_MAX; page += 1) {
-      const read = await naturali.listActorsByTag({ key: OWNER_TAG, value: personActorId, cursor });
-      if (!read.ok) return read;
-      // The filter is naturali's; the tag is checked again here.
-      actors.push(...read.value.actors.filter((actor) => actor.tags[OWNER_TAG] === personActorId));
-      cursor = read.value.nextCursor;
-      if (!cursor) break;
+  /** The actors tagged with any of `ids`, the ids `resolveSessionActor` answers for the person. */
+  const owned = async (ids: string[]): Promise<Outcome<ActorRead[]>> => {
+    const actors = new Map<string, ActorRead>();
+    for (const id of ids) {
+      let cursor: string | null = null;
+      for (let page = 0; page < OWNED_PAGES_MAX; page += 1) {
+        const read = await naturali.listActorsByTag({ key: OWNER_TAG, value: id, cursor });
+        if (!read.ok) return read;
+        // The filter is naturali's; the tag is checked again here.
+        for (const actor of read.value.actors) {
+          if (ids.includes(actor.tags[OWNER_TAG] ?? '')) actors.set(actor.id, actor);
+        }
+        cursor = read.value.nextCursor;
+        if (!cursor) break;
+      }
     }
-    actors.sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''));
-    return { ok: true, value: actors };
+    const sorted = [...actors.values()];
+    sorted.sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''));
+    return { ok: true, value: sorted };
   };
 
-  /** The actor when the person owns it, `null` when not; a refusal otherwise. */
-  const ownedActor = async (
-    personActorId: string,
-    actorId: string,
-  ): Promise<Outcome<ActorRead | null>> => {
+  type Owned = { actor: ActorRead; primary: boolean };
+
+  /**
+   * The actor when the person owns it, `null` when not; a refusal otherwise.
+   * The person is read only when neither the actor nor its tag is their id.
+   */
+  const ownedActor = async (personActorId: string, actorId: string): Promise<Outcome<Owned | null>> => {
     const read = await naturali.getActor(actorId);
     if (!read.ok) return read.refusal.status === 404 ? { ok: true, value: null } : read;
-    const mine = actorId === personActorId || read.value.tags[OWNER_TAG] === personActorId;
-    return { ok: true, value: mine ? read.value : null };
+    const actor = read.value;
+    if (actorId === personActorId || actor.id === personActorId) {
+      return { ok: true, value: { actor, primary: true } };
+    }
+    const tag = actor.tags[OWNER_TAG];
+    if (tag === personActorId) return { ok: true, value: { actor, primary: false } };
+    const person = await resolveSessionActor(naturali, personActorId);
+    if (!person.ok) return person;
+    const primary = person.value.ids.includes(actor.id);
+    const mine = primary || person.value.ids.includes(tag ?? '');
+    return { ok: true, value: mine ? { actor, primary } : null };
   };
 
-  const view = (actor: ActorRead, personActorId: string): ProfileView => ({
+  const view = (actor: ActorRead, primary: boolean): ProfileView => ({
     id: actor.id,
     name: actor.name,
-    primary: actor.id === personActorId,
+    primary,
     accounts: actor.identities.flatMap((identity) => {
       const at = identity.indexOf(':');
       const provider = identity.slice(0, at);
@@ -120,14 +138,13 @@ export const createProfiles = (args: {
 
   const list: Serve = (request) =>
     args.withActor(request, async (actor) => {
-      const [person, others] = await Promise.all([
-        naturali.getActor(actor.personActorId),
-        owned(actor.personActorId),
-      ]);
+      const person = await resolveSessionActor(naturali, actor.personActorId);
       if (!person.ok) return logged(person.refusal, 'the person’s actor could not be read');
+      const { ids } = person.value;
+      const others = await owned(ids);
       if (!others.ok) return logged(others.refusal, 'the profiles could not be listed');
       const body: ProfilesView = {
-        profiles: [person.value, ...others.value].map((item) => view(item, actor.personActorId)),
+        profiles: [person.value.actor, ...others.value].map((item) => view(item, ids.includes(item.id))),
         active_id: actor.actorId,
         max: args.max ?? DEFAULT_MAX,
       };
@@ -139,7 +156,7 @@ export const createProfiles = (args: {
       const found = await ownedActor(actor.personActorId, params.actorId ?? '');
       if (!found.ok) return logged(found.refusal, 'a profile could not be read');
       if (!found.value) return profileNotFound();
-      return json({ status: 200, body: { profile: view(found.value, actor.personActorId) } });
+      return json({ status: 200, body: { profile: view(found.value.actor, found.value.primary) } });
     });
 
   const create: Serve = async (request) => {
@@ -154,7 +171,11 @@ export const createProfiles = (args: {
       });
     }
     return args.withActor(request, async (actor) => {
-      const others = await owned(actor.personActorId);
+      const person = await resolveSessionActor(naturali, actor.personActorId);
+      if (!person.ok) return logged(person.refusal, 'the person’s actor could not be read');
+      // Tagged with the id naturali answers: a joined actor's id stops signing anyone in.
+      const owner = person.value.actor.id;
+      const others = await owned(person.value.ids);
       if (!others.ok) return logged(others.refusal, 'the profiles could not be listed');
       if (1 + others.value.length >= (args.max ?? DEFAULT_MAX)) {
         return errorResponse({
@@ -175,7 +196,7 @@ export const createProfiles = (args: {
       };
       const tagged = await naturali.mergeActorTags({
         actorId: created.value.id,
-        tags: { [OWNER_TAG]: actor.personActorId },
+        tags: { [OWNER_TAG]: owner },
       });
       if (!tagged.ok) {
         await discard();
@@ -192,10 +213,7 @@ export const createProfiles = (args: {
         await discard();
         return unavailable();
       }
-      const profile = view(
-        { ...created.value, tags: { ...created.value.tags, [OWNER_TAG]: actor.personActorId } },
-        actor.personActorId,
-      );
+      const profile = view({ ...created.value, tags: { ...created.value.tags, [OWNER_TAG]: owner } }, false);
       return json({ status: 201, body: { profile } });
     });
   };
@@ -215,12 +233,15 @@ export const createProfiles = (args: {
       const found = await ownedActor(actor.personActorId, params.actorId ?? '');
       if (!found.ok) return logged(found.refusal, 'a profile could not be read');
       if (!found.value) return profileNotFound();
-      const renamed = await naturali.renameActor({ actorId: found.value.id, name });
+      const renamed = await naturali.renameActor({ actorId: found.value.actor.id, name });
       if (!renamed.ok) {
         if (renamed.refusal.status === 404) return profileNotFound();
         return logged(renamed.refusal, 'a profile could not be renamed');
       }
-      const profile = view({ ...found.value, name: renamed.value.name ?? name }, actor.personActorId);
+      const profile = view(
+        { ...found.value.actor, name: renamed.value.name ?? name },
+        found.value.primary,
+      );
       return json({ status: 200, body: { profile } });
     });
   };
@@ -242,10 +263,12 @@ export const createProfiles = (args: {
       const found = await ownedActor(session.personActorId, actorId);
       if (!found.ok) return logged(found.refusal, 'a profile could not be read');
       if (!found.value) return profileNotFound();
-      const minted = await args.mint({ actorId: found.value.id });
-      if (!minted.ok) return logged(minted.refusal, 'a profile token could not be created');
-      tokens = minted.value;
-      await args.welcome(found.value.id);
+      if (!found.value.primary) {
+        const minted = await args.mint({ actorId: found.value.actor.id });
+        if (!minted.ok) return logged(minted.refusal, 'a profile token could not be created');
+        tokens = minted.value;
+        await args.welcome(found.value.actor.id);
+      }
     }
     const cookie = await args.selectProfile(request, tokens);
     if (!cookie) return errorResponse({ status: 401, code: 'UNAUTHENTICATED', message: 'Sign in first.' });
@@ -310,7 +333,7 @@ export const createProfiles = (args: {
       const found = await ownedActor(actor.personActorId, id);
       if (!found.ok) return found;
       if (!found.value) return { ok: true, value: null };
-      const minted = await args.mint({ actorId: found.value.id });
+      const minted = await args.mint({ actorId: found.value.actor.id });
       if (!minted.ok) return minted;
       tokens.push(minted.value.accessToken);
     }
@@ -327,7 +350,9 @@ export const createProfiles = (args: {
   /** The profile actors the person owns, without their own; `[]` when profiles are off. */
   const ownedIds = async (personActorId: string): Promise<Outcome<string[]>> => {
     if (args.max === null) return { ok: true, value: [] };
-    const read = await owned(personActorId);
+    const person = await resolveSessionActor(naturali, personActorId);
+    if (!person.ok) return person;
+    const read = await owned(person.value.ids);
     return read.ok ? { ok: true, value: read.value.map((actor) => actor.id) } : read;
   };
 

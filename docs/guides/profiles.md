@@ -32,6 +32,9 @@ export const { GET, POST, PATCH } = experts;
   and tags `owner_actor_id: <P>`. Only the project key writes that tag; the
   Expert's actor policy must not grant `actors:MergeActorTags`,
   `actors:ReplaceActorTags` or `actors:UpdateActor` to an actor token.
+- When P was joined into another actor, naturali answers that actor for P:
+  it is the person's own profile, and a profile tagged with either id is
+  theirs. A new profile is tagged with the id naturali answers.
 - Selecting a profile re-reads its tag, mints an actor token for it under
   the Expert's actor policy, and keeps it in the session cookie beside the
   person's own. Each is refreshed on its own; a profile whose refresh token

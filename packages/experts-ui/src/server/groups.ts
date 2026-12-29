@@ -7,6 +7,7 @@ import type { ActorRead, GroupMemberRead, Naturali, Tokens } from './naturali.js
 import { OWNER_TAG } from './profiles.js';
 import type { Outcome, Refusal } from './sdk.js';
 import type { SessionResult } from './session.js';
+import { resolveSessionActor } from './sessionActor.js';
 
 export type GroupMemberAddedEvent = {
   /** The actor added, found or created by its address. */
@@ -83,14 +84,29 @@ const readMembers = async (
   return { ok: true, value: members };
 };
 
-/** An actor's role in a group, read live; `null` when it is not in it. */
+/** The member that is the actor a session holds as `heldId`; `null` when none is. */
+const memberOf = async (
+  naturali: Naturali,
+  members: GroupMemberRead[],
+  heldId: string,
+): Promise<Outcome<GroupMemberRead | null>> => {
+  const held = members.find((item) => item.actorId === heldId);
+  if (held || !members.length) return { ok: true, value: held ?? null };
+  const person = await resolveSessionActor(naturali, heldId);
+  if (!person.ok) return person;
+  const { ids } = person.value;
+  return { ok: true, value: members.find((item) => ids.includes(item.actorId)) ?? null };
+};
+
+/** The role in a group of the actor a session holds as `actorId`, read live; `null` when it is not in it. */
 export const groupRoleOf = async (
   naturali: Naturali,
   args: { groupId: string; actorId: string },
 ): Promise<Outcome<GroupRole | null>> => {
   const members = await readMembers(naturali, args.groupId);
   if (!members.ok) return members.refusal.status === 404 ? { ok: true, value: null } : members;
-  return { ok: true, value: members.value.find((item) => item.actorId === args.actorId)?.role ?? null };
+  const member = await memberOf(naturali, members.value, args.actorId);
+  return member.ok ? { ok: true, value: member.value?.role ?? null } : member;
 };
 
 /**
@@ -128,7 +144,14 @@ export const createGroupRoutes = (args: {
     return response;
   };
 
-  type Inside = { session: SignedIn; group: GroupView; role: GroupRole; members: GroupMemberRead[] };
+  type Inside = {
+    session: SignedIn;
+    group: GroupView;
+    /** The person's actor as the group names it. */
+    self: string;
+    role: GroupRole;
+    members: GroupMemberRead[];
+  };
 
   /** Runs `run` for a member of the group; anyone else finds no group. */
   const inGroup = (
@@ -146,9 +169,11 @@ export const createGroupRoutes = (args: {
       }
       if (!group.ok) return logged(group.refusal, 'a group could not be read');
       if (!members.ok) return logged(members.refusal, 'the members could not be listed');
-      const role = members.value.find((item) => item.actorId === session.personActorId)?.role;
-      if (!role) return groupNotFound();
-      return run({ session, group: group.value, role, members: members.value });
+      const self = await memberOf(naturali, members.value, session.personActorId);
+      if (!self.ok) return logged(self.refusal, 'the person’s actor could not be read');
+      if (!self.value) return groupNotFound();
+      const { actorId, role } = self.value;
+      return run({ session, group: group.value, self: actorId, role, members: members.value });
     });
 
   /** The chokepoint of every write on a group's members. */
@@ -168,9 +193,9 @@ export const createGroupRoutes = (args: {
   const memberView = (
     member: { actorId: string; role: GroupRole },
     actor: ActorRead | null,
-    reader: { personActorId: string; role: GroupRole },
+    reader: { self: string; role: GroupRole },
   ): GroupMemberView => {
-    const you = member.actorId === reader.personActorId;
+    const you = member.actorId === reader.self;
     const email =
       actor?.identities
         .find((identity) => identity.startsWith(EMAIL_IDENTITY))
@@ -243,10 +268,10 @@ export const createGroupRoutes = (args: {
   const members: Serve = async (request, params) => {
     const cursor = new URL(request.url).searchParams.get('cursor') || null;
     if (cursor && cursor.length > CURSOR_MAX) return invalid('The cursor is not valid.');
-    return inGroup(request, params.groupId ?? '', async ({ session, group, role }) => {
+    return inGroup(request, params.groupId ?? '', async ({ group, self, role }) => {
       const page = await naturali.listGroupMembers({ groupId: group.id, limit: MEMBERS_PAGE, cursor });
       if (!page.ok) return logged(page.refusal, 'the members could not be listed');
-      const reader = { personActorId: session.personActorId, role };
+      const reader = { self, role };
       const rows = await Promise.all(
         page.value.members.map(async (member) => {
           const actor = await naturali.getActor(member.actorId);
@@ -281,7 +306,7 @@ export const createGroupRoutes = (args: {
     if (!email) return invalid('Enter a valid email address.');
     const role = readRole(body.role);
     if (!role) return invalid('Send `role`: admin or member.');
-    return asAdmin(request, params.groupId ?? '', async ({ session, group, members, role: own }) => {
+    return asAdmin(request, params.groupId ?? '', async ({ session, group, self, members, role: own }) => {
       if (!args.admits(email)) {
         return errorResponse({
           status: 403,
@@ -317,7 +342,7 @@ export const createGroupRoutes = (args: {
           console.error('experts-ui: onGroupMemberAdded failed', error);
         }
       }
-      const reader = { personActorId: session.personActorId, role: own };
+      const reader = { self, role: own };
       return json({
         status: 201,
         body: { member: memberView({ actorId, role }, actor.value, reader), notified },
@@ -370,7 +395,7 @@ export const createGroupRoutes = (args: {
     if (body instanceof Response) return body;
     return inGroup(request, params.groupId ?? '', async (inside) => {
       const { session, group } = inside;
-      const refused = await drop(inside, session.personActorId);
+      const refused = await drop(inside, inside.self);
       if (refused) return refused;
       const cookie = session.group?.id === group.id ? await args.selectGroup(request, null) : null;
       return json({ status: 204, headers: cookie ? { 'Set-Cookie': cookie } : {} });
