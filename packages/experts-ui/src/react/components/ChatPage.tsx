@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { useExperts } from '../hooks.js';
+import { ApprovalCard } from './ApprovalCard.js';
 import { Chat } from './Chat.js';
 import { ChatHeader } from './ChatHeader.js';
 import { MessageContent } from './MessageContent.js';
@@ -20,6 +21,7 @@ const DEFAULT_PARTS: ChatPageComponents = {
   ChatHeader,
   Chat,
   MessageContent,
+  ApprovalCard,
   SessionDetails,
   SidePanel,
 };

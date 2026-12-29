@@ -12,4 +12,6 @@ export type SendMessageBody = {
   idempotency_key: string;
   /** One per turn answering it: a repeat answers that turn, failed or not. */
   turn_idempotency_key: string;
+  /** The pending request the chat invites a "yes" to, which the message may approve. */
+  approval_id?: string;
 };

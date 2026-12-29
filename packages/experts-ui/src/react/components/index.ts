@@ -57,9 +57,18 @@ export { LinkedAccounts, type LinkedAccountsProps } from './LinkedAccounts.js';
 export { ConnectedServices, type ConnectedServicesProps } from './ConnectedServices.js';
 export { DeleteAccount, type DeleteAccountProps } from './DeleteAccount.js';
 export { DeleteAccountLink, type DeleteAccountLinkProps } from './DeleteAccountLink.js';
+export { ApprovalCard, type ApprovalCardProps } from './ApprovalCard.js';
+export { ApprovalMode, type ApprovalModeProps } from './ApprovalMode.js';
+export {
+  ApprovalPage,
+  type ApprovalPageComponents,
+  type ApprovalPageProps,
+} from './ApprovalPage.js';
+export { ApprovalsLink, type ApprovalsLinkProps } from './ApprovalsLink.js';
 export { ViewPage, type ViewPageProps } from './ViewPage.js';
 export { NotFound, type NotFoundProps } from './NotFound.js';
 export {
+  DEFAULT_APPROVALS_MESSAGES,
   DEFAULT_CHAT_ERROR_MESSAGES,
   DEFAULT_CHAT_MESSAGES,
   DEFAULT_CONNECTED_SERVICES_MESSAGES,
@@ -79,6 +88,7 @@ export {
 export { EN as EN_MESSAGES, type MessageId } from './catalog/en.js';
 export { PT_BR as PT_BR_MESSAGES } from './catalog/pt-BR.js';
 export {
+  type ApprovalsMessages,
   type ChatMessages,
   type ConnectedServicesMessages,
   type ConnectionsMessages,

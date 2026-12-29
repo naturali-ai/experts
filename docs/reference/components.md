@@ -64,13 +64,17 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<CreditsPage/>`            | The Credits page: the balance, then `<CreditPackages/>` and `<CreditHistory/>`; takes `components` and `messages` |
 | `<CreditPackages/>`         | The packages of credits on sale, each with a "Buy" button that opens its checkout; takes `messages` |
 | `<CreditHistory/>`          | The person's purchases, refunds, welcome credits and usage per day; takes `messages` |
-| `<AccountMenu/>`            | The person, the profiles, "Connections", the language, "Delete account" and "Sign out"                                                                  |
+| `<AccountMenu/>`            | The person, the profiles, "Connections", "Approvals", the language, "Delete account" and "Sign out"                                                                  |
 | `<LocaleMenu/>`             | The language switch                                                                                                                                       |
 | `<ProfileMenu/>`          | The profile switch: select, rename the active one, create; nothing without profiles ([Profiles](../guides/profiles.md))                          |
 | `<GroupMenu/>`            | The group switch and the link to its members (`members={false}` leaves the link out); nothing for a person in no group ([Groups](../guides/groups.md)) |
 | `<GroupMembers/>`         | The members of the active group, which an admin adds, changes and removes ([Groups](../guides/groups.md#the-members-page)) |
 | `<DataLink/>`, `<Data/>`    | "Your data", and the page it opens                                                                                                                        |
 | `<ConnectionsLink/>`, `<Connections/>` | "Connections", and the page whose tabs are `<Mcp/>`, `<LinkedAccounts/>` and `<ConnectedServices/>`; `components` replaces or leaves out a tab |
+| `<ApprovalCard/>`           | One action the Expert wants to run, with "Approve" and "Reject"; takes `approval`, `answers` (what `useApprovals()` or `useApproval()` answers), `onAnswered(decision)` and `messages` ([Approvals](../guides/approvals.md)) |
+| `<ApprovalMode/>`           | The choice of how the Expert asks; nothing when one mode is allowed; takes `messages` |
+| `<ApprovalPage/>`           | The request the URL or `approvalId` names, or `<ApprovalMode/>` and every request that waits; takes `components` and `messages` |
+| `<ApprovalsLink/>`          | "Approvals", which opens the page; nothing without `approvals` in the handler |
 | `<Mcp/>`                    | The "AI assistants" tab: how to connect an AI client, and the clients connected                                                                           |
 | `<LinkedAccounts/>`         | The "Accounts" tab: linking and unlinking accounts, by OAuth or by a code sent from the chat                                                             |
 | `<ConnectedServices/>`      | The "Services" tab: connecting and disconnecting the person's account at services                                                                         |

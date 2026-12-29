@@ -83,7 +83,8 @@ export type ExpertMcp = { serverId: string; actions: string[] };
 
 export type ExpertIds = {
   agentId: string;
-  actorPolicyId: string;
+  /** What a person's access token is granted: the Expert's generated actor policy first. */
+  actorPolicyIds: string[];
   /** The ledger of each person's `actor:<actor_id>` credits account, or `null`. */
   creditsLedgerId: string | null;
   /** The entry playbook first, then the others, without repeats. */
@@ -124,7 +125,7 @@ const readExpert = (data: unknown): ExpertIds | null => {
   if (typeof actorPolicyId !== 'string' || !actorPolicyId) return null;
   return {
     agentId,
-    actorPolicyId,
+    actorPolicyIds: [actorPolicyId],
     creditsLedgerId: readCreditsLedgerId(data),
     playbookIds: readPlaybookIds(data),
     mcp: readMcp(data, generated),

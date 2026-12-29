@@ -1,5 +1,6 @@
 import { catalogFor } from './catalog/index.js';
 import {
+  approvalsText,
   chatErrors,
   chatText,
   connectedServicesText,
@@ -34,4 +35,5 @@ export const DEFAULT_CONNECTED_SERVICES_MESSAGES = connectedServicesText(en);
 export const DEFAULT_CONNECTIONS_MESSAGES = connectionsText(en);
 export const DEFAULT_PROFILES_MESSAGES = profilesText(en);
 export const DEFAULT_GROUPS_MESSAGES = groupsText(en);
+export const DEFAULT_APPROVALS_MESSAGES = approvalsText(en);
 export const DEFAULT_CREDITS_MESSAGES = creditsText(en);

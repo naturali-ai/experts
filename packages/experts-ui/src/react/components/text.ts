@@ -1,5 +1,7 @@
+import type { ApprovalModeId } from '../../shared/approvals.js';
 import type { Catalog } from './catalog/index.js';
 import type {
+  ApprovalsMessages,
   ChatMessages,
   ConnectionsMessages,
   DataMessages,
@@ -58,6 +60,7 @@ export const chatText = ({ t }: Catalog): ChatMessages => ({
   send: t('experts.chat.send'),
   sending: t('experts.chat.sending'),
   loading: t('experts.chat.loading'),
+  awaiting: t('experts.chat.awaiting'),
   buyCredits: t('experts.chat.buyCredits'),
   citation: (number, source) => t('experts.chat.citation', { number: String(number), source }),
   citationSource: t('experts.chat.citationSource'),
@@ -512,3 +515,48 @@ export const connectionsText = ({ t }: Catalog): ConnectionsMessages => ({
   accountsTab: t('experts.connections.accountsTab'),
   servicesTab: t('experts.connections.servicesTab'),
 });
+
+export const approvalsText = (catalog: Catalog): ApprovalsMessages => {
+  const { t, locale } = catalog;
+  const mode = (id: ApprovalModeId) => ({
+    name: t(`experts.approvals.modes.${id}.name`),
+    about: t(`experts.approvals.modes.${id}.about`),
+  });
+  return {
+    title: t('experts.approvals.title'),
+    intro: t('experts.approvals.intro'),
+    cardTitle: t('experts.approvals.cardTitle'),
+    unnamedAction: t('experts.approvals.unnamedAction'),
+    approve: t('experts.approvals.approve'),
+    reject: t('experts.approvals.reject'),
+    answering: t('experts.approvals.answering'),
+    reasonLabel: t('experts.approvals.reasonLabel'),
+    cancel: t('experts.approvals.cancel'),
+    replyHint: t('experts.approvals.replyHint'),
+    readOnly: t('experts.approvals.readOnly'),
+    requestTitle: t('experts.approvals.requestTitle'),
+    waitingTitle: t('experts.approvals.waitingTitle'),
+    none: t('experts.approvals.none'),
+    notFound: t('experts.approvals.notFound'),
+    off: t('experts.approvals.off'),
+    loading: t('experts.approvals.loading'),
+    modeTitle: t('experts.approvals.modeTitle'),
+    modeUnavailable: t('experts.approvals.modeUnavailable'),
+    chooseAgain: t('experts.approvals.chooseAgain'),
+    expiresAt: (iso) =>
+      t('experts.approvals.expiresAt', {
+        date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
+          new Date(iso),
+        ),
+      }),
+    statuses: {
+      pending: t('experts.approvals.statuses.pending'),
+      approved: t('experts.approvals.statuses.approved'),
+      rejected: t('experts.approvals.statuses.rejected'),
+      expired: t('experts.approvals.statuses.expired'),
+      closed: t('experts.approvals.statuses.closed'),
+    },
+    modes: { read: mode('read'), reply: mode('reply'), click: mode('click') },
+    errors: errors(catalog, 'approvals'),
+  };
+};

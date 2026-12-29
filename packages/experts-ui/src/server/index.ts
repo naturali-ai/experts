@@ -10,6 +10,8 @@ export type { CreditsConfig } from './credits.js';
 export type { AccountProvider, ChatAccountProvider, OauthAccountProvider } from './accounts.js';
 export type { ServiceProvider } from './services.js';
 export type { ExpertTool } from './tools.js';
+export type { ApprovalAction, ApprovalsConfig } from './approvals.js';
+export type { ApprovalModeId } from '../shared/approvals.js';
 export { SessionUnavailableError, type SessionResult } from './session.js';
 export type { SignInEvent, SignInProvider } from './oauthSignIn.js';
 export type { SignInProfile } from './naturali.js';
