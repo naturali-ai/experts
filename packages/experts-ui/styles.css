@@ -1905,17 +1905,20 @@ a.experts-nav-item {
 }
 
 .experts-chat__form {
-  display: flex;
   flex-shrink: 0;
-  align-items: stretch;
-  gap: 12px;
-  padding: 16px max(24px, calc((100% - 42rem) / 2));
-  border-top: 1px solid var(--experts-color-border);
+  padding: 0 max(24px, calc((100% - 42rem) / 2)) 16px;
 }
 
-.experts-chat__form > .experts-field {
-  flex: 1;
-  min-width: 0;
+/* One box holds the message and its button, and shows the focus of both. */
+.experts-chat__box {
+  background: var(--experts-input-background, var(--experts-color-field));
+  border: 1px solid var(--experts-input-border-color, var(--experts-color-rule));
+  border-radius: var(--experts-chat-box-radius, var(--experts-input-radius, var(--experts-radius)));
+}
+
+.experts-chat__box:has(.experts-chat__input:focus) {
+  border-color: var(--experts-input-focus-border-color, var(--experts-color-border));
+  box-shadow: var(--experts-input-focus-shadow, 0 0 0 3px var(--experts-color-focus));
 }
 
 .experts-chat__form .experts-field__label {
@@ -1927,14 +1930,28 @@ a.experts-nav-item {
   white-space: nowrap;
 }
 
-.experts-chat__input {
+/* It grows with the message, up to a third of the window. */
+.experts-chat__input,
+.experts-chat__input:focus {
+  max-height: 33dvh;
+  padding: 14px 16px 4px;
+  background: none;
+  border: 0;
+  box-shadow: none;
   resize: none;
+  field-sizing: content;
 }
 
-/* Beside the message field, it keeps the field's corners. */
+.experts-chat__tools {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 8px 8px;
+}
+
 .experts-chat__send {
-  padding: 0 20px;
-  border-radius: var(--experts-input-radius, var(--experts-radius));
+  width: 36px;
+  height: 36px;
+  padding: 0;
 }
 
 .experts-chat__end {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, waitFor, fireEvent } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -568,7 +568,12 @@ describe('a conversation opened while a turn runs', () => {
     await later(5_000);
     expect(screen.getByText('Open your case.')).toBeTruthy();
     expect(screen.queryByText('Thinking…')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Send' })).toHaveProperty('disabled', false);
+    const send = screen.getByRole('button', { name: 'Send' });
+    expect(send).toHaveProperty('disabled', true);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), { target: { value: ' ' } });
+    expect(send).toHaveProperty('disabled', true);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), { target: { value: 'Hi' } });
+    expect(send).toHaveProperty('disabled', false);
   });
 
   it('ends with an error when the turn leaves no answer', async () => {
