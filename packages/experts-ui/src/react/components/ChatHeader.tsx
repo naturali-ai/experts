@@ -32,7 +32,11 @@ export const ChatHeader = (props: ChatHeaderProps) => {
       <h2 className="experts-chat__title">{title}</h2>
       <div className="experts-chat__header-actions">
         {sessionId ? (
-          <button type="button" className="experts-link" onClick={() => experts.selectSession(null)}>
+          <button
+            type="button"
+            className="experts-link experts-chat__new"
+            onClick={() => experts.selectSession(null)}
+          >
             {text.newConversation}
           </button>
         ) : null}

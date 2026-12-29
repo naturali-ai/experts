@@ -395,6 +395,11 @@
   .experts-shell__brand {
     display: flex;
   }
+
+  /* The sidebar beside the chat has the same action. */
+  .experts-shell:has(> .experts-shell__left .experts-actions) .experts-chat__new {
+    display: none;
+  }
 }
 
 /* Left sidebar */
@@ -1512,7 +1517,10 @@ a.experts-nav-item {
   color: var(--experts-color-muted);
 }
 
+/* Positioned, so what is hidden inside it scrolls with it and never stretches
+   the page around the chat. */
 .experts-chat__scroll {
+  position: relative;
   flex: 1;
   min-height: 0;
   padding: 24px;

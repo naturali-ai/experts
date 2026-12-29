@@ -132,3 +132,44 @@ test('a panel that throws leaves the chat beside it working', async () => {
   await chip('Note').click();
   await page.getByRole('complementary', { name: 'Note' }).getByText(`For ${EMAIL}`).waitFor();
 });
+
+test('a long conversation scrolls inside the message area alone', async () => {
+  sent = ['Hello'];
+  await page.route('**/api/experts/chat/sessions/sess_1/messages', (route) =>
+    route.fulfill({
+      json: {
+        session,
+        messages: Array.from({ length: 30 }, (_, index) => ({
+          id: `msg_${index}`,
+          role: index % 2 ? 'assistant' : 'user',
+          content: `Line ${index}\n\nAnother`,
+        })),
+      },
+    }),
+  );
+  await page.goto(`${ORIGIN}/?session=sess_1`);
+  await page.getByText('Line 29').waitFor();
+  const { scrolls, stretched } = await page.locator('.experts-chat__scroll').evaluate((node) => {
+    const taller = (element) => element.scrollHeight > element.clientHeight;
+    const around = [];
+    for (let at = node.parentElement; at; at = at.parentElement) {
+      if (taller(at)) around.push(at.className || at.tagName);
+    }
+    return { scrolls: taller(node), stretched: around };
+  });
+  assert.equal(scrolls, true);
+  assert.deepEqual(stretched, []);
+});
+
+test('the header offers a new conversation only where the sidebar is not in view', async () => {
+  sent = ['Hello'];
+  await page.goto(`${ORIGIN}/?session=sess_1`);
+  const inHeader = page.locator('.experts-chat__new');
+  await inHeader.waitFor({ state: 'attached' });
+  await page.locator('.experts-shell__left').getByRole('button', { name: 'New conversation' }).waitFor();
+  assert.equal(await inHeader.isVisible(), false);
+
+  await page.setViewportSize({ width: 600, height: 800 });
+  await inHeader.click();
+  await page.getByText('Ask about your notes.').waitFor();
+});
