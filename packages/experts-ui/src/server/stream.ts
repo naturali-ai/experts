@@ -1,6 +1,7 @@
 /** What the browser receives while a turn runs, one SSE frame each. */
 export type ChatStreamEvent =
   | { event: 'text'; data: { text: string } }
+  | { event: 'approved'; data: { approval_id: string } }
   | { event: 'done'; data: { status: string } }
   | { event: 'error'; data: { error: { code: string; message: string } } };
 
@@ -110,6 +111,12 @@ export async function* relayTurn(
     void reader.cancel().catch(() => undefined);
   }
   yield INTERRUPTED;
+}
+
+/** The turn of a "yes" that approved a request: the action's outcome comes in a turn of its own. */
+export async function* approvedTurn(approvalId: string): AsyncGenerator<ChatStreamEvent> {
+  yield { event: 'approved', data: { approval_id: approvalId } };
+  yield { event: 'done', data: { status: 'completed' } };
 }
 
 export const eventStream = (events: AsyncIterable<ChatStreamEvent>): ReadableStream<Uint8Array> => {

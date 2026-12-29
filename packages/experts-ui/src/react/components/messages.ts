@@ -1,4 +1,5 @@
 import type { CreditTransferView } from '../../shared/credits.js';
+import type { ApprovalModeId, ApprovalStatus } from '../../shared/approvals.js';
 import type { MessageId } from './catalog/en.js';
 
 export type SignInMessages = {
@@ -41,6 +42,8 @@ export type ChatMessages = {
   send: string;
   sending: string;
   loading: string;
+  /** While the outcome of an action the person approved is on its way. */
+  awaiting: string;
   /** The link beside the out-of-credits refusal, to the app's buy URL. */
   buyCredits: string;
   /** The button after a cited statement; `source` is its name and pages. */
@@ -495,6 +498,42 @@ export type GroupsMessages = {
   leaveTitle: (name: string) => string;
   roles: Record<'admin' | 'member', string>;
   /** Why a change failed, by its code. */
+  errors: ErrorMessages;
+};
+
+/** The requests waiting for the person, and how the assistant asks. */
+export type ApprovalsMessages = {
+  /** The menu item and the page's title. */
+  title: string;
+  intro: string;
+  /** Above what the assistant wants to do. */
+  cardTitle: string;
+  /** An action naturali gives no name. */
+  unnamedAction: string;
+  approve: string;
+  reject: string;
+  answering: string;
+  reasonLabel: string;
+  cancel: string;
+  /** While a "yes" in the chat approves the request. */
+  replyHint: string;
+  expiresAt: (iso: string) => string;
+  /** In mode `read`, on a request left open. */
+  readOnly: string;
+  statuses: Record<ApprovalStatus, string>;
+  /** The title of one request's page. */
+  requestTitle: string;
+  waitingTitle: string;
+  none: string;
+  /** On a link to another person's request, or to none. */
+  notFound: string;
+  off: string;
+  loading: string;
+  modeTitle: string;
+  modeUnavailable: string;
+  /** The person's mode is gone and no stricter one is offered. */
+  chooseAgain: string;
+  modes: Record<ApprovalModeId, { name: string; about: string }>;
   errors: ErrorMessages;
 };
 

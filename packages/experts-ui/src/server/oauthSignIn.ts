@@ -185,7 +185,7 @@ export const createOauthSignIn = (args: {
     const verified = await args.naturali.verifyOauthSignIn({
       signInCode,
       audience: args.audience,
-      policyIds: [ids.actorPolicyId],
+      policyIds: ids.actorPolicyIds,
     });
     if (!verified.ok) {
       console.error(

@@ -21,7 +21,7 @@ export const createMint =
     return args.naturali.createActorToken({
       actorId,
       audience: args.audience,
-      policyIds: [ids.actorPolicyId],
+      policyIds: ids.actorPolicyIds,
       groupId: groupId ?? null,
     });
   };

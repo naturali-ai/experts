@@ -1,6 +1,7 @@
 import { EMAIL_NOT_ALLOWED, PERSON_FACING_SIGN_IN_CODES } from '../shared/signInCodes.js';
 import { createAccountRoutes, validateAccountProviders, type AccountProvider } from './accounts.js';
 import { createChannelCodes } from './channelCodes.js';
+import { createApprovals, type ApprovalsConfig } from './approvals.js';
 import { createAdmits } from './allowedEmails.js';
 import { createCases } from './cases.js';
 import { createServiceRoutes, validateServiceProviders, type ServiceProvider } from './services.js';
@@ -31,7 +32,8 @@ import {
 } from './oauthSignIn.js';
 import type { Refusal } from './sdk.js';
 import { createSessionStore, SessionUnavailableError, type SessionResult } from './session.js';
-import { eventStream, relayTurn } from './stream.js';
+import { approvedTurn, eventStream, relayTurn, type ChatStreamEvent } from './stream.js';
+import type { ApprovalModeId } from '../shared/approvals.js';
 import {
   createProfiles,
   validateProfiles,
@@ -50,7 +52,8 @@ export type ExpertsConfig = {
   sessionSecret: string;
   /**
    * The Expert people talk to (`exp_…`). Its generated agent answers the chat;
-   * its generated actor policy is the only grant of a person's access token.
+   * its generated actor policy is the grant of a person's access token, beside
+   * `approvals.policyId`.
    */
   expertId: string;
   /** Where the handler is mounted. Default `/api/experts`. */
@@ -137,6 +140,12 @@ export type ExpertsConfig = {
    * own notice. A throw keeps the member and tells the admin none was sent.
    */
   onGroupMemberAdded?: (event: GroupMemberAddedEvent) => Promise<void>;
+  /**
+   * Lets each person choose how the Expert asks before it changes something:
+   * never, by a "yes" in the chat or by a click. A guardrail of the project
+   * holds the actions. Default: off.
+   */
+  approvals?: ApprovalsConfig;
   /**
    * Sends every request the handler makes to naturali, whether it carries the
    * project key or a person's access token. A server that reaches naturali
@@ -373,11 +382,18 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     admits,
   });
 
+  const actorPolicyIds = config.approvals ? [config.approvals.policyId] : [];
+
   // Read once per process; a failed read is not kept, so the next request retries.
   let expertIds: Promise<ExpertIds | null> | null = null;
   const expert = (): Promise<ExpertIds | null> => {
     expertIds ??= naturali.getExpert(config.expertId).then((read) => {
-      if (read.ok) return read.value;
+      if (read.ok) {
+        return {
+          ...read.value,
+          actorPolicyIds: [...read.value.actorPolicyIds, ...actorPolicyIds],
+        };
+      }
       console.error(
         `experts-ui: the Expert could not be read (${read.refusal.status} ${read.refusal.code})`,
       );
@@ -468,7 +484,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       email,
       code,
       audience,
-      policyIds: [ids.actorPolicyId],
+      policyIds: ids.actorPolicyIds,
     });
     if (!verified.ok) return relay(verified.refusal);
     const actors = await profiles.land(verified.value);
@@ -621,6 +637,36 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     return found.value.agentId === chat.agentId && here ? found.value : sessionNotFound();
   };
 
+  const approvals = config.approvals
+    ? createApprovals({
+        config: config.approvals,
+        projectId: config.projectId,
+        clientFor,
+        withActor,
+        readJson,
+      })
+    : null;
+
+  /**
+   * The approval mode in force for an actor, for the route a guardrail's
+   * context tool calls. Throws what `approvals.getMode` throws, so that the
+   * route fails and the guardrail refuses the change.
+   */
+  const approvalMode = async (actorId: string): Promise<ApprovalModeId> => {
+    if (!approvals) throw new Error('experts-ui: `approvalMode` needs the `approvals` option.');
+    return approvals.modeOf(actorId);
+  };
+
+  const streamed = (events: AsyncIterable<ChatStreamEvent>) =>
+    new Response(eventStream(events), {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-store',
+        'X-Accel-Buffering': 'no',
+      },
+    });
+
   const chatRoutes: Record<string, Partial<Record<string, Serve>>> = {
     'chat/session': {
       GET: (request) =>
@@ -678,21 +724,26 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
         if (key instanceof Response) return key;
         const turnKey = readKey(body, 'turn_idempotency_key');
         if (turnKey instanceof Response) return turnKey;
+        const approvalId = body.approval_id;
+        if (approvalId !== undefined && !(typeof approvalId === 'string' && ROUTE_ID.test(approvalId))) {
+          return invalid('`approval_id` is not valid.');
+        }
         return withChat(request, async (chat, actor) => {
           const session = await chatSession(chat, actor, params.sessionId ?? '');
           if (session instanceof Response) return session;
+          const yes =
+            approvals && approvalId ? await approvals.readReply(actor, approvalId, message) : null;
           const added = await chat.addMessage(actor, session.id, { text: message, key });
           if (!added.ok) return relayChat(added.refusal);
+          if (approvals && approvalId && yes) {
+            const outcome = yes === 'approves' ? await approvals.approve(actor, approvalId) : yes;
+            if (outcome instanceof Response) return outcome;
+            // naturali runs the action and continues the conversation by itself.
+            if (outcome === 'approved') return streamed(approvedTurn(approvalId));
+          }
           const turn = await chat.generate(actor, session.id, turnKey ?? key);
           if (!turn.ok) return relayChat(turn.refusal);
-          return new Response(eventStream(relayTurn(turn.value)), {
-            status: 200,
-            headers: {
-              'Content-Type': 'text/event-stream',
-              'Cache-Control': 'no-store',
-              'X-Accel-Buffering': 'no',
-            },
-          });
+          return streamed(relayTurn(turn.value));
         });
       },
     },
@@ -744,6 +795,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
           return session instanceof Response ? session : run(session, actor);
         }),
     }),
+    ...approvals?.routes,
     ...(accountProviders.length ? accounts.routes : {}),
     ...createCreditRoutes({
       projectId: config.projectId,
@@ -826,7 +878,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     }
   };
 
-  return { handler, GET: handler, POST: handler, PATCH: handler, getSession, withActor };
+  return { handler, GET: handler, POST: handler, PATCH: handler, getSession, withActor, approvalMode };
 };
 
 export type ExpertsHandler = ReturnType<typeof createExpertsHandler>;
