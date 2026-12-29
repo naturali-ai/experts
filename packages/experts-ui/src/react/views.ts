@@ -131,6 +131,19 @@ const matchesLiteral = (segments: PathSegment[], path: string) => {
   );
 };
 
+// Whether `segments` is written as one segment under the literal path `parent`.
+const takesChildOf = (segments: PathSegment[], parent: string) => {
+  const parts = parent === '/' ? [] : parent.slice(1).split('/');
+  return (
+    parts.length > 0 &&
+    segments.length === parts.length + 1 &&
+    parts.every((part, index) => {
+      const segment = segments[index];
+      return segment?.kind === 'static' && segment.value === part;
+    })
+  );
+};
+
 /**
  * Checks the app's views and compiles their paths; throws an Error naming the
  * view on the first problem. `pages` are the library's own pages' paths,
@@ -163,6 +176,12 @@ export const compileViews = (
           `View "${id}": path "${view.path}" takes the library's ${name} page (${path}).`,
         );
       }
+    }
+    // One request's page is right under the approvals page.
+    if (pages.approvals && takesChildOf(segments, pages.approvals)) {
+      throw new Error(
+        `View "${id}": path "${view.path}" takes the library's approvals page (${pages.approvals}/{id}).`,
+      );
     }
     const key = shape(segments);
     const other = shapes.get(key);

@@ -8,6 +8,10 @@ import { LOCALES } from '../../shared/locales.js';
 import { mountViews } from '../views.js';
 import { AccountMenu } from './AccountMenu.js';
 import { AppShell } from './AppShell.js';
+import { ApprovalCard } from './ApprovalCard.js';
+import { ApprovalMode } from './ApprovalMode.js';
+import { ApprovalPage, type ApprovalPageComponents } from './ApprovalPage.js';
+import { ApprovalsLink } from './ApprovalsLink.js';
 import { Brand } from './Brand.js';
 import { Chat } from './Chat.js';
 import { ChatHeader } from './ChatHeader.js';
@@ -53,7 +57,9 @@ import { ToastProvider } from './Toast.js';
  * The parts `<ExpertsApp/>` renders, one per slot. Each reads what it needs
  * from `useExperts()`; `null` leaves an optional slot out.
  */
-export type ExpertsAppComponents = ChatPageComponents & CreditsPageComponents & {
+export type ExpertsAppComponents = ChatPageComponents &
+  CreditsPageComponents &
+  ApprovalPageComponents & {
   Brand: ComponentType | null;
   SignInPage: ComponentType<{ brand?: ReactNode }>;
   SessionActions: ComponentType | null;
@@ -85,6 +91,16 @@ export type ExpertsAppComponents = ChatPageComponents & CreditsPageComponents & 
    * `Mcp`, `LinkedAccounts` and `ConnectedServices`; `null` leaves the page out.
    */
   ConnectionsLink: ComponentType | null;
+  /**
+   * The account menu item opening `ApprovalPage`, when the handler serves
+   * approvals; `null` leaves it out.
+   */
+  ApprovalsLink: ComponentType | null;
+  /**
+   * How the assistant asks and the requests waiting for the person, one of
+   * them at `/approvals/{id}`, in place of the chat; `null` leaves the page out.
+   */
+  ApprovalPage: ComponentType<{ components?: Partial<ApprovalPageComponents> }> | null;
   /** The account menu item opening `DeleteAccount`; `null` leaves account deletion out. */
   DeleteAccountLink: ComponentType | null;
   /** The person's data in the Expert's playbooks, in place of the chat. */
@@ -157,6 +173,10 @@ const DEFAULT_COMPONENTS: ExpertsAppComponents = {
   GroupMembers,
   LocaleMenu,
   ConnectionsLink,
+  ApprovalsLink,
+  ApprovalPage,
+  ApprovalCard,
+  ApprovalMode,
   DeleteAccountLink,
   ChatHeader,
   Chat,
@@ -225,6 +245,10 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
     />
   ) : page.kind === 'group-members' && parts.GroupMembers ? (
     <parts.GroupMembers />
+  ) : page.kind === 'approvals' && parts.ApprovalPage ? (
+    <parts.ApprovalPage
+      components={{ ApprovalCard: parts.ApprovalCard, ApprovalMode: parts.ApprovalMode }}
+    />
   ) : deleteAccount ? (
     <parts.DeleteAccount />
   ) : (
@@ -233,6 +257,7 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
         ChatHeader: parts.ChatHeader,
         Chat: parts.Chat,
         MessageContent: parts.MessageContent,
+        ApprovalCard: parts.ApprovalCard,
         SessionDetails: parts.SessionDetails,
         SidePanel: parts.SidePanel,
       }}
@@ -251,6 +276,7 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
                   {parts.ProfileMenu ? <parts.ProfileMenu /> : null}
                   {parts.GroupMenu ? <parts.GroupMenu members={parts.GroupMembers !== null} /> : null}
                   {parts.ConnectionsLink ? <parts.ConnectionsLink /> : null}
+                  {parts.ApprovalsLink && parts.ApprovalPage ? <parts.ApprovalsLink /> : null}
                   {parts.LocaleMenu ? <parts.LocaleMenu /> : null}
                   {parts.DeleteAccountLink ? <parts.DeleteAccountLink /> : null}
                 </parts.AccountMenu>
@@ -275,9 +301,10 @@ const SignedInShell = (props: { parts: ExpertsAppComponents; brand: ReactNode })
  * The whole page: sign-in for a signed-out person, then the current page's
  * sidebar (`main`, or one of `sidebars`) and the page: the chat with its details and side panel, the person's data,
  * the connections (an AI client, linked accounts, connected services),
- * their credits, deleting the account, or a view's page. Each page has its path (`paths`:
+ * their credits, the requests waiting for them, deleting the account, or a view's page. Each page has its path (`paths`:
  * `/`, `/data`, `/mcp`, `/accounts` and `/services` for the connections'
- * tabs, `/credits`, `/group-members` and `/delete-account` by default; a view's `path`); any other path
+ * tabs, `/credits`, `/group-members`, `/approvals`
+ * and `/delete-account` by default; a view's `path`); any other path
  * shows that no page has it. The open session is the chat's `?session=`, and
  * an AI client's request to connect `?consent_request=` on any path. What a
  * project supplies is contained: a view that throws shows a message, a part

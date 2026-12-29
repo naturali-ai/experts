@@ -234,6 +234,66 @@ describe('profiles', () => {
     ]);
   });
 
+  describe('for a person whose actor was joined into another', () => {
+    const KEPT = 'actor_ana_kept';
+
+    it('marks the actor naturali answers primary and lists profiles tagged with either id', async () => {
+      const { handler, cookie } = await signIn();
+      on('GET', `/actors/${PERSON}`, reply(200, actor(KEPT, { name: 'Ana' })));
+      on(
+        'GET',
+        '/actors',
+        reply(200, page(owned(BRAND))),
+        reply(200, page(actor('actor_late', { name: 'Late', tags: { owner_actor_id: KEPT }, created_at: '2026-12-03T00:00:00.000Z' }))),
+      );
+      const response = await handler.handler(get('profiles', cookie));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        profiles: [
+          { id: KEPT, name: 'Ana', primary: true, accounts: [] },
+          { id: BRAND, name: 'Brand', primary: false, accounts: [] },
+          { id: 'actor_late', name: 'Late', primary: false, accounts: [] },
+        ],
+        active_id: PERSON,
+        max: 10,
+      });
+      const listed = calls.filter((call) => call.url.startsWith(`${NATURALI}/actors?`));
+      expect(listed.map((call) => new URL(call.url).searchParams.getAll('tags'))).toEqual([
+        [`owner_actor_id:${PERSON}`],
+        [`owner_actor_id:${KEPT}`],
+      ]);
+    });
+
+    it('reads a profile tagged with the id naturali answers, and its own as primary', async () => {
+      const { handler, cookie } = await signIn();
+      const late = actor('actor_late', { name: 'Late', tags: { owner_actor_id: KEPT } });
+      on('GET', '/actors/actor_late', reply(200, late));
+      on('GET', `/actors/${PERSON}`, reply(200, actor(KEPT, { name: 'Ana' })));
+      const read = await handler.handler(get('profiles/actor_late', cookie));
+      expect(read.status).toBe(200);
+      expect(await read.json()).toMatchObject({ profile: { id: 'actor_late', primary: false } });
+
+      on('GET', `/actors/${KEPT}`, reply(200, actor(KEPT, { name: 'Ana' })));
+      on('GET', `/actors/${PERSON}`, reply(200, actor(KEPT, { name: 'Ana' })));
+      const own = await handler.handler(get(`profiles/${KEPT}`, cookie));
+      expect(own.status).toBe(200);
+      expect(await own.json()).toMatchObject({ profile: { id: KEPT, primary: true } });
+    });
+
+    it('selects the actor naturali answers as the person’s own, minting nothing', async () => {
+      const { handler, cookie } = await signIn();
+      on('GET', `/actors/${KEPT}`, reply(200, actor(KEPT, { name: 'Ana' })));
+      on('GET', `/actors/${PERSON}`, reply(200, actor(KEPT, { name: 'Ana' })));
+      const response = await handler.handler(post(`profiles/${KEPT}/select`, {}, cookie));
+      expect(response.status).toBe(200);
+      expect(calls.some((call) => call.url.endsWith('/actor-tokens'))).toBe(false);
+      expect(await handler.getSession(get('session', cookieOf(response)))).toMatchObject({
+        actorId: PERSON,
+        personActorId: PERSON,
+      });
+    });
+  });
+
   it('refuses a signed-out caller', async () => {
     const handler = experts();
     for (const request of [
@@ -253,6 +313,7 @@ describe('profiles', () => {
   it('creates a profile actor with the project key and tags it as the person’s', async () => {
     const onProfileCreated = vi.fn(async () => {});
     const { handler, cookie } = await signIn(experts({ onProfileCreated }));
+    on('GET', `/actors/${PERSON}`, reply(200, actor(PERSON)));
     on('GET', '/actors', reply(200, page()));
     on('POST', '/actors', reply(201, actor(BRAND, { name: 'Brand' })));
     on('PATCH', `/actors/${BRAND}/tags`, reply(200, { owner_actor_id: PERSON }));
@@ -261,7 +322,7 @@ describe('profiles', () => {
     expect(await response.json()).toEqual({
       profile: { id: BRAND, name: 'Brand', primary: false, accounts: [] },
     });
-    expect(calls.slice(1)).toEqual([
+    expect(calls.slice(2)).toEqual([
       { url: `${NATURALI}/actors`, method: 'POST', authorization: `Bearer ${API_KEY}`, body: { name: 'Brand' } },
       {
         url: `${NATURALI}/actors/${BRAND}/tags`,
@@ -278,6 +339,7 @@ describe('profiles', () => {
       throw new Error('no');
     });
     const { handler, cookie } = await signIn(experts({ onProfileCreated: refuse }));
+    on('GET', `/actors/${PERSON}`, reply(200, actor(PERSON)), reply(200, actor(PERSON)));
     on('GET', '/actors', reply(200, page()), reply(200, page()));
     on('POST', '/actors', reply(201, actor(BRAND)), reply(201, actor('actor_two')));
     on('PATCH', `/actors/${BRAND}/tags`, refusal(500, 'INTERNAL_ERROR'));
@@ -297,6 +359,7 @@ describe('profiles', () => {
 
   it('refuses a create beyond `max`, counting the person’s own actor', async () => {
     const { handler, cookie } = await signIn(experts({ profiles: { max: 2 } }));
+    on('GET', `/actors/${PERSON}`, reply(200, actor(PERSON)));
     on('GET', '/actors', reply(200, page(owned(BRAND))));
     const response = await handler.handler(post('profiles', { name: 'Third' }, cookie));
     expect(response.status).toBe(409);
@@ -363,6 +426,8 @@ describe('profiles', () => {
     ]) {
       for (const request of requests) {
         on('GET', `/actors/${OTHER}`, record.clone());
+        // Neither the actor nor its tag is the person's id: whom naturali answers for it is read.
+        if (record.status === 200) on('GET', `/actors/${PERSON}`, reply(200, actor(PERSON)));
         const response = await handler.handler(request());
         expect(response.status).toBe(404);
         expect(await response.json()).toMatchObject({ error: { code: 'RESOURCE_NOT_FOUND' } });
@@ -603,6 +668,7 @@ describe('profiles', () => {
     const onDeleteAccount = vi.fn(async () => {});
     const { handler, cookie } = await signIn(experts({ onDeleteAccount }));
     const selected = await select(handler, cookie, BRAND);
+    on('GET', `/actors/${PERSON}`, reply(200, actor(PERSON)));
     on('GET', '/actors', reply(200, page(owned(BRAND))));
     on('DELETE', `/actors/${BRAND}`, reply(204));
     on('DELETE', `/actors/${PERSON}`, reply(204));
@@ -639,6 +705,7 @@ describe('the MCP consent with several profiles', () => {
   it('refuses a profile the person does not own, approving nothing', async () => {
     const { handler, cookie } = await signIn();
     on('GET', `/actors/${OTHER}`, reply(200, actor(OTHER, { tags: { owner_actor_id: 'actor_eve' } })));
+    on('GET', `/actors/${PERSON}`, reply(200, actor(PERSON)));
     const response = await handler.handler(
       post('mcp/consent/mcpcr_1/approve', { profile_ids: [OTHER] }, cookie),
     );
@@ -751,6 +818,31 @@ describe('the MCP consent with several profiles', () => {
         page(grant('every', PERSON, true), grant('persons', PERSON, false), grant('brands', BRAND, false)),
       ),
     );
+    const response = await handler.handler(get('mcp', selected));
+    const { mcp } = (await response.json()) as { mcp: { clients: { id: string }[] } };
+    expect(mcp.clients.map((client) => client.id)).toEqual(['every', 'brands']);
+  });
+
+  it('lists a client of every profile connected by the actor a joined person’s actor leads to', async () => {
+    const KEPT = 'actor_ana_kept';
+    const { handler, cookie } = await signIn();
+    const selected = await select(handler, cookie, BRAND);
+    const grant = (id: string, actorId: string, all: boolean) => ({
+      id,
+      actor_id: actorId,
+      all_actors: all,
+      client_name: id,
+      created_at: '2026-12-01T00:00:00.000Z',
+      last_used_at: null,
+    });
+    on('GET', `/mcp-servers/${MCP_SERVER_ID}`, reply(200, { id: MCP_SERVER_ID, url: 'https://mcp.test/s', tools: [] }));
+    on(
+      'GET',
+      `/mcp-servers/${MCP_SERVER_ID}/grants`,
+      reply(200, page(grant('every', KEPT, true), grant('kept', KEPT, false), grant('brands', BRAND, false))),
+    );
+    on('GET', `/actors/${BRAND}`, reply(200, owned(BRAND)));
+    on('GET', `/actors/${PERSON}`, reply(200, actor(KEPT, { name: 'Ana' })));
     const response = await handler.handler(get('mcp', selected));
     const { mcp } = (await response.json()) as { mcp: { clients: { id: string }[] } };
     expect(mcp.clients.map((client) => client.id)).toEqual(['every', 'brands']);

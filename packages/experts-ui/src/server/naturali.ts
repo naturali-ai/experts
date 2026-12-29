@@ -82,7 +82,8 @@ export type ExpertMcp = { serverId: string; actions: string[] };
 
 export type ExpertIds = {
   agentId: string;
-  actorPolicyId: string;
+  /** What a person's access token is granted: the Expert's generated actor policy first. */
+  actorPolicyIds: string[];
   /** The ledger of each person's `actor:<actor_id>` credits account, or `null`. */
   creditsLedgerId: string | null;
   /** The entry playbook first, then the others, without repeats. */
@@ -123,7 +124,7 @@ const readExpert = (data: unknown): ExpertIds | null => {
   if (typeof actorPolicyId !== 'string' || !actorPolicyId) return null;
   return {
     agentId,
-    actorPolicyId,
+    actorPolicyIds: [actorPolicyId],
     creditsLedgerId: readCreditsLedgerId(data),
     playbookIds: readPlaybookIds(data),
     mcp: readMcp(data, generated),
@@ -670,19 +671,21 @@ export const createNaturali = (args: {
           }),
         read: readCreditPackage,
       }),
-    /** Opens the payment page of a package for an actor; answers its URL. */
+    /** Opens the payment page of a package for its payer; answers its URL. */
     createCheckout: (args: {
       creditPackageId: string;
-      actorId: string;
+      payer: { type: 'actor' | 'actor_group'; id: string };
+      /** Who opens it; default the project key's. */
+      client?: ReturnType<ClientFor>;
       successUrl: string;
       cancelUrl: string;
     }) =>
       call({
         run: () =>
-          client.creditPackages.createCreditPackageCheckout({
+          (args.client ?? client).creditPackages.createCreditPackageCheckout({
             path: { ...path, credit_package_id: args.creditPackageId },
             body: {
-              payer: { type: 'actor', id: args.actorId },
+              payer: args.payer,
               success_url: args.successUrl,
               cancel_url: args.cancelUrl,
             },
@@ -820,6 +823,16 @@ export const createNaturali = (args: {
         run: () =>
           client.actorGroups.getActorGroup({ path: { ...path, actor_group_id: groupId } }),
         read: readGroup,
+      }),
+    /** The policies that grant a group's `member` role actions on the group. */
+    listMemberPolicyIds: (groupId: string) =>
+      call({
+        run: () =>
+          client.actorGroups.getActorGroup({ path: { ...path, actor_group_id: groupId } }),
+        read: (data) =>
+          isRecord(data) && Array.isArray(data.member_policy_ids)
+            ? data.member_policy_ids.filter((id) => typeof id === 'string')
+            : null,
       }),
     listGroupMembers: (args: { groupId: string; limit: number; cursor: string | null }) =>
       call({

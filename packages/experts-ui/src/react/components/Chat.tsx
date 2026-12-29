@@ -12,8 +12,10 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { UNPAYABLE_CODE } from '../../shared/credits.js';
+import { useApprovalsOf } from '../approvals.js';
 import { useChat, useOptionalExperts, type UseChatOptions } from '../hooks.js';
 import { InlineRegistry, InlineViewsContext, MessagePositionContext } from '../inlineViews.js';
+import { ApprovalCard } from './ApprovalCard.js';
 import { useBuyCredits } from './buyCredits.js';
 import { SendIcon } from './icons.js';
 import { MessageContent, type MessageContentProps } from './MessageContent.js';
@@ -42,7 +44,10 @@ export type ChatProps = Pick<UseChatOptions, 'basePath' | 'fetch'> & {
   className?: string;
 };
 
-const DEFAULT_PARTS: Pick<ChatPageComponents, 'MessageContent'> = { MessageContent };
+const DEFAULT_PARTS: Pick<ChatPageComponents, 'MessageContent' | 'ApprovalCard'> = {
+  MessageContent,
+  ApprovalCard,
+};
 
 /**
  * The conversation. Inside `<ExpertsProvider>` it shows the selected session
@@ -53,7 +58,8 @@ const DEFAULT_PARTS: Pick<ChatPageComponents, 'MessageContent'> = { MessageConte
 export const Chat = (props: ChatProps) => {
   const experts = useOptionalExperts();
   const parts = useChatParts();
-  const { MessageContent: Content } = fillSlots(DEFAULT_PARTS, {
+  const { MessageContent: Content, ApprovalCard: Card } = fillSlots(DEFAULT_PARTS, {
+    ApprovalCard: parts.ApprovalCard ?? ApprovalCard,
     MessageContent: props.MessageContent ?? parts.MessageContent ?? MessageContent,
   });
   const chat = useChat(
@@ -69,6 +75,9 @@ export const Chat = (props: ChatProps) => {
         }
       : { basePath: props.basePath, fetch: props.fetch },
   );
+  const waiting = useApprovalsOf(experts);
+  // The request a "yes" answers: only one the person has in front of them.
+  const invited = waiting.approvals.find((item) => item.accepts_reply)?.id;
   const { text, errors } = useChatText(props.messages, props.errorMessages);
   const [draft, setDraft] = useState('');
   // Which message renders each inline view: the first that cites it.
@@ -85,9 +94,9 @@ export const Chat = (props: ChatProps) => {
   const fresh = chat.status === 'ready' && !chat.sessionId && !chat.pending;
   const { send: sendMessage } = chat;
   const send = useCallback(
-    async (message: string) => {
+    async (message: string, approvalId?: string) => {
       follow();
-      return sendMessage(message);
+      return sendMessage(message, { approvalId });
     },
     [follow, sendMessage],
   );
@@ -160,7 +169,7 @@ export const Chat = (props: ChatProps) => {
     const draftMessage = draft;
     if (!draftMessage.trim() || chat.pending) return;
     setDraft('');
-    if (!(await send(draftMessage))) setDraft((current) => current || draftMessage);
+    if (!(await send(draftMessage, invited))) setDraft((current) => current || draftMessage);
   };
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -232,6 +241,23 @@ export const Chat = (props: ChatProps) => {
             </InlineViewsContext.Provider>
           )}
         </div>
+        {chat.awaiting ? (
+          <p className="experts-chat__awaiting" role="status">
+            {text.awaiting}
+          </p>
+        ) : null}
+        {waiting.approvals.length ? (
+          <div className="experts-chat__approvals" aria-live="polite">
+            {waiting.approvals.map((approval) => (
+              <Card
+                key={approval.id}
+                approval={approval}
+                answers={waiting}
+                onAnswered={(decision) => chat.follow({ expected: decision === 'approve' })}
+              />
+            ))}
+          </div>
+        ) : null}
         {error}
         <form className="experts-chat__form" onSubmit={onSubmit}>
           <label className="experts-field">

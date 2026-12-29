@@ -4,6 +4,7 @@ import { errorResponse, json } from './errors.js';
 import type { ExpertIds, GrantRead, McpServerRead, Naturali } from './naturali.js';
 import { OWNER_TAG } from './profiles.js';
 import type { Outcome, Refusal } from './sdk.js';
+import { resolveSessionActor } from './sessionActor.js';
 
 type Actor = { actorId: string; accessToken: string; personActorId: string };
 type TokensFor = (args: { actor: Actor; ids: string[] }) => Promise<Outcome<string[] | null>>;
@@ -97,16 +98,24 @@ export const createMcpRoutes = (args: {
     for (let page = 0; page < GRANT_PAGES_MAX; page += 1) {
       const read = await args.naturali.listGrants({ mcpServerId, actorId, cursor });
       if (!read.ok) return read;
-      grants.push(
-        ...read.value.grants.filter(
-          (grant) =>
-            grant.actorId === actorId || (grant.allActors && grant.actorId === personActorId),
-        ),
-      );
+      grants.push(...read.value.grants);
       cursor = read.value.nextCursor;
       if (!cursor) break;
     }
-    return { ok: true, value: grants };
+    const held = (grant: GrantRead) =>
+      grant.actorId === actorId || (grant.allActors && grant.actorId === personActorId);
+    // Only an id the session does not hold sends naturali a read.
+    const named = (grant: GrantRead) => grant.actorId === actorId || grant.actorId === personActorId;
+    if (grants.every(named)) return { ok: true, value: grants.filter(held) };
+    const active = await resolveSessionActor(args.naturali, actorId);
+    if (!active.ok) return active;
+    const person =
+      personActorId === actorId ? active : await resolveSessionActor(args.naturali, personActorId);
+    if (!person.ok) return person;
+    const mine = (grant: GrantRead) =>
+      active.value.ids.includes(grant.actorId) ||
+      (grant.allActors && person.value.ids.includes(grant.actorId));
+    return { ok: true, value: grants.filter(mine) };
   };
 
   const read: Serve = (request) =>

@@ -12,6 +12,7 @@ import type { ActorAddressRead, IdentityRead, Naturali } from './naturali.js';
 import { safeNext } from './oauthSignIn.js';
 import type { Outcome, Refusal } from './sdk.js';
 import type { SessionResult } from './session.js';
+import { namesSessionActor, resolveSessionActor } from './sessionActor.js';
 
 /**
  * An account at a provider the signed-in person links to their actor, through
@@ -170,28 +171,19 @@ export const createAccountRoutes = (args: {
       return accountId ? [{ account_id: accountId, name: null, linked_at: identity.createdAt }] : [];
     });
 
-  /**
-   * Whether an address naturali answers bound to `boundId` is bound to the
-   * actor the session holds as `actorId`. A joined actor's id leads to the one
-   * it was joined into, which naturali answers in its place.
-   */
-  const boundTo = async (boundId: string | null, actorId: string): Promise<Outcome<boolean>> => {
-    if (boundId === null) return { ok: true, value: false };
-    if (boundId === actorId) return { ok: true, value: true };
-    const read = await naturali.getActor(actorId);
-    return read.ok ? { ok: true, value: read.value.id === boundId } : read;
-  };
+  /** Whether an address naturali answers bound to `boundId` is bound to the session's actor. */
+  const boundTo = (boundId: string | null, actorId: string): Promise<Outcome<boolean>> =>
+    namesSessionActor(naturali, { answered: [boundId], heldId: actorId });
 
   /** The addresses bound to the person's actor: another's is never theirs to see or release. */
   const readAddresses = async (actorId: string): Promise<Outcome<ActorAddressRead[]>> => {
     const read = await naturali.listActorAddresses(actorId);
     if (!read.ok) return read;
     if (read.value.every((address) => address.actorId === actorId)) return read;
-    const actor = await naturali.getActor(actorId);
+    const actor = await resolveSessionActor(naturali, actorId);
     if (!actor.ok) return actor;
-    const mine = (address: ActorAddressRead) =>
-      address.actorId === actorId || address.actorId === actor.value.id;
-    return { ok: true, value: read.value.filter(mine) };
+    const { ids } = actor.value;
+    return { ok: true, value: read.value.filter((address) => ids.includes(address.actorId ?? '')) };
   };
 
   const bindAddress = async (identifier: string, actorId: string): Promise<Outcome<true>> => {

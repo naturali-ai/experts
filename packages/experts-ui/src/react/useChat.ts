@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { OpenSessionBody } from '../shared/chat.js';
+import type { OpenSessionBody, SendMessageBody } from '../shared/chat.js';
 import type { MessageCitation } from '../shared/citations.js';
 import { attemptOf, newIdempotencyKey, saidAt, type Attempt } from './attempt.js';
 import { callExperts, isConnectionFailure, streamExperts, type ExpertsError } from './api.js';
@@ -42,6 +42,11 @@ export type UseChatOptions = {
   onTurnEnded?: (sessionId: string) => void;
 };
 
+export type SendOptions = {
+  /** The pending request the chat invites a "yes" to, which the message may approve. */
+  approvalId?: string;
+};
+
 export type UseChat = {
   status: ChatStatus;
   sessionId: string | null;
@@ -57,7 +62,16 @@ export type UseChat = {
    * Answers `false`, sending nothing, while `pending`. The same text sent again
    * right after a failed send retries it: the message is not stored twice.
    */
-  send: (message: string) => Promise<boolean>;
+  send: (message: string, options?: SendOptions) => Promise<boolean>;
+  /**
+   * Watches the open session for an answer no message asks for, such as the
+   * outcome of an action the person just approved, and leaves the chat free: a
+   * message sent, or two minutes without an answer, ends it. `expected` sets
+   * `awaiting` meanwhile.
+   */
+  follow: (options?: { expected?: boolean }) => void;
+  /** Whether the outcome of an approved action is on its way. */
+  awaiting: boolean;
   newConversation: () => Promise<boolean>;
 };
 
@@ -76,6 +90,7 @@ type View = {
   messages: ChatMessage[];
   reply: string | null;
   pending: boolean;
+  awaiting: boolean;
   error: ExpertsError | null;
 };
 
@@ -86,8 +101,12 @@ const viewOf = (key: string | null, sessionId: string | null): View => ({
   messages: [],
   reply: null,
   pending: false,
+  awaiting: false,
   error: null,
 });
+
+// Reads while an approved action runs, before its answer starts: about two minutes.
+const FOLLOW_READS = 14;
 
 const KEY_REUSED = 'IDEMPOTENCY_KEY_REUSED';
 
@@ -131,6 +150,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
   const mounted = useRef(true);
   // Aborted once the conversation it stands for leaves the screen.
   const onScreen = useRef<AbortController | null>(null);
+  const following = useRef<AbortController | null>(null);
   const unfinished = useRef<Attempt | null>(null);
   const callbacks = useRef(options);
   useEffect(() => {
@@ -142,10 +162,12 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
     return () => {
       mounted.current = false;
       onScreen.current?.abort();
+      following.current?.abort();
     };
   }, []);
 
   const leave = useCallback(() => {
+    following.current?.abort();
     onScreen.current?.abort();
     onScreen.current = new AbortController();
     return onScreen.current;
@@ -190,6 +212,35 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
       callbacks.current.onTurnEnded?.(id);
     },
     [patch, readHistory],
+  );
+
+  // Watches for an assistant message beyond the `shown` ones, leaving the chat free.
+  const followIn = useCallback(
+    async (at: string | null, id: string, shown: ChatMessage[], expected: boolean) => {
+      following.current?.abort();
+      const { signal } = (following.current = new AbortController());
+      const answersIn = (messages: ChatMessage[]) =>
+        messages.filter((item) => item.role === 'assistant').length;
+      const known = answersIn(shown);
+      patch(at, () => ({ awaiting: expected }));
+      const found = await recoverAnswer({
+        read: () => readHistory(id),
+        answered: (body) => body.generating === true || answersIn(body.messages) > known,
+        started: false,
+        unstartedReads: FOLLOW_READS,
+        signal,
+      });
+      if (signal.aborted) return;
+      patch(at, () => ({ awaiting: false }));
+      const body = found.last;
+      if (found.answered && body?.generating) {
+        await resume(at, id, body, signal);
+        return;
+      }
+      if (body) patch(at, () => ({ messages: body.messages }));
+      callbacks.current.onTurnEnded?.(id);
+    },
+    [patch, readHistory, resume],
   );
 
   useEffect(() => {
@@ -296,12 +347,13 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
   }, [adopt, begin, finish, leave, open, patch, view.key, view.sessionId]);
 
   const send = useCallback(
-    async (message: string) => {
+    async (message: string, options?: SendOptions) => {
       const text = message.trim();
       if (!text || view.pending) return false;
+      following.current?.abort();
       let at = view.key;
       const { signal } = (onScreen.current ??= new AbortController());
-      patch(at, () => ({ pending: true, error: null }));
+      patch(at, () => ({ pending: true, awaiting: false, error: null }));
       let id = view.sessionId;
       const attempt = begin({ sessionId: id, text, messages: view.messages });
       if (!id) {
@@ -324,6 +376,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
       callbacks.current.onTurnStarted?.(id);
       let streamed = '';
       let settled = false;
+      let approved = false;
       let failure: ExpertsError | null = null;
       const result = await streamExperts({
         handler,
@@ -332,7 +385,8 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
           message: text,
           idempotency_key: attempt.key,
           turn_idempotency_key: attempt.turnKey,
-        },
+          ...(options?.approvalId ? { approval_id: options.approvalId } : {}),
+        } satisfies SendMessageBody,
         onEvent: (event, data) => {
           if (event === 'text' && typeof data === 'object' && data !== null && 'text' in data) {
             const chunk = typeof data.text === 'string' ? data.text : '';
@@ -340,6 +394,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
             const sofar = streamed;
             patch(at, () => ({ reply: sofar }));
           }
+          if (event === 'approved') approved = true;
           if (event === 'error') {
             const error = turnError(data);
             if (error.code === INTERRUPTED.code) return;
@@ -401,9 +456,18 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
         };
       });
       callbacks.current.onTurnEnded?.(id);
+      if (approved) void followIn(at, id, stored ?? view.messages, true);
       return failure === null;
     },
-    [adopt, handler, begin, finish, open, patch, readHistory, view.key, view.messages, view.pending, view.sessionId],
+    [adopt, handler, begin, finish, followIn, open, patch, readHistory, view.key, view.messages, view.pending, view.sessionId],
+  );
+
+  const follow = useCallback(
+    (watch?: { expected?: boolean }) => {
+      if (!view.sessionId || view.pending) return;
+      void followIn(view.key, view.sessionId, view.messages, watch?.expected === true);
+    },
+    [followIn, view.key, view.messages, view.pending, view.sessionId],
   );
 
   const current = view.key === key;
@@ -415,6 +479,8 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
     pending: current ? view.pending : false,
     error: current ? view.error : null,
     send,
+    follow,
+    awaiting: current ? view.awaiting : false,
     newConversation,
   };
 };

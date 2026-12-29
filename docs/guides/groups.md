@@ -59,6 +59,22 @@ account menu.
 - A group always keeps an admin: its last one cannot leave, be removed or become
   a member. Deleting that person's account does leave the group without one.
 
+## Calling it something else
+
+"Group" is in two of the UI's texts only: set both, in each locale, and the app
+speaks of clinics.
+
+```tsx
+<ExpertsApp
+  messages={{
+    en: { 'experts.groups.title': 'Clinics', 'experts.groups.group': 'Clinic' },
+    'pt-BR': { 'experts.groups.title': 'Clínicas', 'experts.groups.group': 'Clínica' },
+  }}
+/>
+```
+
+More on `messages`: [Languages](languages.md).
+
 ## Adding someone
 
 There is no invitation to accept: whoever is added is in the group at once.

@@ -28,6 +28,12 @@ Three levels, each built only from the one below it:
 Start with [Getting started](getting-started.md): a Next.js app that mounts
 the handler and renders `<ExpertsApp/>`.
 
+## Tutorials
+
+- [Getting started](getting-started.md): the handler and the page in a Next.js app.
+- [Ask before changing something](https://naturali.ai/experts/docs/tutorials/ask-before-changing-something):
+  each person approves what the Expert changes for them.
+
 ## Guides
 
 - [The handler](guides/handler.md): the server routes every level calls.
@@ -37,6 +43,8 @@ the handler and renders `<ExpertsApp/>`.
   Discord speaking as their actor on the Expert's channels.
 - [Connected services](guides/connected-services.md): a person's account at
   a service the Expert's tools reach as them.
+- [Approvals](guides/approvals.md): how each person lets the Expert change
+  things for them, by a "yes", by a click or not at all.
 - [Profiles](guides/profiles.md): one person working as one of several
   actors, such as one per brand.
 - [Groups](guides/groups.md): the people who use the Expert together, their
