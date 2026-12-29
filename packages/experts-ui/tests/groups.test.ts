@@ -218,6 +218,7 @@ describe('the active group', () => {
   it('is not found for a person who is not in it', async () => {
     const { handler, cookie } = await signIn();
     groupReads([BOB, 'admin']);
+    on('GET', `/actors/${PERSON}`, reply(200, actor(PERSON)));
     const response = await handler.handler(post('groups/select', { group_id: GROUP }, cookie));
     expect(response.status).toBe(404);
     expect(writes()).toEqual([]);
@@ -394,6 +395,27 @@ describe('the members', () => {
     expect(writes()).toEqual([]);
   });
 
+  it('know a person whose actor was joined into another by the id naturali answers', async () => {
+    const KEPT = 'actor_ana_kept';
+    const { handler, cookie } = await signIn();
+    groupReads([KEPT, 'member'], [BOB, 'admin']);
+    on('GET', `/actors/${PERSON}`, reply(200, actor(KEPT, { name: 'Ana' })));
+    on('GET', `/actor-groups/${GROUP}/members`, reply(200, members([KEPT, 'member'], [BOB, 'admin'])));
+    on('GET', `/actors/${KEPT}`, reply(200, actor(KEPT, { name: 'Ana' })));
+    on('GET', `/actors/${BOB}`, reply(200, bob));
+    const listed = await handler.handler(get(`groups/${GROUP}/members`, cookie));
+    expect(await listed.json()).toMatchObject({
+      role: 'member',
+      members: [{ actor_id: KEPT, you: true }, { actor_id: BOB, you: false }],
+    });
+
+    groupReads([KEPT, 'member'], [BOB, 'admin']);
+    on('GET', `/actors/${PERSON}`, reply(200, actor(KEPT, { name: 'Ana' })));
+    on('DELETE', `/actor-groups/${GROUP}/members/${KEPT}`, reply(204));
+    const left = await handler.handler(post(`groups/${GROUP}/leave`, {}, cookie));
+    expect(left.status).toBe(204);
+  });
+
   it('may leave, and then act on their own', async () => {
     const { handler, cookie } = await inGroup(experts(), 'member');
     groupReads([PERSON, 'member'], [BOB, 'admin']);
@@ -421,6 +443,7 @@ describe('the credits in a group', () => {
   it('are not read for a person taken out of it', async () => {
     const { handler, cookie } = await inGroup();
     on('GET', `/actor-groups/${GROUP}/members`, reply(200, members([BOB, 'admin'])));
+    on('GET', `/actors/${PERSON}`, reply(200, actor(PERSON)));
     const response = await handler.handler(get('credits', cookie));
     expect(await response.json()).toEqual({ credits: null });
   });

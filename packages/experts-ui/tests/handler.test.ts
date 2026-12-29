@@ -2196,6 +2196,8 @@ describe('mcp', () => {
         data: [grant('mcpag_one'), grant('mcpag_other', 'actor_bob'), grant('mcpag_unnamed')],
         next_cursor: null,
       }),
+      // Another actor's grant: whom naturali answers for the session's actor is read.
+      reply(200, { id: 'actor_ana', name: 'Ana', identities: [], tags: {} }),
     );
     const response = await handler.handler(get('mcp', cookie));
     expect(response.status).toBe(200);
@@ -2222,6 +2224,7 @@ describe('mcp', () => {
       },
     });
     expect(calls.map((call) => call.authorization)).toEqual([
+      `Bearer ${API_KEY}`,
       `Bearer ${API_KEY}`,
       `Bearer ${API_KEY}`,
     ]);
