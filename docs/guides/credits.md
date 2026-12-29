@@ -58,9 +58,12 @@ is that of its account, `actor_group:<group_id>`
 ([Actor groups](https://naturali.ai/docs/modules/actor-groups)).
 
 - Every member sees the balance; only an admin sees the history.
-- The Credits page sells nothing in a group. Your server
-  [transfers credits](https://naturali.ai/docs/modules/ledgers#examples) to the
-  group's account.
+- An admin buys credits for the group on the Credits page, and so does a member
+  when the group has `member_policy_ids`. Any other member sees no package.
+- naturali decides the purchase by the person's
+  [role in the group](https://naturali.ai/docs/modules/credit-packages#who-may-buy-for-a-group):
+  the checkout is opened with their own token, and a refusal is shown on the
+  page.
 
 ## Welcome credits
 

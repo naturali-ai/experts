@@ -448,15 +448,83 @@ describe('the credits in a group', () => {
     expect(await response.json()).toEqual({ credits: null });
   });
 
-  it('show their history to an admin alone, and are not sold', async () => {
+  it('show their history to an admin alone', async () => {
     const { handler, cookie } = await inGroup(experts(), 'member');
     on('GET', `/actor-groups/${GROUP}/members`, reply(200, members([PERSON, 'member'])));
     const history = await handler.handler(get('credits/transfers', cookie));
     expect(await codeOf(history)).toBe('GROUP_ADMIN_REQUIRED');
-    const packages = await handler.handler(get('credit-packages', cookie));
-    expect(await packages.json()).toEqual({ packages: [] });
-    const checkout = await handler.handler(post('credit-packages/crp_1/checkouts', {}, cookie));
-    expect(await codeOf(checkout)).toBe('GROUP_PURCHASE_UNAVAILABLE');
-    expect(writes()).toEqual([]);
+  });
+
+  const sold = {
+    id: 'crp_1',
+    name: 'Starter',
+    price: '49.90',
+    currency: 'BRL',
+    credits: '100',
+    ledger_id: 'ldg_1',
+    status: 'active',
+  };
+
+  it.each([
+    ['an admin', 'admin', [], true],
+    ['a member the group’s policies let buy', 'member', ['pol_buy'], true],
+    ['any other member', 'member', [], false],
+  ] as const)('are on sale to %s: %s with %j, %s', async (_who, role, policyIds, mayBuy) => {
+    const { handler, cookie } = await inGroup(experts(), role);
+    on('GET', `/actor-groups/${GROUP}/members`, reply(200, members([PERSON, role])));
+    if (role === 'member') {
+      on('GET', `/actor-groups/${GROUP}`, reply(200, { id: GROUP, name: 'Bakery', member_policy_ids: policyIds }));
+    }
+    if (mayBuy) on('GET', '/credit-packages', reply(200, page(sold)));
+    const response = await handler.handler(get('credit-packages', cookie));
+    const body = (await response.json()) as { packages: { id: string }[]; may_buy: boolean };
+    expect(body.may_buy).toBe(mayBuy);
+    expect(body.packages.map((item) => item.id)).toEqual(mayBuy ? ['crp_1'] : []);
+  });
+
+  it('are not on sale to a person taken out of it', async () => {
+    const { handler, cookie } = await inGroup();
+    on('GET', `/actor-groups/${GROUP}/members`, reply(200, members([BOB, 'admin'])));
+    on('GET', `/actors/${PERSON}`, reply(200, actor(PERSON)));
+    const response = await handler.handler(get('credit-packages', cookie));
+    expect(await response.json()).toEqual({ packages: [], may_buy: false });
+  });
+
+  it('are bought with the person’s own token, for the group', async () => {
+    const { handler, cookie } = await inGroup();
+    on('GET', '/credit-packages/crp_1', reply(200, sold));
+    on('POST', '/credit-packages/crp_1/checkouts', reply(201, { checkout_url: 'https://checkout.stripe.com/c/1' }));
+    const response = await handler.handler(post('credit-packages/crp_1/checkouts', {}, cookie));
+    expect(response.status).toBe(201);
+    expect(calls.at(-1)).toMatchObject({
+      authorization: 'Bearer access_in_group',
+      body: { payer: { type: 'actor_group', id: GROUP } },
+    });
+  });
+
+  it('are refused as naturali refuses them', async () => {
+    const { handler, cookie } = await inGroup(experts(), 'member');
+    on('GET', '/credit-packages/crp_1', reply(200, sold));
+    on('POST', '/credit-packages/crp_1/checkouts', reply(403, { error: { code: 'FORBIDDEN', message: 'no' } }));
+    const response = await handler.handler(post('credit-packages/crp_1/checkouts', {}, cookie));
+    expect(response.status).toBe(403);
+    expect(await codeOf(response)).toBe('FORBIDDEN');
+  });
+
+  it('land in the group’s account', async () => {
+    const { handler, cookie } = await inGroup();
+    const key = `actor_group:${GROUP}`;
+    on('GET', '/ledgers/ldg_1/transfers', reply(200, page({
+      id: 'ltr_1',
+      from: 'sales',
+      to: key,
+      amount: '100',
+      external_ref: 'stripe:checkout_session:cs_1',
+      metadata: {},
+      created_at: '2026-12-01T00:00:00.000Z',
+    })));
+    const response = await handler.handler(get('credits/checkouts/cs_1', cookie));
+    expect(await response.json()).toEqual({ checkout: { status: 'paid', credits: '100' } });
+    expect(new URL(calls.at(-1)?.url ?? '').searchParams.get('account')).toBe(key);
   });
 });

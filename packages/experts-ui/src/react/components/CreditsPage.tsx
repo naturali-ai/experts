@@ -55,6 +55,7 @@ const CheckoutReturn = (props: { text: CreditsMessages }) => {
  */
 export const CreditsPage = (props: CreditsPageProps) => {
   const { auth } = useExperts();
+  const group = auth.actor?.group;
   const { status, enabled, credits } = useCredits();
   const text = useCreditsText(props.messages);
   const { CreditPackages: Packages = CreditPackages, CreditHistory: History = CreditHistory } =
@@ -68,9 +69,13 @@ export const CreditsPage = (props: CreditsPageProps) => {
     );
   }
   return (
-    <PageLayout title={text.title} description={text.intro} className={className}>
+    <PageLayout
+      title={text.title}
+      description={group ? text.groupIntro : text.intro}
+      className={className}
+    >
       <CheckoutReturn text={text} />
-      <PageSection title={text.balanceTitle}>
+      <PageSection title={group ? text.groupBalanceTitle(group.name) : text.balanceTitle}>
         {status === 'loading' ? (
           <p className="experts-data__notice">{text.loading}</p>
         ) : enabled ? (
@@ -83,8 +88,7 @@ export const CreditsPage = (props: CreditsPageProps) => {
           </p>
         )}
       </PageSection>
-      {/* A group's credits are not sold here. */}
-      {Packages && !auth.actor?.group ? <Packages /> : null}
+      {Packages ? <Packages /> : null}
       {History ? <History /> : null}
     </PageLayout>
   );

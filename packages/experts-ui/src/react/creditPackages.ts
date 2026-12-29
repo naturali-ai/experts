@@ -13,6 +13,8 @@ export type UseCreditPackages = {
   enabled: boolean;
   /** What the project sells, cheapest first. */
   packages: CreditPackageView[];
+  /** Whether the person may buy for the active actor; `false` for some of a group's members. */
+  mayBuy: boolean;
   error: ExpertsError | null;
   /** Reads the packages again. */
   refresh: () => void;
@@ -34,7 +36,7 @@ export const usePackagesWhen = (wanted: boolean): UseCreditPackages => {
   useEffect(() => {
     if (!wanted || handler === undefined || !contextId) return;
     let live = true;
-    void callExperts<{ packages: CreditPackageView[] }>({
+    void callExperts<{ packages: CreditPackageView[]; may_buy: boolean }>({
       handler,
       path: 'credit-packages',
       method: 'GET',
@@ -42,11 +44,12 @@ export const usePackagesWhen = (wanted: boolean): UseCreditPackages => {
       if (!live) return;
       setRead((previous) => {
         if (result.ok) {
-          return { contextId, status: 'ready', enabled: true, packages: result.data.packages, error: null };
+          const { packages, may_buy: mayBuy } = result.data;
+          return { contextId, status: 'ready', enabled: true, packages, mayBuy, error: null };
         }
         // The handler serves no credits route without a ledger.
         if (result.error.status === 404) {
-          return { contextId, status: 'ready', enabled: false, packages: NONE, error: null };
+          return { contextId, status: 'ready', enabled: false, packages: NONE, mayBuy: false, error: null };
         }
         // A failed re-read keeps what is on screen.
         const kept = previous?.contextId === contextId ? previous : null;
@@ -55,6 +58,7 @@ export const usePackagesWhen = (wanted: boolean): UseCreditPackages => {
           status: 'unavailable',
           enabled: kept?.enabled ?? false,
           packages: kept?.packages ?? NONE,
+          mayBuy: kept?.mayBuy ?? false,
           error: result.error,
         };
       });
@@ -70,6 +74,7 @@ export const usePackagesWhen = (wanted: boolean): UseCreditPackages => {
     status: shown?.status ?? 'loading',
     enabled: shown?.enabled ?? false,
     packages: shown?.packages ?? NONE,
+    mayBuy: shown?.mayBuy ?? false,
     error: shown?.error ?? null,
     refresh,
   };

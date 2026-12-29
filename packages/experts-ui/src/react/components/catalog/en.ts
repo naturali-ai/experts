@@ -382,6 +382,9 @@ export const EN = {
   'experts.credits.intro': 'What you have left, and more when you need it.',
   'experts.credits.balanceTitle': 'Your balance',
   'experts.credits.packagesTitle': 'Buy credits',
+  'experts.credits.groupIntro': 'One balance, shared by every member.',
+  'experts.credits.groupBalanceTitle': 'Balance of {name}',
+  'experts.credits.groupPackagesTitle': 'Buy credits for {name}',
   'experts.credits.buyPackage': 'Buy',
   'experts.credits.buyPackageLabel': 'Buy {name} for {price}',
   'experts.credits.opening': 'Opening…',
@@ -391,7 +394,7 @@ export const EN = {
   'experts.credits.noPackages': 'No credits are on sale right now.',
   'experts.credits.off': 'This app does not use credits.',
   'experts.credits.confirming': 'Confirming your payment…',
-  'experts.credits.paid': 'Payment received. {amount} credits were added to your balance.',
+  'experts.credits.paid': 'Payment received. {amount} credits were added to the balance.',
   'experts.credits.pending':
     'Your credits arrive once the payment is confirmed. Some payment methods take a few minutes or longer. You can leave this page.',
   'experts.credits.late':
@@ -411,6 +414,7 @@ export const EN = {
   'experts.credits.history.showMore': 'Show more',
   'experts.credits.checkoutFailed': 'The payment page could not be opened. Nothing was charged.',
   'experts.credits.errors.CREDIT_PACKAGE_ARCHIVED': 'This package is no longer on sale.',
+  'experts.credits.errors.FORBIDDEN': 'Ask an admin to buy credits.',
   'experts.credits.errors.RESOURCE_NOT_FOUND': 'This package is no longer on sale.',
   'experts.credits.errors.STRIPE_ACCOUNT_NOT_ACTIVE': 'Purchases are not open right now.',
   'experts.credits.errors.CREDITS_UNAVAILABLE': 'Try again later.',

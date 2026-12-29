@@ -3,7 +3,7 @@ import type { CheckoutView, CreditTransferView } from '../shared/credits.js';
 import { errorResponse, json } from './errors.js';
 import { groupRoleOf } from './groups.js';
 import { readAccount, type ExpertIds, type Naturali, type TransferRead } from './naturali.js';
-import { call, type Refusal } from './sdk.js';
+import { call, type Outcome, type Refusal } from './sdk.js';
 
 /** `credits` on `createExpertsHandler`. */
 export type CreditsConfig = {
@@ -35,6 +35,10 @@ const accountOf = (actorId: string) => `actor:${actorId}`;
 
 /** The one it charges for every call made in a group. */
 const groupAccountOf = (groupId: string) => `actor_group:${groupId}`;
+
+/** The one the active actor spends from: the group's, in a group. */
+const accountIn = (actor: Actor) =>
+  actor.groupId ? groupAccountOf(actor.groupId) : accountOf(actor.actorId);
 
 /** Names an actor's one welcome grant in the ledger. */
 const welcomeRef = (actorId: string) => `welcome:${actorId}`;
@@ -146,7 +150,8 @@ const packageOf = (item: TransferRead): string | null => {
  *
  * In a group they are the group's, which pays for what its members do there:
  * read with the project key once the person's role is, its history for an admin
- * alone, and bought by nobody here.
+ * alone. A checkout for it is opened with the person's own token, so naturali
+ * holds them to their role.
  */
 export const createCreditRoutes = (args: {
   projectId: string;
@@ -178,6 +183,22 @@ export const createCreditRoutes = (args: {
       }
       return run(actor, ids.creditsLedgerId);
     });
+
+  /**
+   * Whether to offer the person a purchase; naturali decides the checkout. Buying
+   * is the one action a group's member policies grant.
+   */
+  const maySell = async (actor: Actor): Promise<Outcome<boolean>> => {
+    if (!actor.groupId) return { ok: true, value: true };
+    const role = await groupRoleOf(naturali, {
+      groupId: actor.groupId,
+      actorId: actor.personActorId,
+    });
+    if (!role.ok) return role;
+    if (role.value !== 'member') return { ok: true, value: role.value === 'admin' };
+    const granted = await naturali.listMemberPolicyIds(actor.groupId);
+    return granted.ok ? { ok: true, value: granted.value.length > 0 } : granted;
+  };
 
   const read: Serve = (request) =>
     withLedger(request, async (actor, ledgerId) => {
@@ -212,26 +233,21 @@ export const createCreditRoutes = (args: {
 
   const packages: Serve = (request) =>
     withLedger(request, async (actor, ledgerId) => {
-      if (actor.groupId) return json({ status: 200, body: { packages: [] } });
+      const sells = await maySell(actor);
+      if (!sells.ok) return relayKey(sells.refusal);
+      if (!sells.value) return json({ status: 200, body: { packages: [], may_buy: false } });
       const listed = await naturali.listCreditPackages({ status: 'active' });
       if (!listed.ok) return relayKey(listed.refusal);
       const sold = listed.value
         .filter((item) => item.ledgerId === ledgerId)
         .map((item) => item.view)
         .sort((a, b) => Number(a.price) - Number(b.price));
-      return json({ status: 200, body: { packages: sold } });
+      return json({ status: 200, body: { packages: sold, may_buy: true } });
     });
 
   // The body names nothing: the payer is the session's and the return URLs the app's.
   const checkout: Serve = (request, params) =>
     withLedger(request, async (actor, ledgerId) => {
-      if (actor.groupId) {
-        return errorResponse({
-          status: 409,
-          code: 'GROUP_PURCHASE_UNAVAILABLE',
-          message: 'Credits are not bought in a group here.',
-        });
-      }
       const found = await naturali.getCreditPackage(params.creditPackageId ?? '');
       if (!found.ok) return relayKey(found.refusal);
       if (found.value.ledgerId !== ledgerId) {
@@ -240,12 +256,15 @@ export const createCreditRoutes = (args: {
       const page = `${args.publicOrigin ?? new URL(request.url).origin}${args.path || '/'}`;
       const opened = await naturali.createCheckout({
         creditPackageId: found.value.view.id,
-        actorId: actor.actorId,
+        payer: actor.groupId
+          ? { type: 'actor_group', id: actor.groupId }
+          : { type: 'actor', id: actor.actorId },
+        ...(actor.groupId ? { client: args.clientFor(actor.accessToken) } : {}),
         // Stripe fills the braces in, so they are never encoded.
         successUrl: `${page}?checkout={CHECKOUT_SESSION_ID}`,
         cancelUrl: page,
       });
-      if (!opened.ok) return relayKey(opened.refusal);
+      if (!opened.ok) return (actor.groupId ? relay : relayKey)(opened.refusal);
       return json({ status: 201, body: { checkout_url: opened.value } });
     });
 
@@ -253,7 +272,7 @@ export const createCreditRoutes = (args: {
   // return from the payment page.
   const checkoutState: Serve = (request, params) =>
     withLedger(request, async (actor, ledgerId) => {
-      const account = accountOf(actor.actorId);
+      const account = accountIn(actor);
       const ref = saleRef(params.checkoutId ?? '');
       let checkout: CheckoutView = { status: 'pending', credits: null };
       let cursor: string | null = null;
@@ -297,7 +316,7 @@ export const createCreditRoutes = (args: {
           });
         }
       }
-      const account = actor.groupId ? groupAccountOf(actor.groupId) : accountOf(actor.actorId);
+      const account = accountIn(actor);
       const listed = await naturali.listTransfers({ ledgerId, account, cursor });
       if (!listed.ok) {
         // No account opened yet.
