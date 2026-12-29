@@ -205,6 +205,19 @@ is linked, which clears `code` and names the provider in `chatLinked`.
 `services` is empty when the handler offers none. `connect` sends the browser
 to the service, which returns it to the page it started on.
 
+## Tools
+
+| Hook                    | Answers                               |
+| ----------------------- | ------------------------------------- |
+| `useTool<Output>(name)` | `{ call(input?), calling, output, error }` |
+
+`name` is the tool's in the handler's `tools`. `call` runs it for the signed-in
+person and answers `{ ok: true, output }` or `{ ok: false, error }`. `calling`
+and `error` are the latest call's; `output` is the last one that worked, kept
+while another runs. Calls still running are given up when the screen goes away
+or the active actor changes ([Tools from a screen](../guides/tools.md)).
+`Output` is not checked.
+
 ## Approvals
 
 | Hook                | Answers                                                                                                       |

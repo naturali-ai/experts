@@ -28,6 +28,7 @@ export const { GET, POST } = experts;
 | `onDeleteAccount` | Runs when a person deletes their account, before naturali deletes it ([below](#deleting-an-account)) |
 | `accounts`      | Accounts a person links, by OAuth or by a code from the chat ([Linked accounts](linked-accounts.md)) |
 | `services`      | Services a person connects their account at ([Connected services](connected-services.md)) |
+| `tools`         | Tools of the project the app's screens call; every signed-in person can call each ([Tools from a screen](tools.md)) |
 | `credits`       | The [welcome credits](credits.md#welcome-credits) and where the app [sells credits](credits.md#selling-credits) |
 | `approvals`     | How each person lets the Expert change things ([Approvals](approvals.md)) |
 | `profiles`    | Several actors a person works as, one at a time ([Profiles](profiles.md)) |
@@ -73,6 +74,7 @@ minute.
 | Deleting the person's actor                              | The project key           |
 | Linking accounts and binding their addresses             | The project key           |
 | Connecting and disconnecting services                    | The project key           |
+| Calling a tool from a screen, for the person's actor     | The project key           |
 | Creating, renaming and selecting profiles              | The project key           |
 | Listing and selecting groups, reading and changing their members | The project key   |
 | A group's credits                                        | The project key           |
@@ -154,6 +156,7 @@ must allow the actor policy. With `accounts`, it needs those of
 Expert with credits, those of [Credits](credits.md#the-keys-permissions); with
 `services`, those of
 [Connected services](connected-services.md#the-keys-permissions); with
+`tools`, those of [Tools from a screen](tools.md#the-keys-permissions); with
 `profiles`, those of [Profiles](profiles.md#the-keys-permissions); with
 `groups`, those of [Groups](groups.md#the-keys-permissions); with `approvals`,
 every grant of `approvals.policyId`, which `actor_policy_ids` must allow as well.

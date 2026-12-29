@@ -43,6 +43,8 @@ the handler and renders `<ExpertsApp/>`.
   Discord speaking as their actor on the Expert's channels.
 - [Connected services](guides/connected-services.md): a person's account at
   a service the Expert's tools reach as them.
+- [Tools from a screen](guides/tools.md): the naturali tools the app's screens
+  call as the signed-in person.
 - [Approvals](guides/approvals.md): how each person lets the Expert change
   things for them, by a "yes", by a click or not at all.
 - [Profiles](guides/profiles.md): one person working as one of several

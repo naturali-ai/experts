@@ -200,6 +200,17 @@ With `services` ([Connected services](../guides/connected-services.md));
 A service the handler does not serve is `404 RESOURCE_NOT_FOUND`; a refused
 naturali call is `502 SERVICE_CONNECT_UNAVAILABLE`.
 
+## Tools
+
+| Route                     | Does                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------- |
+| `POST /tools/{name}/call` | `{ input? }`: runs a tool of [`tools`](../guides/tools.md) for the person and answers `{ output }` |
+
+`input` is an object; any other field of the body is ignored. A tool the
+handler does not list is `404 RESOURCE_NOT_FOUND`, the same as a deleted one. A
+body past 256 KiB is `413 PAYLOAD_TOO_LARGE`. Every refusal:
+[What it answers](../guides/tools.md#what-it-answers).
+
 ## Approvals
 
 With `approvals` ([Approvals](../guides/approvals.md)); `404` without. Each

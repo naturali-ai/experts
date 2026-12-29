@@ -19,6 +19,8 @@ const CONNECTION_LOST: ExpertsError = {
   message: 'The connection was lost.',
 };
 
+const ABORTED: ExpertsError = { status: 0, code: 'ABORTED', message: 'The call was given up.' };
+
 const GATEWAY_STATUSES = new Set([502, 503, 504]);
 
 /**
@@ -88,6 +90,7 @@ export const callExperts = async <T>(args: {
   path: string;
   method: 'GET' | 'POST' | 'PATCH';
   body?: unknown;
+  signal?: AbortSignal;
 }): Promise<ApiResult<T>> => {
   const write = args.method !== 'GET';
   let response: Response;
@@ -97,8 +100,10 @@ export const callExperts = async <T>(args: {
       credentials: 'same-origin',
       headers: write ? { 'Content-Type': 'application/json' } : undefined,
       body: write ? JSON.stringify(args.body ?? {}) : undefined,
+      ...(args.signal ? { signal: args.signal } : {}),
     });
   } catch {
+    if (args.signal?.aborted) return { ok: false, error: ABORTED };
     return {
       ok: false,
       error: { status: 0, code: 'NETWORK_ERROR', message: 'The server could not be reached.' },
@@ -109,7 +114,7 @@ export const callExperts = async <T>(args: {
   try {
     return { ok: true, data: (await response.json()) as T };
   } catch {
-    return { ok: false, error: CONNECTION_LOST };
+    return { ok: false, error: args.signal?.aborted ? ABORTED : CONNECTION_LOST };
   }
 };
 
