@@ -28,7 +28,8 @@ there, and no other:
   `12.50 credits`, formatted in the person's language with every decimal the
   ledger keeps, and "Buy credits" ([where it goes](#where-buy-credits-goes)). With
   [profiles](profiles.md), it is the active profile's. It is read again
-  after each message and each profile switch.
+  after each message, each profile switch, and each time an agent of the case
+  shown starts or ends.
 - **No credits**, when the person has no account open yet.
 - **The refusal.** naturali refuses a turn the account cannot pay with
   `402 ACTOR_SPEND_UNPAYABLE`. The chat shows "You are out of credits." and the

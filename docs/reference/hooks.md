@@ -124,6 +124,8 @@ credits it reads every 10. A `stale` execute node with no `missing` input runs
 again: the case is read again until it does, at most 5 times in a row while
 nothing else works. It is also read once each time a chat turn ends, so what the
 Expert wrote shows with no read of the app's own.
+Each time an execute node starts or ends, the credits are read again in every part
+that shows them.
 `write(inputs)` writes any manual answer of a collect node, objects and lists
 included, on the revisions read, and a conflict reads the case again;
 `confirm({ nodeId, decision, reason? })` approves or rejects a decision node.
