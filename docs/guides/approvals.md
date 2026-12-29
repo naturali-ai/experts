@@ -46,9 +46,30 @@ const experts = createExpertsHandler({
 - Without `approvals`, the routes are `404` and the app shows nothing of it.
 - A person signed in before `policyId` was set is asked to sign out and in.
 
+## Refuse at once in "Read only"
+
+`experts.approvalMode(actorId)` answers the mode in force for a person, with
+`modes` and `default` applied. Answer it from a route of yours that the
+guardrail asks before each change
+([the route](https://naturali.ai/experts/docs/tutorials/ask-before-changing-something#4-tell-naturali-the-mode)):
+
+```ts
+// `actorId` comes from the token naturali signed, once verified.
+return Response.json({ approval_mode: await experts.approvalMode(actorId) });
+```
+
+- In mode `read` the guardrail then refuses the change, on every channel, and no
+  request waits. Without the route, it holds the change as in the other modes,
+  and the person can only reject it.
+- It throws when `getMode` does, and without `approvals`. Let the route fail: the
+  guardrail refuses the change.
+- The Expert needs a policy that lets it call the guardrail's `context_tool_id`,
+  in its `policy_ids`. Without it, every change is refused.
+
 ## Without the right to approve
 
-The handler never approves when it cannot tell that the person may:
+A request may already wait when the person turns to `read`. The handler never
+approves when it cannot tell that the person may:
 
 | When                                  | Then                                                           |
 | ------------------------------------- | -------------------------------------------------------------- |

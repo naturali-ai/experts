@@ -34,6 +34,7 @@ import {
 import type { Refusal } from './sdk.js';
 import { createSessionStore, SessionUnavailableError, type SessionResult } from './session.js';
 import { approvedTurn, eventStream, relayTurn, type ChatStreamEvent } from './stream.js';
+import type { ApprovalModeId } from '../shared/approvals.js';
 import {
   createProfiles,
   validateProfiles,
@@ -655,6 +656,16 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       })
     : null;
 
+  /**
+   * The approval mode in force for an actor, for the route a guardrail's
+   * context tool calls. Throws what `approvals.getMode` throws, so that the
+   * route fails and the guardrail refuses the change.
+   */
+  const approvalMode = async (actorId: string): Promise<ApprovalModeId> => {
+    if (!approvals) throw new Error('experts-ui: `approvalMode` needs the `approvals` option.');
+    return approvals.modeOf(actorId);
+  };
+
   const streamed = (events: AsyncIterable<ChatStreamEvent>) =>
     new Response(eventStream(events), {
       status: 200,
@@ -877,7 +888,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     }
   };
 
-  return { handler, GET: handler, POST: handler, PATCH: handler, getSession, withActor };
+  return { handler, GET: handler, POST: handler, PATCH: handler, getSession, withActor, approvalMode };
 };
 
 export type ExpertsHandler = ReturnType<typeof createExpertsHandler>;

@@ -212,4 +212,7 @@ try {
 
 `experts.withActor` answers it as `503 SESSION_UNAVAILABLE` with `Retry-After`.
 
+`experts.approvalMode(actorId)` is for the route a guardrail asks, which naturali
+calls and no person does ([Approvals](approvals.md#refuse-at-once-in-read-only)).
+
 Every route it serves: [Handler routes](../reference/handler-routes.md).

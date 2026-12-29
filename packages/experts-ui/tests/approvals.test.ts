@@ -136,6 +136,7 @@ describe('the approvals option', () => {
     for (const path of ['approvals', 'approvals/mode', 'approvals/dec_1']) {
       expect((await experts.handler(request(path, cookie))).status).toBe(404);
     }
+    await expect(experts.approvalMode('actor_ana')).rejects.toThrow(/approvals/);
   });
 });
 
@@ -158,6 +159,21 @@ describe('the mode in force', () => {
     });
     const response = await experts.handler(request('approvals/mode', cookie));
     expect(await response.json()).toEqual({ mode, modes });
+    expect(await experts.approvalMode('actor_ana')).toBe(mode);
+  });
+
+  it('is read by `approvalMode` for the actor it is given', async () => {
+    const getMode = vi.fn(async ({ actorId }: { actorId: string }) =>
+      actorId === 'actor_bob' ? 'read' : null,
+    );
+    const experts = create({ getMode });
+    expect(await experts.approvalMode('actor_bob')).toBe('read');
+    expect(await experts.approvalMode('actor_ana')).toBe('click');
+  });
+
+  it('fails in `approvalMode` with getMode, so the change is refused', async () => {
+    const experts = create({ getMode: () => Promise.reject(new Error('down')) });
+    await expect(experts.approvalMode('actor_ana')).rejects.toThrow('down');
   });
 
   it('is read and chosen for the session’s actor only', async () => {
