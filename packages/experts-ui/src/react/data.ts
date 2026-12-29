@@ -169,7 +169,7 @@ const writesOf = (counts: WriteCounts, key: string) => {
  * of credits, and once when a chat turn ends.
  */
 export const useCase = (args: { playbookId: string; caseId: string } | null): UseCase => {
-  const { handler, auth, turns } = useExperts();
+  const { handler, auth, turns, refreshCredits } = useExperts();
   const contextId = contextIdOf(auth);
   const path = args
     ? `data/playbooks/${encodeURIComponent(args.playbookId)}/cases/${encodeURIComponent(args.caseId)}`
@@ -230,6 +230,21 @@ export const useCase = (args: { playbookId: string; caseId: string } | null): Us
     }, polls < FAST_POLLS && !stopped ? POLL_MS : SLOW_POLL_MS);
     return () => clearTimeout(timer);
   }, [key, load, polls, stalePolls, working, rerunning, stopped, shown?.case]);
+
+  // An executor that starts or ends may have been paid for, with no chat turn to tell it.
+  const executors = shown?.case
+    ? shown.case.nodes
+        .filter((node) => node.kind === 'execute')
+        .map((node) => `${node.id}:${node.state}`)
+        .join()
+    : null;
+  const lastExecutors = useRef<{ key: string; states: string } | null>(null);
+  useEffect(() => {
+    if (!key || executors === null) return;
+    const last = lastExecutors.current;
+    lastExecutors.current = { key, states: executors };
+    if (last?.key === key && last.states !== executors) refreshCredits();
+  }, [key, executors, refreshCredits]);
 
   const act = useCallback(
     async (target: string, body: unknown): Promise<ExpertsError | null> => {

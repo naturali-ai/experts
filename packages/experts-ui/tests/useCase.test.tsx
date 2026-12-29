@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { ExpertsProvider, useCase, useExperts, useSessionCase } from '../src/react/index.js';
+import { ExpertsProvider, useCase, useCredits, useExperts, useSessionCase } from '../src/react/index.js';
 
 let node: { id: string; kind: string; state: string; decision_id: string | null; missing: string[] };
 let paused: string | null;
 let reads: number;
+let balance: string;
+let creditReads: number;
 /** What continuing the case does, before it answers the case. */
 let onResume: () => Response | void;
 let resumes: number;
@@ -15,6 +17,8 @@ beforeEach(() => {
   node = { id: 'draft', kind: 'execute', state: 'running', decision_id: null, missing: [] };
   paused = null;
   reads = 0;
+  balance = '100.00';
+  creditReads = 0;
   onResume = () => {
     paused = null;
   };
@@ -28,6 +32,10 @@ beforeEach(() => {
       if (path === 'data/playbooks') return Response.json({ playbooks: [] });
       if (path === 'chat/sessions/sess_1/case') {
         return Response.json({ case: { playbook_id: 'pbk_1', case_id: 'case_1' } });
+      }
+      if (path === 'credits') {
+        creditReads += 1;
+        return Response.json({ credits: { balance, min_balance: '0.00', frozen: false } });
       }
       if (path === 'chat/sessions/sess_1/cases') return Response.json({ cases: [] });
       const view = () => Response.json({ case: { id: 'case_1', paused, nodes: [node] } });
@@ -257,4 +265,33 @@ it('reads the case of the conversation once when a turn ends', async () => {
   await endTurn();
   expect(reads).toBe(settled + 1);
   window.history.replaceState(null, '', '/');
+});
+
+const Balance = () => <p>balance: {useCredits().credits?.balance}</p>;
+
+it('has the credits read again as an executor starts and ends, and not while it works', async () => {
+  node = { ...node, state: 'ready' };
+  render(
+    <ExpertsProvider>
+      <State />
+      <Balance />
+    </ExpertsProvider>,
+  );
+  await pass(1000);
+  expect(screen.getByText('balance: 100.00')).toBeTruthy();
+  expect(creditReads).toBe(1);
+
+  node = { ...node, state: 'running' };
+  await pass(3000);
+  const started = creditReads;
+  await pass(20_000);
+  expect(creditReads).toBe(started);
+
+  node = { ...node, state: 'done' };
+  balance = '95.00';
+  await pass(3000);
+  expect(screen.getByText('balance: 95.00')).toBeTruthy();
+  const ended = creditReads;
+  await pass(60_000);
+  expect(creditReads).toBe(ended);
 });
