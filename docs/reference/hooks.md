@@ -17,14 +17,15 @@ Everything `<ExpertsProvider>` holds; throws outside it
 | `sessions`                              | Their open sessions (`UseSessions`)                                                           |
 | `sessionId`, `session`                  | The open session; `null` is a new conversation                                                |
 | `selectSession(id)`                     | Opens a session, or a new conversation with `null`                                            |
-| `page`                                  | `chat`, `data` (`playbookId`, `caseId`), `mcp`, `accounts`, `services`, `credits`, `group-members`, `delete-account`, `view` (`viewId`, `params`), `not-found` or `consent` (`requestId`), by the URL ([paths](../guides/experts-app.md#paths)) |
-| `paths`                                 | Where each page lives: `{ chat, data, mcp, accounts, services, credits, groupMembers, deleteAccount }`               |
+| `page`                                  | `chat`, `data` (`playbookId`, `caseId`), `mcp`, `accounts`, `services`, `credits`, `group-members`, `approvals` (`approvalId`, `null` for all), `delete-account`, `view` (`viewId`, `params`), `not-found` or `consent` (`requestId`), by the URL ([paths](../guides/experts-app.md#paths)) |
+| `paths`                                 | Where each page lives: `{ chat, data, mcp, accounts, services, credits, groupMembers, approvals, deleteAccount }`               |
 | `openData(target?)`                     | Shows the person's data: one case, or every playbook                                          |
 | `openMcp()`                             | Shows how to connect an AI client                                                             |
 | `openAccounts()`                        | Shows the accounts the person linked                                                          |
 | `openServices()`                        | Shows the services the person connected                                                       |
 | `openCredits()`                         | Shows the person's credits and the packages on sale                                           |
 | `openGroupMembers()`                    | Shows the members of the group the person acts in                                             |
+| `openApprovals(id?)`                    | Shows what waits for the person's approval, or one request                                    |
 | `openDeleteAccount()`                   | Shows the page confirming the account's deletion                                              |
 | `ask(message)`                          | Opens a new conversation whose first message the chat sends                                   |
 | `query`, `setQuery`                     | The session search                                                                            |
@@ -85,7 +86,8 @@ refused, or when the chat stops waiting for its answer.
 | ------------------------------------ | ------------------------------------------------- |
 | `status`, `sessionId`, `messages`    | The conversation                                  |
 | `reply`                              | The answer streaming in, `null` when no turn runs |
-| `send(message)`, `newConversation()` |                                                   |
+| `send(message, options?)`, `newConversation()` | `options.approvalId` is the request the message may approve with a "yes" ([Approvals](../guides/approvals.md)) |
+| `follow(options?)`, `awaiting`       | Watches for an answer no message asks for, such as the outcome of an action just approved, for about two minutes; `awaiting` is `true` meanwhile with `{ expected: true }` |
 | `pending`, `error`                   |                                                   |
 
 When a turn's stream is cut, `reply` keeps the text received and `pending` stays
@@ -202,6 +204,20 @@ is linked, which clears `code` and names the provider in `chatLinked`.
 
 `services` is empty when the handler offers none. `connect` sends the browser
 to the service, which returns it to the page it started on.
+
+## Approvals
+
+| Hook                | Answers                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `useApprovals()`    | `{ status, enabled, approvals, refresh(), approve(id), reject(id, reason?), answering, actionError, error }`   |
+| `useApproval(id)`   | `{ status, approval, approve(id), reject(id, reason?), answering, actionError, error }`: one request, whatever its status; `null` when the person has none with that id |
+| `useApprovalMode()` | `{ status, enabled, mode, modes, select(mode), pending, actionError, error }`                                 |
+
+`enabled` is `false` when the handler has no `approvals`. An `ApprovalView` is
+that of [the routes](handler-routes.md#approvals). `useApprovals()` reads the
+list again after each chat turn; a request answered through it stays, with its
+new status, until then. When an answer comes too late, the request is read again
+and shows how it ended ([Approvals](../guides/approvals.md)).
 
 ## Profiles
 

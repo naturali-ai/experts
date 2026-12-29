@@ -29,6 +29,7 @@ export const { GET, POST } = experts;
 | `accounts`      | Accounts a person links, by OAuth or by a code from the chat ([Linked accounts](linked-accounts.md)) |
 | `services`      | Services a person connects their account at ([Connected services](connected-services.md)) |
 | `credits`       | The [welcome credits](credits.md#welcome-credits) and where the app [sells credits](credits.md#selling-credits) |
+| `approvals`     | How each person lets the Expert change things ([Approvals](approvals.md)) |
 | `profiles`    | Several actors a person works as, one at a time ([Profiles](profiles.md)) |
 | `onProfileCreated` | Runs after a profile's actor is created ([Profiles](profiles.md#hooks-and-session)) |
 | `groups`        | Whether a person acts in the project's actor groups; default `false` ([Groups](groups.md)) |
@@ -62,7 +63,8 @@ export const POST = (request: Request) => experts().handler(request);
 
 The handler reads the Expert once with the project key: the chat talks to its
 agent (`generated.agent_id`), and the person's token acts under its actor
-policy (`generated.actor_policy_id`) only. Its playbooks are read again after a
+policy (`generated.actor_policy_id`) only, and under `approvals.policyId` with
+[approvals](approvals.md). Its playbooks are read again after a
 minute.
 
 | Call                                                     | Credential                |
@@ -76,6 +78,7 @@ minute.
 | A group's credits                                        | The project key           |
 | Why a case is paused, and continuing one stopped for lack of credits | The project key |
 | The chat, the person's cases and decisions, MCP consent  | The person's access token |
+| The actions held for the person's approval               | The person's access token |
 | The person's credits                                     | The person's access token |
 | Opening credits accounts and granting welcome credits    | The project key           |
 | Listing credit packages, opening a checkout, following it, and the history | The project key       |
@@ -152,7 +155,8 @@ Expert with credits, those of [Credits](credits.md#the-keys-permissions); with
 `services`, those of
 [Connected services](connected-services.md#the-keys-permissions); with
 `profiles`, those of [Profiles](profiles.md#the-keys-permissions); with
-`groups`, those of [Groups](groups.md#the-keys-permissions).
+`groups`, those of [Groups](groups.md#the-keys-permissions); with `approvals`,
+every grant of `approvals.policyId`, which `actor_policy_ids` must allow as well.
 
 ## Deleting an account
 

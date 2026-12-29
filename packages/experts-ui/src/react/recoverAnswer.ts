@@ -34,10 +34,13 @@ export const recoverAnswer = async <T extends { generating?: boolean }>(args: {
   /** Whether the turn is known to have started. */
   started: boolean;
   signal: AbortSignal;
+  /** Reads to spend on a turn not known to have started. Default 5. */
+  unstartedReads?: number;
   /** A read the caller just made, so the next one comes after a pause. */
   first?: T;
 }): Promise<{ answered: boolean; last: T | null; error: ExpertsError | null }> => {
   let { started } = args;
+  const unstartedReads = args.unstartedReads ?? UNSTARTED_READS;
   let last: T | null = null;
   let waited = 0;
   for (let attempt = 0; !args.signal.aborted; attempt += 1) {
@@ -52,7 +55,7 @@ export const recoverAnswer = async <T extends { generating?: boolean }>(args: {
     } else if (isRefusal(read.error)) {
       return { answered: false, last, error: read.error };
     }
-    if (waited >= GIVE_UP_MS || (!started && attempt + 1 >= UNSTARTED_READS)) break;
+    if (waited >= GIVE_UP_MS || (!started && attempt + 1 >= unstartedReads)) break;
     const delay = DELAYS_MS[Math.min(attempt, DELAYS_MS.length - 1)] ?? 0;
     waited += delay;
     await pause(delay, args.signal);

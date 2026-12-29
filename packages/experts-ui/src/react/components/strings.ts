@@ -4,6 +4,7 @@ import { createContext, useContext, useMemo } from 'react';
 import { useLocale } from '../locale.js';
 import { catalogFor, type Catalog } from './catalog/index.js';
 import type {
+  ApprovalsMessages,
   ChatMessages,
   ConnectedServicesMessages,
   ConnectionsMessages,
@@ -21,6 +22,7 @@ import type {
   GroupsMessages,
 } from './messages.js';
 import {
+  approvalsText,
   chatErrors,
   chatText,
   connectedServicesText,
@@ -68,6 +70,7 @@ export const useProfilesText = (own?: Partial<ProfilesMessages>) =>
   usePart(profilesText, own);
 export const useGroupsText = (own?: Partial<GroupsMessages>) => usePart(groupsText, own);
 export const useCreditsText = (own?: Partial<CreditsMessages>) => usePart(creditsText, own);
+export const useApprovalsText = (own?: Partial<ApprovalsMessages>) => usePart(approvalsText, own);
 export const useDeleteAccountText = (own?: Partial<DeleteAccountMessages>) =>
   usePart(deleteAccountText, own);
 

@@ -60,7 +60,8 @@ export type ExpertsProviderProps = {
   onSignedOut?: () => void;
   /**
    * Where each page lives; by default `/`, `/data`, `/mcp`, `/accounts`,
-   * `/services`, `/credits`, `/group-members` and `/delete-account`.
+   * `/services`, `/credits`, `/group-members`, `/approvals` and
+   * `/delete-account`.
    */
   paths?: Partial<ExpertsPaths>;
   /**
@@ -98,6 +99,8 @@ export type ExpertsPaths = {
   credits: string;
   /** The members of the group the person acts in. */
   groupMembers: string;
+  /** The requests waiting for the person and how the assistant asks; one request at `{approvals}/{id}`. */
+  approvals: string;
   /** Confirms deleting the person's account. */
   deleteAccount: string;
 };
@@ -109,7 +112,7 @@ export type ExpertsSidePanel = { viewId: string; params: ViewParams };
  * What the page shows, by the URL's path (`paths`): the chat, the person's
  * data in the Expert's playbooks, how to connect an AI client to the Expert's
  * MCP server, the accounts the person linked at other providers, the services
- * they connected, their credits, a view's page with its params, or that no page has the
+ * they connected, their credits, the requests waiting for them, a view's page with its params, or that no page has the
  * path; or, on any path, an AI client's request to connect
  * (`?consent_request=`, set by the server's sign-in).
  */
@@ -121,6 +124,7 @@ export type ExpertsPage =
   | { kind: 'services' }
   | { kind: 'credits' }
   | { kind: 'group-members' }
+  | { kind: 'approvals'; approvalId: string | null }
   | { kind: 'delete-account' }
   | { kind: 'view'; viewId: string; params: ViewParams }
   | { kind: 'not-found' }
@@ -157,6 +161,8 @@ export type ExpertsContextValue = {
   openCredits: () => void;
   /** Shows the members of the active group (`paths.groupMembers`). */
   openGroupMembers: () => void;
+  /** Shows the requests waiting for the person, or one of them (`paths.approvals`). */
+  openApprovals: (approvalId?: string | null) => void;
   /** Shows the page confirming the account's deletion (`paths.deleteAccount`). */
   openDeleteAccount: () => void;
   /** Opens a new conversation whose first message is `message`, sent by the chat. */
@@ -242,6 +248,7 @@ const DEFAULT_PATHS: ExpertsPaths = {
   services: '/services',
   credits: '/credits',
   groupMembers: '/group-members',
+  approvals: '/approvals',
   deleteAccount: '/delete-account',
 };
 
@@ -263,6 +270,19 @@ const readWide = () =>
 const NO_VIEWS: ExpertsView[] = [];
 const NO_ANSWERS: Readonly<Record<string, string>> = {};
 const NO_SIDEBARS: ExpertsSidebar[] = [];
+
+// The one segment `path` has under `parent`, or `null`.
+const childOf = (parent: string, path: string): string | null => {
+  const base = parent === '/' ? '/' : `${parent}/`;
+  if (!path.startsWith(base)) return null;
+  const child = path.slice(base.length);
+  if (!child || child.includes('/')) return null;
+  try {
+    return decodeURIComponent(child);
+  } catch {
+    return null;
+  }
+};
 
 /**
  * The page `location` (a path and its query) shows: an AI client's request to
@@ -287,6 +307,9 @@ export const readPage = (
   if (path === paths.services) return { kind: 'services' };
   if (path === paths.credits) return { kind: 'credits' };
   if (path === paths.groupMembers) return { kind: 'group-members' };
+  if (path === paths.approvals) return { kind: 'approvals', approvalId: null };
+  const approvalId = childOf(paths.approvals, path);
+  if (approvalId) return { kind: 'approvals', approvalId };
   if (path === paths.deleteAccount) return { kind: 'delete-account' };
   if (path === paths.data) {
     const playbookId = url.searchParams.get(PLAYBOOK);
@@ -348,6 +371,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       services: trimPath(own?.services ?? DEFAULT_PATHS.services),
       credits: trimPath(own?.credits ?? DEFAULT_PATHS.credits),
       groupMembers: trimPath(own?.groupMembers ?? DEFAULT_PATHS.groupMembers),
+      approvals: trimPath(own?.approvals ?? DEFAULT_PATHS.approvals),
       deleteAccount: trimPath(own?.deleteAccount ?? DEFAULT_PATHS.deleteAccount),
     }),
     [
@@ -358,6 +382,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       own?.services,
       own?.credits,
       own?.groupMembers,
+      own?.approvals,
       own?.deleteAccount,
     ],
   );
@@ -454,6 +479,11 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
   const openServices = useCallback(() => goTo(paths.services, {}), [goTo, paths]);
   const openCredits = useCallback(() => goTo(paths.credits, {}), [goTo, paths]);
   const openGroupMembers = useCallback(() => goTo(paths.groupMembers, {}), [goTo, paths]);
+  const openApprovals = useCallback(
+    (approvalId?: string | null) =>
+      goTo(approvalId ? `${paths.approvals}/${encodeURIComponent(approvalId)}` : paths.approvals, {}),
+    [goTo, paths],
+  );
   const openDeleteAccount = useCallback(() => goTo(paths.deleteAccount, {}), [goTo, paths]);
 
   // Kept per person: the next one to sign in never goes back to another's page.
@@ -584,6 +614,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       openServices,
       openCredits,
       openGroupMembers,
+      openApprovals,
       openDeleteAccount,
       ask,
       takeAsked,
@@ -629,6 +660,7 @@ export const ExpertsProvider = (props: ExpertsProviderProps) => {
       openServices,
       openCredits,
       openGroupMembers,
+      openApprovals,
       openDeleteAccount,
       openPanel,
       openView,

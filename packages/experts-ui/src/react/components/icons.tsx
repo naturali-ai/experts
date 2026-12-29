@@ -117,3 +117,9 @@ export const GroupIcon = () => (
     <path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.3a6.5 6.5 0 0 1 3.5 5.7" />
   </svg>
 );
+
+export const CheckIcon = () => (
+  <svg {...base}>
+    <path d="M4 4h16v16H4zM8 12l3 3 5-6" />
+  </svg>
+);

@@ -46,7 +46,7 @@ Each called as the signed-in person.
 | `GET /chat/sessions`                | Their open sessions, newest first: `{ sessions, next_cursor }`; `?cursor=` for the next page |
 | `POST /chat/sessions`               | Opens a session, from an optional `{ name, idempotency_key }`: `{ session }`             |
 | `GET /chat/sessions/{id}/messages`  | The history: `{ messages: [{ id, role, content, citations? }], generating }` |
-| `POST /chat/sessions/{id}/messages` | Posts `{ message, idempotency_key?, turn_idempotency_key? }` and streams the answer (`text/event-stream`) |
+| `POST /chat/sessions/{id}/messages` | Posts `{ message, idempotency_key?, turn_idempotency_key?, approval_id? }` and streams the answer (`text/event-stream`) |
 | `GET /chat/sessions/{id}/case`      | The case the Expert is working on: `{ case: { playbook_id, case_id } }`, or `null`  |
 | `GET /chat/sessions/{id}/cases`     | The cases changed since the conversation started, and the current one: `{ cases }`  |
 
@@ -73,6 +73,12 @@ A turn goes on when its stream is cut. `generating` says one is running: it
 turns `false` once the answer is stored in `messages`, or the turn ended without
 one. Cut from naturali, the stream ends with `error` `STREAM_INTERRUPTED`, or
 with `done` and `status: "running"`.
+
+With [`approvals`](#approvals), `approval_id` names the request the page invited
+a "yes" to. When the message approves it, the stream is `approved`
+(`{ approval_id }`) then `done`: the message is stored, no turn starts for it,
+and the outcome comes in a turn naturali starts. Otherwise it is an ordinary
+message.
 
 The case is the session's `playbook_case_id`.
 
@@ -193,6 +199,33 @@ With `services` ([Connected services](../guides/connected-services.md));
 
 A service the handler does not serve is `404 RESOURCE_NOT_FOUND`; a refused
 naturali call is `502 SERVICE_CONNECT_UNAVAILABLE`.
+
+## Approvals
+
+With `approvals` ([Approvals](../guides/approvals.md)); `404` without. Each
+called as the signed-in person.
+
+| Route                          | Does                                                                                   |
+| ------------------------------ | -------------------------------------------------------------------------------------- |
+| `GET /approvals`               | The requests that wait for the person: `{ approvals }`                                 |
+| `GET /approvals/{id}`          | One of theirs, whatever its status: `{ approval }`                                     |
+| `POST /approvals/{id}/answer`  | `{ decision: 'approve' }`, or `{ decision: 'reject', reason? }`: answers `{ approval }` |
+| `GET /approvals/mode`          | `{ mode, modes }`: the mode in force and the ones allowed                              |
+| `POST /approvals/mode`         | `{ mode }`: chooses one of `modes`, and answers as the `GET`                           |
+
+An approval is `{ id, status, description, action, arguments, sensitive,
+can_approve, accepts_reply, expires_at }`. `status` is `pending`, `approved`,
+`rejected`, `expired` or `closed`; `can_approve` is `false` in mode `read`;
+`accepts_reply` says a "yes" in the chat approves it.
+
+| Error                           | When                                                                   |
+| ------------------------------- | ---------------------------------------------------------------------- |
+| `403 APPROVAL_READ_ONLY`        | Approving in mode `read`                                               |
+| `403 APPROVALS_NOT_GRANTED`     | naturali refused the person's token: `policyId` lacks a grant, or they signed in before it was set |
+| `404 RESOURCE_NOT_FOUND`        | No such request, or another person's                                   |
+| `409 DECISION_NOT_PENDING`      | It was already answered                                                |
+| `409 DECISION_EXPIRED`          | It expired                                                             |
+| `502 APPROVAL_MODE_UNAVAILABLE` | `getMode` or `setMode` threw; logged                                   |
 
 ## Profiles
 

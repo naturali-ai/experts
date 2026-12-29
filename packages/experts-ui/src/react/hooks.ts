@@ -87,6 +87,17 @@ export {
   type ServiceConnectResult,
   type UseConnectedServices,
 } from './services.js';
+export {
+  useApproval,
+  useApprovalMode,
+  useApprovals,
+  type ApprovalActionError,
+  type ApprovalAnswers,
+  type UseApproval,
+  type UseApprovalMode,
+  type UseApprovals,
+} from './approvals.js';
+export type { ApprovalModeId, ApprovalStatus, ApprovalView } from '../shared/approvals.js';
 export type { ServiceConnectError, ServiceView } from '../shared/services.js';
 export { useMcpConsent, type ConsentStatus, type UseMcpConsent } from './consent.js';
 export type { McpClientView, McpConsentView, McpView } from '../shared/mcp.js';

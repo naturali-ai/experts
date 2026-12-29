@@ -24,7 +24,7 @@ const PAGES = {
   services: '/services',
   credits: '/credits',
   groupMembers: '/group-members',
-  deleteAccount: '/delete-account',
+  approvals: '/approvals', deleteAccount: '/delete-account',
 };
 
 const Nothing = () => null;
@@ -73,6 +73,11 @@ describe('compileViews', () => {
       'View "x": path "/data" takes the library\'s data page (/data).',
     ],
     [
+      'the page of one approval',
+      [view('x', { path: '/approvals/:id' })],
+      'View "x": path "/approvals/:id" takes the library\'s approvals page (/approvals/{id}).',
+    ],
+    [
       'a param over a library page',
       [view('x', { path: '/:slug' })],
       'View "x": path "/:slug" takes the library\'s data page (/data).',
@@ -99,7 +104,7 @@ describe('compileViews', () => {
   it('accepts paths that differ by a static segment', () => {
     expect(() =>
       compileViews(
-        [view('a', { path: '/projects/:a' }), view('b', { path: '/projects/new' })],
+        [view('a', { path: '/projects/:a' }), view('b', { path: '/projects/new' }), view('c', { path: '/:x/:y' })],
         PAGES,
       ),
     ).not.toThrow();
