@@ -1,8 +1,8 @@
-import { errorResponse, json } from './errors.js';
+import { errorResponse, json, relayRefusal } from './errors.js';
 import { isRecord } from './definitions.js';
 import type { Naturali } from './naturali.js';
 import type { Refusal } from './sdk.js';
-import { readText } from './readText.js';
+import { readJson } from './readJson.js';
 
 /**
  * A tool of the project the app's screens may call. Every signed-in person can
@@ -20,7 +20,6 @@ export type ExpertTool = {
 type Serve = (request: Request, params: Record<string, string>) => Promise<Response>;
 
 const TOOL_NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/;
-const INPUT_MAX_BYTES = 256 * 1024;
 
 export const validateTools = (tools: ExpertTool[]): void => {
   const seen = new Set<string>();
@@ -70,9 +69,9 @@ const TARGET_FAILED = new Set([
 ]);
 
 const refused = (name: string, refusal: Refusal): Response => {
-  const { status, code, message } = refusal;
+  const { status, code } = refusal;
   if (status === 404) return notFound();
-  if (RELAYED.has(code) || status === 429) return errorResponse({ status, code, message });
+  if (RELAYED.has(code) || status === 429) return relayRefusal(refusal);
   const explained = Object.hasOwn(EXPLAINED, code) ? EXPLAINED[code] : undefined;
   if (explained) return errorResponse({ status: 422, code, message: explained });
   console.error(`experts-ui: the tool ${name} could not be called (${status} ${code})`);
@@ -87,21 +86,8 @@ const refused = (name: string, refusal: Refusal): Response => {
 };
 
 const readInput = async (request: Request): Promise<Record<string, unknown> | Response> => {
-  const text = await readText(request.body, INPUT_MAX_BYTES);
-  if (text === null) {
-    return errorResponse({
-      status: 413,
-      code: 'PAYLOAD_TOO_LARGE',
-      message: `The body must be at most ${INPUT_MAX_BYTES} bytes.`,
-    });
-  }
-  let body: unknown;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    // Falls through to the refusal below.
-  }
-  if (!isRecord(body)) return invalid('The body must be a JSON object.');
+  const body = await readJson(request);
+  if (body instanceof Response) return body;
   const input = body.input === undefined ? {} : body.input;
   return isRecord(input) ? input : invalid('`input` must be a JSON object.');
 };

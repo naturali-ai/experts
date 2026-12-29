@@ -1,3 +1,5 @@
+import type { Refusal } from './sdk.js';
+
 export type ErrorBody = { error: { code: string; message: string; playbook_id?: string } };
 
 export const json = (args: {
@@ -35,4 +37,14 @@ export const errorResponse = (args: {
       },
     } satisfies ErrorBody,
     headers: args.headers,
+  });
+
+/** naturali's refusal as the browser sees it, with its `Retry-After`; `playbook_id` only when asked. */
+export const relayRefusal = (refusal: Refusal, options: { playbookId?: boolean } = {}): Response =>
+  errorResponse({
+    status: refusal.status,
+    code: refusal.code,
+    message: refusal.message,
+    ...(options.playbookId && refusal.playbookId ? { playbookId: refusal.playbookId } : {}),
+    ...(refusal.retryAfter ? { headers: { 'Retry-After': refusal.retryAfter } } : {}),
   });

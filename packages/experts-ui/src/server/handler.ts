@@ -19,7 +19,8 @@ import {
 } from './credits.js';
 import { createGroupRoutes, type GroupMemberAddedEvent } from './groups.js';
 import { MIN_SECRET_LENGTH } from './crypto.js';
-import { errorResponse, json } from './errors.js';
+import { errorResponse, json, relayRefusal } from './errors.js';
+import { readJson } from './readJson.js';
 import { createDataRoutes } from './dataRoutes.js';
 import { createConsent } from './consent.js';
 import { createMcpRoutes } from './mcpRoutes.js';
@@ -214,7 +215,7 @@ const expertUnavailable = () =>
 
 const relay = (refusal: Refusal): Response => {
   if (isPersonFacing(refusal)) {
-    return errorResponse({ status: refusal.status, code: refusal.code, message: refusal.message });
+    return relayRefusal(refusal);
   }
   console.error(`experts-ui: naturali refused a sign-in call (${refusal.status} ${refusal.code})`);
   return signInUnavailable();
@@ -252,22 +253,6 @@ const notJson = () =>
     message: 'Send the body as application/json.',
   });
 
-const readJson = async (request: Request): Promise<Record<string, unknown> | Response> => {
-  try {
-    const body: unknown = await request.json();
-    if (typeof body === 'object' && body !== null && !Array.isArray(body)) {
-      return body as Record<string, unknown>;
-    }
-  } catch {
-    // Falls through to the refusal below.
-  }
-  return errorResponse({
-    status: 400,
-    code: 'VALIDATION_FAILED',
-    message: 'The body must be a JSON object.',
-  });
-};
-
 const readEmail = (body: Record<string, unknown>): string | null => {
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   return EMAIL.test(email) ? email : null;
@@ -275,7 +260,7 @@ const readEmail = (body: Record<string, unknown>): string | null => {
 
 // naturali answers for the person's own request, so its refusal is relayed.
 const relayChat = (refusal: Refusal): Response =>
-  errorResponse({ status: refusal.status, code: refusal.code, message: refusal.message });
+  relayRefusal(refusal);
 
 // Every route parameter is a naturali id.
 const ROUTE_ID = /^[A-Za-z0-9_-]{1,128}$/;

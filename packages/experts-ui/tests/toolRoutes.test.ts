@@ -277,6 +277,17 @@ describe('POST tools/{name}/call', () => {
     expect(await response.json()).toEqual({ error: { code, message: 'Said by naturali.' } });
   });
 
+  it('keeps the Retry-After of a relayed 429', async () => {
+    answer = () =>
+      new Response(JSON.stringify({ error: { code: 'QUOTA_EXCEEDED', message: 'Slow down.' } }), {
+        status: 429,
+        headers: { 'Content-Type': 'application/json', 'Retry-After': '12' },
+      });
+    const response = await callQuote();
+    expect(response.status).toBe(429);
+    expect(response.headers.get('retry-after')).toBe('12');
+  });
+
   it.each([
     [422, 'TOOL_CALL_NOT_SUPPORTED', /conversation/],
     [422, 'TOOL_DISPATCH_FAILED', /approval/],

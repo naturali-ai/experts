@@ -7,7 +7,7 @@ import {
 } from '../shared/approvals.js';
 import type { ClientFor } from './client.js';
 import { isRecord } from './definitions.js';
-import { errorResponse, json } from './errors.js';
+import { errorResponse, json, relayRefusal } from './errors.js';
 import { isYes } from './isYes.js';
 import { call, type Outcome, type Refusal } from './sdk.js';
 
@@ -141,7 +141,7 @@ const modeUnavailable = () =>
 
 const relay = (refusal: Refusal): Response => {
   if (refusal.status !== 403) {
-    return errorResponse({ status: refusal.status, code: refusal.code, message: refusal.message });
+    return relayRefusal(refusal);
   }
   // A token minted before `policyId` was set carries no grant until the next sign-in.
   console.error(

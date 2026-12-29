@@ -1,6 +1,6 @@
 import type { ClientFor } from './client.js';
 import type { CheckoutView, CreditTransferView } from '../shared/credits.js';
-import { errorResponse, json } from './errors.js';
+import { errorResponse, json, relayRefusal } from './errors.js';
 import { groupRoleOf } from './groups.js';
 import { readAccount, type ExpertIds, type Naturali, type TransferRead } from './naturali.js';
 import { call, type Outcome, type Refusal } from './sdk.js';
@@ -57,7 +57,7 @@ const SALE_KINDS: Record<string, 'purchase' | 'refund'> = {
 };
 
 const relay = (refusal: Refusal) =>
-  errorResponse({ status: refusal.status, code: refusal.code, message: refusal.message });
+  relayRefusal(refusal);
 
 // The project key's own refusal is the server's to fix, not the person's.
 const relayKey = (refusal: Refusal) => {
