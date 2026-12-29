@@ -62,10 +62,12 @@ button protects nothing. Before you list one:
 - **Prefer a tool made for the screen** over a `builtin` one. A builtin runs
   with what your key may do, not the person: `list-memories` without a pinned
   `actor_id` answers everybody's.
-- **Mind the cost.** Every call counts as a run of the project, and a quota or
-  a balance of the person's own does not bound it: put a
-  [quota](https://naturali.ai/docs/modules/quotas) on the project, and a limit
-  per person in the service the tool calls.
+- **Mind the cost.** Every call counts as a run of the project, and what it
+  spends counts toward the person's
+  [quotas](https://naturali.ai/docs/modules/quotas) and
+  [credit](https://naturali.ai/docs/modules/actor-spend-bindings). A tool that
+  spends nothing is bounded only by the project's limits: put a limit per person
+  in the service it calls.
 
 ## Whom it runs as
 
@@ -73,7 +75,7 @@ The handler calls naturali with the project key and names the signed-in
 person's actor, as it does for [connected services](connected-services.md):
 the person's own token may not call tools. With [profiles](profiles.md) the
 actor is the active one. The active [group](groups.md) is not passed to the
-tool.
+tool, and does not pay for the call: the person does.
 
 Only `input` is read from the browser. An `actor_id` at its top level is
 replaced by the signed-in actor's, and any other field of the body is ignored.
@@ -97,7 +99,7 @@ running (`ABORTED`); the tool may have run by then.
 | `422 TOOL_DISPATCH_FAILED`                       | A guardrail refused it, or asks for an approval: a screen's call never waits for one |
 | `409 OAUTH_CONNECTION_REQUIRED`                  | The person has not connected the service the tool uses             |
 | `402 ACTOR_SPEND_UNPAYABLE`, `402 SPEND_UNPAYABLE` | The credits ran out                                             |
-| `403 PLAN_LIMIT_REACHED`, `409 PROJECT_PAUSED`, `429` | The project's plan, state or limits refuse it                |
+| `403 PLAN_LIMIT_REACHED`, `409 PROJECT_PAUSED`, `429` | The project's plan, state or limits, or the person's quota, refuse it |
 | `502 TOOL_HTTP_ERROR`, `502 MCP_TOOL_ERROR`, `502 TOOL_UNREACHABLE` | The tool's target failed; what it said stays on the server |
 | `502 TOOL_RESPONSE_TOO_LARGE`                    | The output passes 1 MiB                                           |
 | `502 TOOL_UNAVAILABLE`                           | Any other refusal, such as a key without the permission; logged   |
