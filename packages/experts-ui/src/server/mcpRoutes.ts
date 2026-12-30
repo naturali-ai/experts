@@ -2,7 +2,6 @@ import type { McpClientView, McpConsentView, McpToolView, McpView } from '../sha
 import type { Consent } from './consent.js';
 import { errorResponse, json } from './errors.js';
 import type { ExpertIds, GrantRead, McpServerRead, Naturali } from './naturali.js';
-import { OWNER_TAG } from './profiles.js';
 import type { Outcome, Refusal } from './sdk.js';
 import { resolveSessionActor } from './sessionActor.js';
 
@@ -63,7 +62,6 @@ export const createMcpRoutes = (args: {
   withActor: (request: Request, run: (actor: Actor) => Promise<Response>) => Promise<Response>;
   /** `null` when the app has not turned profiles on. */
   profileTokens: TokensFor | null;
-  personToken: (actor: Actor) => Promise<Outcome<string>>;
   /** How many profiles one approval may name. */
   profilesMax: number;
   readJson: (request: Request) => Promise<Record<string, unknown> | Response>;
@@ -83,10 +81,6 @@ export const createMcpRoutes = (args: {
   /** What the server serves beside the session operations the Expert names. */
   const toolsOf = (server: McpServerRead, actions: string[]): McpToolView[] =>
     server.tools.filter((tool) => !actions.includes(tool.name));
-
-  /** Whether a client can follow the profiles the person owns: the server reads their tag. */
-  const followsProfiles = (server: McpServerRead): boolean =>
-    args.profileTokens !== null && server.ownerTag === OWNER_TAG;
 
   /** The active profile's clients, and the person's connected to every profile. */
   const readGrants = async (
@@ -193,31 +187,18 @@ export const createMcpRoutes = (args: {
         message: `Name 1 to ${args.profilesMax} profiles in \`profile_ids\`.`,
       });
     }
-    const all = body.all_profiles;
-    if (
-      (all !== undefined && typeof all !== 'boolean') ||
-      (all && (profileIds || !args.profileTokens))
-    ) {
+    // Never offered: see `all_profiles` on the consent.
+    if (body.all_profiles !== undefined && body.all_profiles !== false) {
       return errorResponse({
         status: 400,
         code: 'VALIDATION_FAILED',
-        message: 'Send `all_profiles`, a boolean, or `profile_ids`, with profiles on.',
+        message: 'Name the profiles in `profile_ids`; `all_profiles` is not offered.',
       });
     }
     return args.withActor(request, async (actor) => {
       const ids = await args.expert();
       if (!ids) return unavailable();
       if (!ids.mcp) return consentNotFound();
-      if (all) {
-        const token = await args.personToken(actor);
-        if (!token.ok) return logged(token.refusal, 'the person’s token could not be created');
-        return answered(
-          await args.consent.approve(token.value, ids.mcp.serverId, params.requestId ?? '', {
-            allActors: true,
-          }),
-          'approve',
-        );
-      }
       let actorTokens: string[] | undefined;
       if (profileIds && args.profileTokens) {
         const tokens = await args.profileTokens({ actor, ids: profileIds });
@@ -264,7 +245,8 @@ export const createMcpRoutes = (args: {
         redirect_host: hostOf(found.value.redirectUri),
         actions: ids.mcp.actions,
         tools: toolsOf(server.value, ids.mcp.actions),
-        all_profiles: followsProfiles(server.value),
+        // A server's `auth.owner_tag` reads a tag, and a profile's owner is no tag.
+        all_profiles: false,
         expires_at: found.value.expiresAt,
       };
       return json({ status: 200, body: { consent } });

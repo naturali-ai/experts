@@ -17,11 +17,6 @@ export type ProfileCreatedEvent = { actorId: string; personActorId: string };
 type Serve = (request: Request, params: Record<string, string>) => Promise<Response>;
 type Actor = { actorId: string; accessToken: string; personActorId: string };
 
-/**
- * The tag naming the person who owns a profile actor. Only the project key
- * writes it; the Expert's actor policy must not let an actor token write tags.
- */
-export const OWNER_TAG = 'owner_actor_id';
 const DEFAULT_MAX = 10;
 const NAME_MAX = 80;
 // Past this many pages of owned actors the list is cut.
@@ -58,7 +53,7 @@ export const validateProfiles = (config: ProfilesConfig | undefined): number | n
 
 /**
  * One signed-in person (their own actor P) owns more actors of the project,
- * each tagged `owner_actor_id: P`, and works as one at a time: the session's
+ * each with `owner_actor_id: P`, and works as one at a time: the session's
  * active profile. Ownership is re-read on every select; the handler mints
  * the profile's actor token with the project key.
  */
@@ -80,32 +75,27 @@ export const createProfiles = (args: {
   const { naturali } = args;
   const accountProviders = new Set(args.accountProviders);
 
-  /** The actors tagged with any of `ids`, the ids `resolveSessionActor` answers for the person. */
-  const owned = async (ids: string[]): Promise<Outcome<ActorRead[]>> => {
-    const actors = new Map<string, ActorRead>();
-    for (const id of ids) {
-      let cursor: string | null = null;
-      for (let page = 0; page < OWNED_PAGES_MAX; page += 1) {
-        const read = await naturali.listActorsByTag({ key: OWNER_TAG, value: id, cursor });
-        if (!read.ok) return read;
-        // The filter is naturali's; the tag is checked again here.
-        for (const actor of read.value.actors) {
-          if (ids.includes(actor.tags[OWNER_TAG] ?? '')) actors.set(actor.id, actor);
-        }
-        cursor = read.value.nextCursor;
-        if (!cursor) break;
-      }
+  /** The actors the person owns, `person` as `resolveSessionActor` answers it. */
+  const owned = async (person: { actor: ActorRead; ids: string[] }): Promise<Outcome<ActorRead[]>> => {
+    const actors: ActorRead[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < OWNED_PAGES_MAX; page += 1) {
+      const read = await naturali.listOwnedActors({ ownerActorId: person.actor.id, cursor });
+      if (!read.ok) return read;
+      // The filter is naturali's; the owner is checked again here.
+      actors.push(...read.value.actors.filter((actor) => person.ids.includes(actor.ownerActorId ?? '')));
+      cursor = read.value.nextCursor;
+      if (!cursor) break;
     }
-    const sorted = [...actors.values()];
-    sorted.sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''));
-    return { ok: true, value: sorted };
+    actors.sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''));
+    return { ok: true, value: actors };
   };
 
   type Owned = { actor: ActorRead; primary: boolean };
 
   /**
    * The actor when the person owns it, `null` when not; a refusal otherwise.
-   * The person is read only when neither the actor nor its tag is their id.
+   * The person is read only when neither the actor nor its owner is their id.
    */
   const ownedActor = async (personActorId: string, actorId: string): Promise<Outcome<Owned | null>> => {
     const read = await naturali.getActor(actorId);
@@ -114,12 +104,12 @@ export const createProfiles = (args: {
     if (actorId === personActorId || actor.id === personActorId) {
       return { ok: true, value: { actor, primary: true } };
     }
-    const tag = actor.tags[OWNER_TAG];
-    if (tag === personActorId) return { ok: true, value: { actor, primary: false } };
+    const owner = actor.ownerActorId;
+    if (owner === personActorId) return { ok: true, value: { actor, primary: false } };
     const person = await resolveSessionActor(naturali, personActorId);
     if (!person.ok) return person;
     const primary = person.value.ids.includes(actor.id);
-    const mine = primary || person.value.ids.includes(tag ?? '');
+    const mine = primary || person.value.ids.includes(owner ?? '');
     return { ok: true, value: mine ? { actor, primary } : null };
   };
 
@@ -141,7 +131,7 @@ export const createProfiles = (args: {
       const person = await resolveSessionActor(naturali, actor.personActorId);
       if (!person.ok) return logged(person.refusal, 'the person’s actor could not be read');
       const { ids } = person.value;
-      const others = await owned(ids);
+      const others = await owned(person.value);
       if (!others.ok) return logged(others.refusal, 'the profiles could not be listed');
       const body: ProfilesView = {
         profiles: [person.value.actor, ...others.value].map((item) => view(item, ids.includes(item.id))),
@@ -173,9 +163,9 @@ export const createProfiles = (args: {
     return args.withActor(request, async (actor) => {
       const person = await resolveSessionActor(naturali, actor.personActorId);
       if (!person.ok) return logged(person.refusal, 'the person’s actor could not be read');
-      // Tagged with the id naturali answers: a joined actor's id stops signing anyone in.
+      // Owned by the id naturali answers: a joined actor's id stops signing anyone in.
       const owner = person.value.actor.id;
-      const others = await owned(person.value.ids);
+      const others = await owned(person.value);
       if (!others.ok) return logged(others.refusal, 'the profiles could not be listed');
       if (1 + others.value.length >= (args.max ?? DEFAULT_MAX)) {
         return errorResponse({
@@ -194,13 +184,10 @@ export const createProfiles = (args: {
           );
         }
       };
-      const tagged = await naturali.mergeActorTags({
-        actorId: created.value.id,
-        tags: { [OWNER_TAG]: owner },
-      });
-      if (!tagged.ok) {
+      const claimed = await naturali.setActorOwner({ actorId: created.value.id, ownerActorId: owner });
+      if (!claimed.ok) {
         await discard();
-        return logged(tagged.refusal, 'a profile actor could not be tagged');
+        return logged(claimed.refusal, 'a profile actor’s owner could not be written');
       }
       await args.welcome(created.value.id);
       try {
@@ -213,7 +200,7 @@ export const createProfiles = (args: {
         await discard();
         return unavailable();
       }
-      const profile = view({ ...created.value, tags: { ...created.value.tags, [OWNER_TAG]: owner } }, false);
+      const profile = view({ ...created.value, ownerActorId: owner }, false);
       return json({ status: 201, body: { profile } });
     });
   };
@@ -292,7 +279,7 @@ export const createProfiles = (args: {
       );
       return null;
     }
-    const owner = actor.value.tags[OWNER_TAG];
+    const owner = actor.value.ownerActorId;
     if (!owner || owner === tokens.actorId) return { person: tokens, profile: null };
     const person = await args.mint({ actorId: owner });
     if (!person.ok) {
@@ -340,19 +327,12 @@ export const createProfiles = (args: {
     return { ok: true, value: tokens };
   };
 
-  /** The person's own actor token, whichever profile is active. */
-  const personToken = async (actor: Actor): Promise<Outcome<string>> => {
-    if (actor.actorId === actor.personActorId) return { ok: true, value: actor.accessToken };
-    const minted = await args.mint({ actorId: actor.personActorId });
-    return minted.ok ? { ok: true, value: minted.value.accessToken } : minted;
-  };
-
   /** The profile actors the person owns, without their own; `[]` when profiles are off. */
   const ownedIds = async (personActorId: string): Promise<Outcome<string[]>> => {
     if (args.max === null) return { ok: true, value: [] };
     const person = await resolveSessionActor(naturali, personActorId);
     if (!person.ok) return person;
-    const read = await owned(person.value.ids);
+    const read = await owned(person.value);
     return read.ok ? { ok: true, value: read.value.map((actor) => actor.id) } : read;
   };
 
@@ -360,7 +340,6 @@ export const createProfiles = (args: {
     land,
     ownedIds,
     tokensFor: args.max === null ? null : tokensFor,
-    personToken,
     routes: (args.max === null
       ? {}
       : {

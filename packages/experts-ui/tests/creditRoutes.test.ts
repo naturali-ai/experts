@@ -42,11 +42,12 @@ const tokens = (actorId: string) => ({
   expires_in: 600,
 });
 
-const actor = (id: string, tags: Record<string, string> = {}) => ({
+const actor = (id: string, owner: string | null = null) => ({
   id,
   name: id,
   identities: [],
-  tags,
+  tags: {},
+  owner_actor_id: owner,
   created_at: '2026-12-01T00:00:00.000Z',
 });
 
@@ -72,7 +73,7 @@ beforeEach(() => {
     'GET /experts/exp_coach': expert(LEDGER_ID),
     'POST /actor-auth/code/verify': () => reply(201, { ...tokens(ANA), created: true }),
     [`GET /actors/${ANA}`]: () => reply(200, actor(ANA)),
-    [`GET /actors/${BRAND}`]: () => reply(200, actor(BRAND, { owner_actor_id: ANA })),
+    [`GET /actors/${BRAND}`]: () => reply(200, actor(BRAND, ANA)),
     'POST /actor-tokens': (call) =>
       reply(201, tokens((call.body as { actor_id: string }).actor_id)),
   };
@@ -583,7 +584,7 @@ describe('welcome credits', () => {
 
     naturali['GET /actors'] = () => page([]);
     naturali['POST /actors'] = () => reply(201, actor(BRAND));
-    naturali[`PATCH /actors/${BRAND}/tags`] = () => reply(200, {});
+    naturali[`PATCH /actors/${BRAND}`] = () => reply(200, actor(BRAND, ANA));
     const created = await handler.handler(post('profiles', { name: 'Brand' }, cookie));
     expect(created.status).toBe(201);
     expect(grants()).toEqual([ANA_GRANT, BRAND_GRANT]);

@@ -809,7 +809,6 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       expert,
       withActor: withOwnActor,
       profileTokens: profiles.tokensFor,
-      personToken: profiles.personToken,
       profilesMax: profilesMax ?? 1,
       readJson,
     }),
