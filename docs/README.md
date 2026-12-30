@@ -46,7 +46,7 @@ the handler and renders `<ExpertsApp/>`.
 - [Tools from a screen](guides/tools.md): the naturali tools the app's screens
   call as the signed-in person.
 - [Approvals](guides/approvals.md): how each person lets the Expert change
-  things for them, by a "yes", by a click or not at all.
+  things for them, by a click or not at all.
 - [Profiles](guides/profiles.md): one person working as one of several
   actors, such as one per brand.
 - [Groups](guides/groups.md): the people who use the Expert together, their

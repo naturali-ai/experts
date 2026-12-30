@@ -123,12 +123,9 @@ export const ApprovalCard = (props: ApprovalCardProps) => {
           </div>
           <p className="experts-approval__hint">
             {approval.can_approve
-              ? [
-                  approval.accepts_reply ? text.replyHint : null,
-                  approval.expires_at ? text.expiresAt(approval.expires_at) : null,
-                ]
-                  .filter(Boolean)
-                  .join(' ')
+              ? approval.expires_at
+                ? text.expiresAt(approval.expires_at)
+                : null
               : text.readOnly}
           </p>
         </>

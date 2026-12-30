@@ -76,8 +76,6 @@ export const Chat = (props: ChatProps) => {
       : { basePath: props.basePath, fetch: props.fetch },
   );
   const waiting = useApprovalsOf(experts);
-  // The request a "yes" answers: only one the person has in front of them.
-  const invited = waiting.approvals.find((item) => item.accepts_reply)?.id;
   const { text, errors } = useChatText(props.messages, props.errorMessages);
   const [draft, setDraft] = useState('');
   // Which message renders each inline view: the first that cites it.
@@ -94,9 +92,9 @@ export const Chat = (props: ChatProps) => {
   const fresh = chat.status === 'ready' && !chat.sessionId && !chat.pending;
   const { send: sendMessage } = chat;
   const send = useCallback(
-    async (message: string, approvalId?: string) => {
+    async (message: string) => {
       follow();
-      return sendMessage(message, { approvalId });
+      return sendMessage(message);
     },
     [follow, sendMessage],
   );
@@ -169,7 +167,7 @@ export const Chat = (props: ChatProps) => {
     const draftMessage = draft;
     if (!draftMessage.trim() || chat.pending) return;
     setDraft('');
-    if (!(await send(draftMessage, invited))) setDraft((current) => current || draftMessage);
+    if (!(await send(draftMessage))) setDraft((current) => current || draftMessage);
   };
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {

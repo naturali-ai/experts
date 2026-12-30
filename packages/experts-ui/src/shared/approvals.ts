@@ -1,8 +1,8 @@
 /** How a person lets the assistant change things. */
-export type ApprovalModeId = 'read' | 'reply' | 'click';
+export type ApprovalModeId = 'read' | 'click';
 
 /** From the loosest to the strictest. */
-export const APPROVAL_MODES: readonly ApprovalModeId[] = ['reply', 'click', 'read'];
+export const APPROVAL_MODES: readonly ApprovalModeId[] = ['click', 'read'];
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'expired' | 'closed';
 
@@ -15,12 +15,8 @@ export type ApprovalView = {
   /** The operation held, such as `update-project`. */
   action: string | null;
   arguments: Record<string, unknown>;
-  /** Whether it always needs a click. */
-  sensitive: boolean;
   /** `false` while the person's mode is `read`: it can only be rejected. */
   can_approve: boolean;
-  /** Whether a "yes" in the chat approves it. */
-  accepts_reply: boolean;
   expires_at: string | null;
 };
 

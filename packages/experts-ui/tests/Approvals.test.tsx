@@ -15,9 +15,7 @@ const approval = (fields: Partial<ApprovalView> = {}): ApprovalView => ({
   description: null,
   action: 'update-project',
   arguments: { name: 'Blue' },
-  sensitive: false,
   can_approve: true,
-  accepts_reply: false,
   expires_at: '2026-12-30T10:00:00.000Z',
   ...fields,
 });
@@ -27,7 +25,7 @@ const refused = (status: number, code: string) => ({
   status,
   body: { error: { code, message: code } },
 });
-const modes = (mode: string, offered = ['read', 'reply', 'click']) => ({
+const modes = (mode: string, offered = ['read', 'click']) => ({
   status: 200,
   body: { mode, modes: offered },
 });
@@ -100,7 +98,6 @@ describe('a request in the chat', () => {
     const card = await screen.findByRole('region', { name: 'Your assistant wants to' });
     expect(within(card).getByText('update-project')).toBeTruthy();
     expect(within(card).getByText('Blue')).toBeTruthy();
-    expect(within(card).queryByText(/reply “yes”/)).toBeNull();
     await user.click(within(card).getByRole('button', { name: 'Approve' }));
 
     expect(await screen.findByText('Renamed.')).toBeTruthy();
@@ -126,35 +123,7 @@ describe('a request in the chat', () => {
     expect(sent('approvals/dec_1/answer')).toEqual([{ decision: 'reject' }]);
   });
 
-  it('names the request a yes answers, and waits for the outcome', async () => {
-    const user = userEvent.setup();
-    routes[`GET ${MESSAGES}`] = [
-      history(['assistant', 'It waits for you.']),
-      history(['assistant', 'It waits for you.'], ['user', 'yes']),
-      history(['assistant', 'It waits for you.'], ['user', 'yes']),
-      history(['assistant', 'It waits for you.'], ['user', 'yes'], ['assistant', 'Renamed.']),
-    ];
-    routes['GET approvals'] = [list(approval({ accepts_reply: true })), list(), list()];
-    routes[`POST ${MESSAGES}`] = [
-      {
-        status: 200,
-        stream:
-          'event: approved\ndata: {"approval_id":"dec_1"}\n\nevent: done\ndata: {"status":"completed"}\n\n',
-      },
-    ];
-    render(<ExpertsApp />);
-
-    expect(await screen.findByText(/reply “yes” in the chat/)).toBeTruthy();
-    await user.type(screen.getByLabelText('Message'), 'yes{Enter}');
-    expect(await screen.findByText('Approved. Waiting for the result…')).toBeTruthy();
-    expect(await screen.findByText('Renamed.', {}, { timeout: 3000 })).toBeTruthy();
-    expect(screen.queryByText('Approved. Waiting for the result…')).toBeNull();
-    expect(sent(MESSAGES)).toEqual([
-      expect.objectContaining({ message: 'yes', approval_id: 'dec_1' }),
-    ]);
-  });
-
-  it('sends no request id when a yes is not invited', async () => {
+  it('answers no request with a yes in the chat', async () => {
     const user = userEvent.setup();
     routes[`GET ${MESSAGES}`] = [history(['assistant', 'Hi']), history(['assistant', 'Hi'])];
     routes['GET approvals'] = [list(approval()), list(approval())];
@@ -165,7 +134,7 @@ describe('a request in the chat', () => {
     await screen.findByRole('button', { name: 'Approve' });
     await user.type(screen.getByLabelText('Message'), 'yes{Enter}');
     await waitFor(() => expect(sent(MESSAGES)).toHaveLength(1));
-    expect(sent(MESSAGES)[0]).not.toHaveProperty('approval_id');
+    expect(sent('approvals/dec_1/answer')).toEqual([]);
   });
 
   it('shows how a request stands when it was answered elsewhere', async () => {
@@ -266,7 +235,7 @@ describe('the approvals page', () => {
       { status: 200, body: { actor: { id: 'actor_ana', email: 'ana@example.com' } } },
     ];
     routes['GET approvals'] = [list()];
-    routes['GET approvals/mode'] = [modes('read', ['reply']), modes('read', ['reply'])];
+    routes['GET approvals/mode'] = [modes('read', ['click']), modes('read', ['click'])];
     render(<ExpertsApp />);
     expect(await screen.findByText(/no longer offered/)).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>('radio').checked).toBe(false);

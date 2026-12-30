@@ -34,7 +34,7 @@ import {
 } from './oauthSignIn.js';
 import type { Refusal } from './sdk.js';
 import { createSessionStore, SessionUnavailableError, type SessionResult } from './session.js';
-import { approvedTurn, eventStream, relayTurn, type ChatStreamEvent } from './stream.js';
+import { eventStream, relayTurn, type ChatStreamEvent } from './stream.js';
 import type { ApprovalModeId } from '../shared/approvals.js';
 import {
   createProfiles,
@@ -150,7 +150,7 @@ export type ExpertsConfig = {
   onGroupMemberAdded?: (event: GroupMemberAddedEvent) => Promise<void>;
   /**
    * Lets each person choose how the Expert asks before it changes something:
-   * never, by a "yes" in the chat or by a click. A guardrail of the project
+   * never, or by a click. A guardrail of the project
    * holds the actions. Default: off.
    */
   approvals?: ApprovalsConfig;
@@ -718,23 +718,11 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
         if (key instanceof Response) return key;
         const turnKey = readKey(body, 'turn_idempotency_key');
         if (turnKey instanceof Response) return turnKey;
-        const approvalId = body.approval_id;
-        if (approvalId !== undefined && !(typeof approvalId === 'string' && ROUTE_ID.test(approvalId))) {
-          return invalid('`approval_id` is not valid.');
-        }
         return withChat(request, async (chat, actor) => {
           const session = await chatSession(chat, actor, params.sessionId ?? '');
           if (session instanceof Response) return session;
-          const yes =
-            approvals && approvalId ? await approvals.readReply(actor, approvalId, message) : null;
           const added = await chat.addMessage(actor, session.id, { text: message, key });
           if (!added.ok) return relayChat(added.refusal);
-          if (approvals && approvalId && yes) {
-            const outcome = yes === 'approves' ? await approvals.approve(actor, approvalId) : yes;
-            if (outcome instanceof Response) return outcome;
-            // naturali runs the action and continues the conversation by itself.
-            if (outcome === 'approved') return streamed(approvedTurn(approvalId));
-          }
           const turn = await chat.generate(actor, session.id, turnKey ?? key);
           if (!turn.ok) return relayChat(turn.refusal);
           return streamed(relayTurn(turn.value));

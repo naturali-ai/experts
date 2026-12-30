@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createExpertsHandler, type ApprovalsConfig } from '../src/server/index.js';
-import { isYes } from '../src/server/isYes.js';
 
 const PROJECT_ID = 'proj_test';
 const NATURALI = `https://api.naturali.ai/v1/projects/${PROJECT_ID}`;
@@ -61,13 +60,12 @@ afterEach(() => {
 });
 
 const approvals = (own: Partial<ApprovalsConfig> = {}): ApprovalsConfig => ({
-  modes: ['read', 'reply', 'click'],
+  modes: ['read', 'click'],
   policyId: 'pol_approvals',
   getMode: async () => chosen,
   setMode: async ({ mode }) => {
     chosen = mode;
   },
-  isSensitive: ({ action }) => action.startsWith('delete'),
   ...own,
 });
 
@@ -120,8 +118,9 @@ describe('the approvals option', () => {
     expect(() => create({ modes: [] })).toThrow(/modes/);
     expect(() => create({ modes: ['read', 'read'] })).toThrow(/repeats/);
     expect(() => create({ policyId: '' })).toThrow(/policyId/);
-    expect(() => create({ modes: ['read', 'reply'] })).toThrow(/default/);
-    expect(() => create({ modes: ['read', 'reply'], default: 'reply' })).not.toThrow();
+    expect(() => create({ modes: ['read', 'yes' as 'click'] })).toThrow(/modes/);
+    expect(() => create({ modes: ['read'] })).toThrow(/default/);
+    expect(() => create({ modes: ['read'], default: 'read' })).not.toThrow();
   });
 
   it('grants a person’s token the approvals policy beside the Expert’s', async () => {
@@ -142,20 +141,17 @@ describe('the approvals option', () => {
 
 describe('the mode in force', () => {
   it.each([
-    [null, ['read', 'reply', 'click'], 'click'],
-    ['read', ['read', 'reply', 'click'], 'read'],
-    ['reply', ['read', 'reply', 'click'], 'reply'],
-    ['reply', ['read', 'click'], 'click'],
-    ['click', ['read', 'reply'], 'read'],
-    ['read', ['reply', 'click'], 'read'],
-    ['click', ['reply'], 'read'],
-    ['anything', ['reply', 'click'], 'read'],
+    [null, ['read', 'click'], 'click'],
+    ['read', ['read', 'click'], 'read'],
+    ['click', ['read', 'click'], 'click'],
+    ['click', ['read'], 'read'],
+    ['read', ['click'], 'read'],
+    ['anything', ['read', 'click'], 'read'],
   ] as const)('is, for %s among %j, %s', async (stored, modes, mode) => {
     chosen = stored;
-    const fallback = modes.find((item) => item !== 'read') ?? 'read';
     const { experts, cookie } = await signedIn({
       modes: [...modes],
-      default: (modes as readonly string[]).includes('click') ? 'click' : fallback,
+      default: (modes as readonly string[]).includes('click') ? 'click' : 'read',
     });
     const response = await experts.handler(request('approvals/mode', cookie));
     expect(await response.json()).toEqual({ mode, modes });
@@ -188,7 +184,7 @@ describe('the mode in force', () => {
     expect(await saved.json()).toEqual({ mode: 'read', modes: ['read', 'click'] });
     expect(getMode).toHaveBeenCalledWith({ actorId: 'actor_ana' });
     expect(setMode).toHaveBeenCalledWith({ actorId: 'actor_ana', mode: 'read' });
-    const loose = await experts.handler(request('approvals/mode', cookie, { mode: 'reply' }));
+    const loose = await experts.handler(request('approvals/mode', cookie, { mode: 'yes' }));
     expect(loose.status).toBe(400);
     expect(setMode).toHaveBeenCalledTimes(1);
     expect((await experts.handler(request('approvals/mode', ''))).status).toBe(401);
@@ -207,7 +203,7 @@ describe('the mode in force', () => {
 
 describe('the requests', () => {
   it('lists the held tool calls that wait, with the person’s token', async () => {
-    chosen = 'reply';
+    chosen = 'click';
     const { experts, cookie } = await signedIn({
       describe: ({ arguments: args }) => `Rename the project to ${String(args.name)}`,
     });
@@ -227,9 +223,7 @@ describe('the requests', () => {
           description: 'Rename the project to Blue',
           action: 'update-project',
           arguments: { name: 'Blue' },
-          sensitive: false,
           can_approve: true,
-          accepts_reply: true,
           expires_at: expect.any(String) as unknown,
         },
       ],
@@ -239,37 +233,17 @@ describe('the requests', () => {
     expect(calls[0]?.url).toContain('source_type=generation');
   });
 
-  it('invites a yes only to a lone, not sensitive request in mode reply', async () => {
-    const { experts, cookie } = await signedIn();
-    const invited = async (mode: string, ...items: unknown[]) => {
-      chosen = mode;
-      replies.push(page(...items));
-      const response = await experts.handler(request('approvals', cookie));
-      const body = (await response.json()) as { approvals: { accepts_reply: boolean }[] };
-      return body.approvals.map((item) => item.accepts_reply);
-    };
-    const sensitive = decision({ proposed_action: { action: 'delete-project', arguments: {} } });
-    const unnamed = decision({ proposed_action: { arguments: {} } });
-    expect(await invited('reply', decision())).toEqual([true]);
-    expect(await invited('click', decision())).toEqual([false]);
-    expect(await invited('reply', sensitive)).toEqual([false]);
-    expect(await invited('reply', unnamed)).toEqual([false]);
-    expect(await invited('reply', decision(), decision({ id: 'dec_2' }))).toEqual([false, false]);
-  });
-
-  it('takes every action as sensitive without isSensitive, or when it throws', async () => {
-    chosen = 'reply';
-    const failing = () => {
-      throw new Error('broken');
-    };
-    for (const isSensitive of [undefined, failing]) {
-      const { experts, cookie } = await signedIn({ isSensitive, describe: failing });
-      replies.push(page(decision()));
-      const response = await experts.handler(request('approvals', cookie));
-      expect(await response.json()).toMatchObject({
-        approvals: [{ sensitive: true, accepts_reply: false, description: null }],
-      });
-    }
+  it('shows the operation when `describe` throws', async () => {
+    const { experts, cookie } = await signedIn({
+      describe: () => {
+        throw new Error('broken');
+      },
+    });
+    replies.push(page(decision()));
+    const response = await experts.handler(request('approvals', cookie));
+    expect(await response.json()).toMatchObject({
+      approvals: [{ description: null, action: 'update-project' }],
+    });
   });
 
   it('shows one request, and 404 for another person’s or another kind of decision', async () => {
@@ -356,119 +330,20 @@ describe('the requests', () => {
   });
 });
 
-describe('a yes in the chat', () => {
-  it.each(['yes', 'Yes!', ' SIM. ', 'sim, pode fazer', 'pode', 'Go ahead', 'aprovo'])(
-    'takes "%s" as a yes',
-    (message) => expect(isYes(message)).toBe(true),
-  );
-  it.each(['yes, but rename it', 'sim, mas muda o nome', 'yes?', 'no', 'não', 'ok then what', 'nao pode', ''])(
-    'takes "%s" as an ordinary message',
-    (message) => expect(isYes(message)).toBe(false),
-  );
-
-  const session = { id: 'sess_1', agent_id: 'agent_1', status: 'open' };
-  const turn = () =>
+it('takes a yes in the chat as an ordinary message', async () => {
+  const { experts, cookie } = await signedIn();
+  replies.push(
+    reply(200, { id: 'sess_1', agent_id: 'agent_1', status: 'open' }),
+    reply(201, {}),
     new Response('data: {"choices":[{"delta":{"content":"Hello"}}]}\n\ndata: [DONE]\n\n', {
       status: 200,
       headers: { 'Content-Type': 'text/event-stream' },
-    });
-  const say = async (
-    signed: Awaited<ReturnType<typeof signedIn>>,
-    message: string,
-    approvalId: string | undefined,
-  ) => {
-    const response = await signed.experts.handler(
-      request('chat/sessions/sess_1/messages', signed.cookie, {
-        message,
-        ...(approvalId ? { approval_id: approvalId } : {}),
-      }),
-    );
-    return { response, text: await response.text() };
-  };
-  const generated = () => calls.some((call) => call.url.endsWith('/generate'));
-
-  it('stores the message, approves the request and starts no turn of its own', async () => {
-    chosen = 'reply';
-    const signed = await signedIn();
-    replies.push(reply(200, session), page(decision()), reply(201, {}), reply(200, settled(true)));
-    const { response, text } = await say(signed, 'Sim!', 'dec_1');
-    expect(response.status).toBe(200);
-    expect(text).toBe(
-      'event: approved\ndata: {"approval_id":"dec_1"}\n\nevent: done\ndata: {"status":"completed"}\n\n',
-    );
-    expect(answers()).toHaveLength(1);
-    expect(calls.at(-2)?.body).toEqual({ message: 'Sim!' });
-    expect(generated()).toBe(false);
-  });
-
-  it('answers the same when the yes is sent again', async () => {
-    chosen = 'reply';
-    const signed = await signedIn();
-    replies.push(reply(200, session), page(), reply(200, settled(true)), reply(200, {}));
-    const { text } = await say(signed, 'yes', 'dec_1');
-    expect(text).toContain('event: approved');
-    expect(answers()).toHaveLength(0);
-    expect(generated()).toBe(false);
-  });
-
-  it.each([
-    ['another message', 'reply', 'yes, but rename it', 'dec_1', null],
-    ['a yes to no request', 'reply', 'yes', undefined, null],
-    ['mode click', 'click', 'yes', 'dec_1', null],
-    ['mode read', 'read', 'yes', 'dec_1', null],
-    ['two requests', 'reply', 'yes', 'dec_1', [decision(), decision({ id: 'dec_2' })]],
-    [
-      'a sensitive request',
-      'reply',
-      'yes',
-      'dec_1',
-      [decision({ proposed_action: { action: 'delete-project' } })],
-    ],
-  ])('is an ordinary message with %s', async (_, mode, message, approvalId, pending) => {
-    chosen = mode;
-    const signed = await signedIn();
-    replies.push(
-      reply(200, session),
-      ...(pending ? [page(...pending)] : []),
-      reply(201, {}),
-      turn(),
-    );
-    const { text } = await say(signed, message, approvalId);
-    expect(text).toContain('Hello');
-    expect(answers()).toHaveLength(0);
-    expect(replies).toHaveLength(0);
-  });
-
-  it('is an ordinary message once another request took the place of the one shown', async () => {
-    chosen = 'reply';
-    const signed = await signedIn();
-    replies.push(
-      reply(200, session),
-      page(decision({ id: 'dec_2' })),
-      reply(200, decision({ status: 'expired' })),
-      reply(201, {}),
-      turn(),
-    );
-    const { text } = await say(signed, 'yes', 'dec_1');
-    expect(text).toContain('Hello');
-    expect(answers()).toHaveLength(0);
-  });
-
-  it('goes on to the assistant when the request closed meanwhile, and fails when nobody knows', async () => {
-    chosen = 'reply';
-    const signed = await signedIn();
-    replies.push(
-      reply(200, session),
-      page(decision()),
-      reply(201, {}),
-      refusal(409, 'DECISION_NOT_PENDING'),
-      turn(),
-    );
-    expect((await say(signed, 'yes', 'dec_1')).text).toContain('Hello');
-    calls.length = 0;
-    replies.push(reply(200, session), page(decision()), reply(201, {}), refusal(500, 'INTERNAL_ERROR'));
-    const failed = await say(signed, 'yes', 'dec_1');
-    expect(failed.response.status).toBe(500);
-    expect(generated()).toBe(false);
-  });
+    }),
+  );
+  const response = await experts.handler(
+    request('chat/sessions/sess_1/messages', cookie, { message: 'yes', approval_id: 'dec_1' }),
+  );
+  expect(await response.text()).toContain('Hello');
+  expect(answers()).toHaveLength(0);
+  expect(replies).toHaveLength(0);
 });

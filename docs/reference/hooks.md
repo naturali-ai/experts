@@ -86,7 +86,7 @@ refused, or when the chat stops waiting for its answer.
 | ------------------------------------ | ------------------------------------------------- |
 | `status`, `sessionId`, `messages`    | The conversation                                  |
 | `reply`                              | The answer streaming in, `null` when no turn runs |
-| `send(message, options?)`, `newConversation()` | `options.approvalId` is the request the message may approve with a "yes" ([Approvals](../guides/approvals.md)) |
+| `send(message)`, `newConversation()` | Sends a message; opens a new conversation         |
 | `follow(options?)`, `awaiting`       | Watches for an answer no message asks for, such as the outcome of an action just approved, for about two minutes; `awaiting` is `true` meanwhile with `{ expected: true }` |
 | `pending`, `error`                   |                                                   |
 

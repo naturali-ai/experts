@@ -48,7 +48,7 @@ Each called as the signed-in person.
 | `GET /chat/sessions`                | Their open sessions, newest first: `{ sessions, next_cursor }`; `?cursor=` for the next page |
 | `POST /chat/sessions`               | Opens a session, from an optional `{ name, idempotency_key }`: `{ session }`             |
 | `GET /chat/sessions/{id}/messages`  | The history: `{ messages: [{ id, role, content, citations? }], generating }` |
-| `POST /chat/sessions/{id}/messages` | Posts `{ message, idempotency_key?, turn_idempotency_key?, approval_id? }` and streams the answer (`text/event-stream`) |
+| `POST /chat/sessions/{id}/messages` | Posts `{ message, idempotency_key?, turn_idempotency_key? }` and streams the answer (`text/event-stream`) |
 | `GET /chat/sessions/{id}/case`      | The case the Expert is working on: `{ case: { playbook_id, case_id } }`, or `null`  |
 | `GET /chat/sessions/{id}/cases`     | The cases changed since the conversation started, and the current one: `{ cases }`  |
 
@@ -75,12 +75,6 @@ A turn goes on when its stream is cut. `generating` says one is running: it
 turns `false` once the answer is stored in `messages`, or the turn ended without
 one. Cut from naturali, the stream ends with `error` `STREAM_INTERRUPTED`, or
 with `done` and `status: "running"`.
-
-With [`approvals`](#approvals), `approval_id` names the request the page invited
-a "yes" to. When the message approves it, the stream is `approved`
-(`{ approval_id }`) then `done`: the message is stored, no turn starts for it,
-and the outcome comes in a turn naturali starts. Otherwise it is an ordinary
-message.
 
 The case is the session's `playbook_case_id`.
 
@@ -225,10 +219,9 @@ called as the signed-in person.
 | `GET /approvals/mode`          | `{ mode, modes }`: the mode in force and the ones allowed                              |
 | `POST /approvals/mode`         | `{ mode }`: chooses one of `modes`, and answers as the `GET`                           |
 
-An approval is `{ id, status, description, action, arguments, sensitive,
-can_approve, accepts_reply, expires_at }`. `status` is `pending`, `approved`,
-`rejected`, `expired` or `closed`; `can_approve` is `false` in mode `read`;
-`accepts_reply` says a "yes" in the chat approves it.
+An approval is `{ id, status, description, action, arguments, can_approve,
+expires_at }`. `status` is `pending`, `approved`,
+`rejected`, `expired` or `closed`; `can_approve` is `false` in mode `read`.
 
 | Error                           | When                                                                   |
 | ------------------------------- | ---------------------------------------------------------------------- |

@@ -517,8 +517,6 @@ export type ApprovalsMessages = {
   answering: string;
   reasonLabel: string;
   cancel: string;
-  /** While a "yes" in the chat approves the request. */
-  replyHint: string;
   expiresAt: (iso: string) => string;
   /** In mode `read`, on a request left open. */
   readOnly: string;
