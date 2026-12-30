@@ -76,12 +76,6 @@ turns `false` once the answer is stored in `messages`, or the turn ended without
 one. Cut from naturali, the stream ends with `error` `STREAM_INTERRUPTED`, or
 with `done` and `status: "running"`.
 
-With [`approvals`](#approvals), `approval_id` names the request the page invited
-a "yes" to. When the message approves it, the stream is `approved`
-(`{ approval_id }`) then `done`: the message is stored, no turn starts for it,
-and the outcome comes in a turn naturali starts. Otherwise it is an ordinary
-message.
-
 The case is the session's `playbook_case_id`.
 
 `citations`, on an answer that quotes its sources, lists
@@ -227,8 +221,7 @@ called as the signed-in person.
 
 An approval is `{ id, status, description, action, arguments, sensitive,
 can_approve, accepts_reply, expires_at }`. `status` is `pending`, `approved`,
-`rejected`, `expired` or `closed`; `can_approve` is `false` in mode `read`;
-`accepts_reply` says a "yes" in the chat approves it.
+`rejected`, `expired` or `closed`; `can_approve` is `false` in mode `read`.
 
 | Error                           | When                                                                   |
 | ------------------------------- | ---------------------------------------------------------------------- |
