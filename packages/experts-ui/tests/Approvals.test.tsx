@@ -149,6 +149,33 @@ describe('a request in the chat', () => {
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   });
 
+  it('says an approval was refused for lack of credit, with where to buy it', async () => {
+    const user = userEvent.setup();
+    routes[`GET ${MESSAGES}`] = [history()];
+    routes['GET approvals'] = [list(approval())];
+    routes['POST approvals/dec_1/answer'] = [refused(402, 'ACTOR_SPEND_UNPAYABLE')];
+    render(<ExpertsApp buyCreditsUrl="https://app.example.com/pay" />);
+    await user.click(await screen.findByRole('button', { name: 'Approve' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('You are out of credits.');
+    expect(within(alert).getByRole('link', { name: 'Buy credits' }).getAttribute('href')).toBe(
+      'https://app.example.com/pay',
+    );
+  });
+
+  it('says an approval was refused by the spending cap', async () => {
+    const user = userEvent.setup();
+    routes[`GET ${MESSAGES}`] = [history()];
+    routes['GET approvals'] = [list(approval())];
+    routes['POST approvals/dec_1/answer'] = [refused(403, 'SPENDING_CAP_REACHED')];
+    routes['GET approvals/dec_1'] = [one()];
+    render(<ExpertsApp buyCreditsUrl="https://app.example.com/pay" />);
+    await user.click(await screen.findByRole('button', { name: 'Approve' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('monthly spending cap');
+    expect(within(alert).queryByRole('link')).toBeNull();
+  });
+
   it('asks a handler without approvals once, and shows nothing', async () => {
     const user = userEvent.setup();
     routes[`GET ${MESSAGES}`] = [history(['assistant', 'Hi']), history(['assistant', 'Hi'])];

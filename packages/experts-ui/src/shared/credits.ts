@@ -44,3 +44,6 @@ export type CreditTransferView = {
 
 /** The refusal of a turn the actor's account cannot pay. */
 export const UNPAYABLE_CODE = 'ACTOR_SPEND_UNPAYABLE';
+
+/** The refusal of a turn once the app's account reached its monthly spending cap. */
+export const SPENDING_CAP_CODE = 'SPENDING_CAP_REACHED';

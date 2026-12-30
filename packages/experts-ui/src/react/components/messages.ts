@@ -534,6 +534,8 @@ export type ApprovalsMessages = {
   /** The person's mode is gone and no stricter one is offered. */
   chooseAgain: string;
   modes: Record<ApprovalModeId, { name: string; about: string }>;
+  /** Beside an approval refused for lack of credits. */
+  buyCredits: string;
   errors: ErrorMessages;
 };
 

@@ -328,6 +328,21 @@ describe('the requests', () => {
     expect(denied.status).toBe(403);
     expect(await denied.json()).toMatchObject({ error: { code: 'APPROVALS_NOT_GRANTED' } });
   });
+
+  it('relays an approval refused for lack of credit or for the spending cap as is', async () => {
+    const { experts, cookie } = await signedIn();
+    for (const [status, code] of [
+      [402, 'ACTOR_SPEND_UNPAYABLE'],
+      [403, 'SPENDING_CAP_REACHED'],
+    ] as const) {
+      replies.push(reply(200, decision()), refusal(status, code));
+      const refused = await experts.handler(
+        request('approvals/dec_1/answer', cookie, { decision: 'approve' }),
+      );
+      expect(refused.status).toBe(status);
+      expect(await refused.json()).toMatchObject({ error: { code } });
+    }
+  });
 });
 
 it('takes a yes in the chat as an ordinary message', async () => {

@@ -412,6 +412,10 @@ export const EN = {
   'experts.approvals.errors.APPROVAL_MODE_UNAVAILABLE': 'Your approval settings could not be read. Try again.',
   'experts.approvals.errors.APPROVALS_NOT_GRANTED': 'Sign out and in again to see and answer requests.',
   'experts.approvals.errors.NETWORK_ERROR': 'Check your connection and try again.',
+  'experts.approvals.buyCredits': 'Buy credits',
+  'experts.approvals.errors.ACTOR_SPEND_UNPAYABLE': 'You are out of credits.',
+  'experts.approvals.errors.SPENDING_CAP_REACHED':
+    'This app reached its monthly spending cap. Try again next month.',
   'experts.approvals.errors.DEFAULT': 'That did not work. Try again.',
 
   'experts.credits.balance': '{amount} credits',

@@ -557,6 +557,7 @@ export const approvalsText = (catalog: Catalog): ApprovalsMessages => {
       closed: t('experts.approvals.statuses.closed'),
     },
     modes: { read: mode('read'), click: mode('click') },
+    buyCredits: t('experts.approvals.buyCredits'),
     errors: errors(catalog, 'approvals'),
   };
 };
