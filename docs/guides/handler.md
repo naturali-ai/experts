@@ -165,7 +165,8 @@ every grant of `approvals.policyId`, which `actor_policy_ids` must allow as well
 
 `POST /account/delete` deletes the signed-in person's account, in order (with
 [profiles](profiles.md), steps 1 and 2 run for each profile, then for the
-person's own actor):
+person's own actor, the one naturali answers: once the session's actor is
+joined into another, the one that stays):
 
 1. `onDeleteAccount({ actorId })`, for what the app keeps for the person
    outside naturali. It runs while the actor still exists; a throw deletes

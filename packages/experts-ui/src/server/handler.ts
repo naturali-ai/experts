@@ -564,14 +564,14 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     }
     const kept = (response: Response) => withCookie(response, session.setCookie);
     // The person's profiles go with them, their own actor last.
-    const owned = await profiles.ownedIds(session.personActorId);
-    if (!owned.ok) {
+    const account = await profiles.accountIds(session.personActorId);
+    if (!account.ok) {
       console.error(
-        `experts-ui: the profiles could not be listed (${owned.refusal.status} ${owned.refusal.code})`,
+        `experts-ui: the profiles could not be listed (${account.refusal.status} ${account.refusal.code})`,
       );
       return kept(deletionUnavailable());
     }
-    for (const actorId of [...owned.value, session.personActorId]) {
+    for (const actorId of account.value) {
       try {
         await onDeleteAccount({ actorId });
       } catch (error) {

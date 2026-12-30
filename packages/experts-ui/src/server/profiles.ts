@@ -327,18 +327,22 @@ export const createProfiles = (args: {
     return { ok: true, value: tokens };
   };
 
-  /** The profile actors the person owns, without their own; `[]` when profiles are off. */
-  const ownedIds = async (personActorId: string): Promise<Outcome<string[]>> => {
-    if (args.max === null) return { ok: true, value: [] };
+  /**
+   * The person's actors, their own last, as the id naturali answers: it refuses
+   * deleting a joined actor's id. Only `personActorId` when profiles are off.
+   */
+  const accountIds = async (personActorId: string): Promise<Outcome<string[]>> => {
+    if (args.max === null) return { ok: true, value: [personActorId] };
     const person = await resolveSessionActor(naturali, personActorId);
     if (!person.ok) return person;
     const read = await owned(person.value);
-    return read.ok ? { ok: true, value: read.value.map((actor) => actor.id) } : read;
+    if (!read.ok) return read;
+    return { ok: true, value: [...read.value.map((actor) => actor.id), person.value.actor.id] };
   };
 
   return {
     land,
-    ownedIds,
+    accountIds,
     tokensFor: args.max === null ? null : tokensFor,
     routes: (args.max === null
       ? {}

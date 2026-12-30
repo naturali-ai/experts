@@ -284,6 +284,23 @@ describe('profiles', () => {
       });
     });
 
+    it('deletes the account from a session holding the joined id: its profiles, then the actor that stays', async () => {
+      const onDeleteAccount = vi.fn(async () => {});
+      const { handler, cookie } = await signIn(experts({ onDeleteAccount }));
+      on('GET', `/actors/${PERSON}`, reply(200, actor(KEPT, { name: 'Ana' })));
+      on('GET', '/actors', reply(200, page(late(KEPT))));
+      on('DELETE', '/actors/actor_late', reply(204));
+      on('DELETE', `/actors/${PERSON}`, refusal(409, 'ACTOR_JOINED'));
+      on('DELETE', `/actors/${KEPT}`, reply(204));
+      const response = await handler.handler(post('account/delete', {}, cookie));
+      expect(response.status).toBe(204);
+      expect(onDeleteAccount.mock.calls).toEqual([[{ actorId: 'actor_late' }], [{ actorId: KEPT }]]);
+      expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.url)).toEqual([
+        `${NATURALI}/actors/actor_late`,
+        `${NATURALI}/actors/${KEPT}`,
+      ]);
+    });
+
     it('reads and selects a profile owned by the id naturali answers, from a session holding the joined id', async () => {
       const { handler, cookie } = await signIn();
       on('GET', '/actors/actor_late', reply(200, late(KEPT)));
