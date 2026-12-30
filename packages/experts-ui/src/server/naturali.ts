@@ -137,8 +137,6 @@ export type McpServerRead = {
   title: string | null;
   /** Every tool it serves, the session operations included. */
   tools: { name: string; description: string | null }[];
-  /** The actor tag it reads an actor's owner from, `null` for none. */
-  ownerTag: string | null;
 };
 
 const readMcpServer = (data: unknown): McpServerRead | null => {
@@ -150,9 +148,7 @@ const readMcpServer = (data: unknown): McpServerRead | null => {
       typeof tool.description === 'string' && tool.description ? tool.description : null;
     return [{ name: tool.name, description }];
   });
-  const ownerTag =
-    isRecord(data.auth) && typeof data.auth.owner_tag === 'string' ? data.auth.owner_tag : null;
-  return { url: data.url, title, tools, ownerTag };
+  return { url: data.url, title, tools };
 };
 
 export type GrantRead = {
@@ -241,7 +237,8 @@ const readIdentities = (
 export type ActorRead = {
   id: string;
   name: string | null;
-  tags: Record<string, string>;
+  /** The actor that owns it; a profile's is the person's. */
+  ownerActorId: string | null;
   /** Its sign-in identities, `<provider>:<id>`. */
   identities: string[];
   createdAt: string | null;
@@ -251,16 +248,16 @@ const readActor = (data: unknown): ActorRead | null => {
   if (!isRecord(data)) return null;
   const id = text(data.id);
   if (!id) return null;
-  const tags: Record<string, string> = {};
-  if (isRecord(data.tags)) {
-    for (const [key, value] of Object.entries(data.tags)) {
-      if (typeof value === 'string') tags[key] = value;
-    }
-  }
   const identities = Array.isArray(data.identities)
     ? data.identities.filter((identity): identity is string => typeof identity === 'string')
     : [];
-  return { id, name: text(data.name), tags, identities, createdAt: isoOf(data.created_at) };
+  return {
+    id,
+    name: text(data.name),
+    ownerActorId: text(data.owner_actor_id),
+    identities,
+    createdAt: isoOf(data.created_at),
+  };
 };
 
 const readActors = (data: unknown): { actors: ActorRead[]; nextCursor: string | null } | null => {
@@ -808,14 +805,14 @@ export const createNaturali = (args: {
         run: () => client.actors.getActor({ path: { ...path, actor_id: actorId } }),
         read: readActor,
       }),
-    /** The project's actors carrying tag `key` with `value`. */
-    listActorsByTag: (args: { key: string; value: string; cursor: string | null }) =>
+    /** The actors `ownerActorId` owns; a joined actor's id lists the one that stays. */
+    listOwnedActors: (args: { ownerActorId: string; cursor: string | null }) =>
       call({
         run: () =>
           client.actors.listActors({
             path,
             query: {
-              tags: [`${args.key}:${args.value}`],
+              owner_actor_id: args.ownerActorId,
               limit: 100,
               ...(args.cursor ? { cursor: args.cursor } : {}),
             },
@@ -827,11 +824,15 @@ export const createNaturali = (args: {
         run: () => client.actors.createActor({ path, body: { name: body.name } }),
         read: readActor,
       }),
-    mergeActorTags: (args: { actorId: string; tags: Record<string, string> }) =>
+    /** Only the project key writes an owner: naturali refuses a request serving an actor. */
+    setActorOwner: (args: { actorId: string; ownerActorId: string }) =>
       call({
         run: () =>
-          client.actors.mergeActorTags({ path: { ...path, actor_id: args.actorId }, body: args.tags }),
-        read: () => true as const,
+          client.actors.updateActor({
+            path: { ...path, actor_id: args.actorId },
+            body: { owner_actor_id: args.ownerActorId },
+          }),
+        read: readActor,
       }),
     renameActor: (args: { actorId: string; name: string }) =>
       call({

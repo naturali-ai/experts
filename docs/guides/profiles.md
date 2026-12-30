@@ -29,13 +29,14 @@ export const { GET, POST, PATCH } = experts;
 - The person signs in as before and gets their own actor, P. P is their first
   profile: what they had before keeps working.
 - Each further profile is an actor the handler creates with the project key
-  and tags `owner_actor_id: <P>`. Only the project key writes that tag; the
-  Expert's actor policy must not grant `actors:MergeActorTags`,
-  `actors:ReplaceActorTags` or `actors:UpdateActor` to an actor token.
-- When P was joined into another actor, naturali answers that actor for P:
-  it is the person's own profile, and a profile tagged with either id is
-  theirs. A new profile is tagged with the id naturali answers.
-- Selecting a profile re-reads its tag, mints an actor token for it under
+  and gives `owner_actor_id: <P>`
+  ([Actors](https://naturali.ai/docs/modules/actors)). naturali refuses that
+  field from a request serving an actor, so only the project key writes it.
+- When P was joined into another actor, naturali answers that actor for P
+  and moves P's profiles to it: it is the person's own profile, and the
+  profiles listed are the ones it owns, whichever of the two ids the session
+  holds. A new profile is owned by the id naturali answers.
+- Selecting a profile re-reads its owner, mints an actor token for it under
   the Expert's actor policy, and keeps it in the session cookie beside the
   person's own. Each is refreshed on its own; a profile whose refresh token
   naturali refuses falls back to P, and one whose refresh goes unanswered
@@ -49,11 +50,10 @@ export const { GET, POST, PATCH } = experts;
   profile. A client of one profile works as before; one of several names
   the profile each call acts in (`actor`, listed by `list_actors`,
   [MCP servers](https://naturali.ai/docs/modules/mcp-servers#connect-several-actors-at-once)).
-- With `mcp.auth.owner_tag: owner_actor_id` in the Expert, the page also
-  offers every profile, unticked: the client then reaches those created later
-  without connecting again
-  ([MCP servers](https://naturali.ai/docs/modules/mcp-servers#connect-every-actor-a-person-owns)).
-  Such a client is listed, and disconnected, in every profile.
+- A server's `mcp.auth.owner_tag` reads an actor tag, and a profile's owner
+  is no tag: the page never offers every profile (`all_profiles` is
+  `false`). A client connected to every profile is still listed, and
+  disconnected, in every profile.
 - An OAuth client connects once per actor: X and LinkedIn both connect on one
   profile, and X connected in two profiles is two connections.
 
@@ -67,12 +67,12 @@ actor cannot be read is refused with `SIGN_IN_UNAVAILABLE`.
 ## Hooks and session
 
 - `onProfileCreated({ actorId, personActorId })` runs after the actor is
-  created and tagged; a throw deletes it and answers
+  created and owned; a throw deletes it and answers
   `502 PROFILE_UNAVAILABLE`.
 - `experts.getSession(request)` and `experts.withActor` answer `actorId`, the
   active profile, and `personActorId`, the person's own.
-- Deleting the account deletes every profile, then P; `onDeleteAccount`
-  runs once for each.
+- Deleting the account deletes every profile, then P, which naturali refuses
+  to delete while it owns any; `onDeleteAccount` runs once for each.
 
 ## Calling them something else
 
@@ -94,6 +94,6 @@ The switch takes its words from `experts.profiles.*` and the consent's from
 ## The key's permissions
 
 Beyond [the handler's](handler.md#the-keys-permissions), a key bounded by
-policies needs `actors:UpdateActor` and `actors:MergeActorTags`.
+policies needs `actors:UpdateActor`.
 
 Every route: [Handler routes](../reference/handler-routes.md#profiles).

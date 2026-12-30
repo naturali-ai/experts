@@ -47,21 +47,17 @@ export const createConsent = (args: { projectId: string; clientFor: ClientFor })
           }),
         read: readRequest,
       }),
-    /**
-     * With `actorTokens`, the client acts for each of those actors; with
-     * `allActors`, for the token's actor and every one it owns at each call.
-     */
+    /** With `actorTokens`, the client acts for each of those actors. */
     approve: (
       accessToken: string,
       mcpServerId: string,
       requestId: string,
-      reach: { actorTokens?: string[]; allActors?: boolean } = {},
+      reach: { actorTokens?: string[] } = {},
     ) =>
       call({
         run: () =>
           client(accessToken).mcpServers.approveMcpServerConsentRequest({
             path: pathOf(mcpServerId, requestId),
-            ...(reach.allActors ? { body: { all_actors: true } } : {}),
             ...(reach.actorTokens ? { body: { actor_tokens: reach.actorTokens } } : {}),
           }),
         read: readUrl('resume_url'),

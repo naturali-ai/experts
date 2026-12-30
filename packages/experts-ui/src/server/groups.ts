@@ -4,7 +4,6 @@ import type { Admits } from './allowedEmails.js';
 import { errorResponse, json } from './errors.js';
 import type { Mint } from './mint.js';
 import type { ActorRead, GroupMemberRead, Naturali, Tokens } from './naturali.js';
-import { OWNER_TAG } from './profiles.js';
 import type { Outcome, Refusal } from './sdk.js';
 import type { SessionResult } from './session.js';
 import { resolveSessionActor } from './sessionActor.js';
@@ -295,7 +294,7 @@ export const createGroupRoutes = (args: {
       name: email,
     });
     if (!found.ok) return found;
-    const owner = found.value.tags[OWNER_TAG];
+    const owner = found.value.ownerActorId;
     return owner && owner !== found.value.id ? naturali.getActor(owner) : found;
   };
 

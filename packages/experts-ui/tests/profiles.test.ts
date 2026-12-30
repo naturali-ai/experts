@@ -99,7 +99,7 @@ const actor = (id: string, extra: Record<string, unknown> = {}) => ({
 });
 
 const owned = (id: string, extra: Record<string, unknown> = {}) =>
-  actor(id, { tags: { owner_actor_id: PERSON }, ...extra });
+  actor(id, { owner_actor_id: PERSON, ...extra });
 
 const page = (...items: unknown[]) => ({ data: items, next_cursor: null });
 
@@ -198,7 +198,7 @@ describe('without profiles', () => {
 });
 
 describe('profiles', () => {
-  it('lists the person’s own actor first, then those tagged as theirs', async () => {
+  it('lists the person’s own actor first, then those it owns', async () => {
     const { handler, cookie } = await signIn(
       experts({ accounts: [{ id: 'x', name: 'X', oauthClientId: 'oauc_x' }] }),
     );
@@ -212,7 +212,8 @@ describe('profiles', () => {
           owned('actor_late', { name: 'Late', created_at: '2026-12-03T00:00:00.000Z' }),
           owned(BRAND, { identities: ['x:42', 'linkedin:7'] }),
           // The filter is naturali's; a row it lets through is checked again.
-          actor(OTHER, { tags: { owner_actor_id: 'actor_someone' } }),
+          actor(OTHER, { owner_actor_id: 'actor_someone' }),
+          actor('actor_tagged', { tags: { owner_actor_id: PERSON } }),
         ),
       ),
     );
@@ -229,23 +230,22 @@ describe('profiles', () => {
     });
     const listed = calls.find((call) => call.url.startsWith(`${NATURALI}/actors?`));
     expect(listed?.authorization).toBe(`Bearer ${API_KEY}`);
-    expect(new URL(listed?.url ?? '').searchParams.getAll('tags')).toEqual([
-      `owner_actor_id:${PERSON}`,
-    ]);
+    const query = new URL(listed?.url ?? '').searchParams;
+    expect(query.getAll('owner_actor_id')).toEqual([PERSON]);
+    expect(query.getAll('tags')).toEqual([]);
   });
 
   describe('for a person whose actor was joined into another', () => {
     const KEPT = 'actor_ana_kept';
 
-    it('marks the actor naturali answers primary and lists profiles tagged with either id', async () => {
+    // naturali moves the joined actor's profiles to the one that stays.
+    const late = (owner: string) =>
+      actor('actor_late', { name: 'Late', owner_actor_id: owner, created_at: '2026-12-03T00:00:00.000Z' });
+
+    it('marks the actor naturali answers primary and lists what it owns, by the id that stays', async () => {
       const { handler, cookie } = await signIn();
       on('GET', `/actors/${PERSON}`, reply(200, actor(KEPT, { name: 'Ana' })));
-      on(
-        'GET',
-        '/actors',
-        reply(200, page(owned(BRAND))),
-        reply(200, page(actor('actor_late', { name: 'Late', tags: { owner_actor_id: KEPT }, created_at: '2026-12-03T00:00:00.000Z' }))),
-      );
+      on('GET', '/actors', reply(200, page(owned(BRAND, { owner_actor_id: KEPT }), late(KEPT))));
       const response = await handler.handler(get('profiles', cookie));
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({
@@ -258,20 +258,49 @@ describe('profiles', () => {
         max: 10,
       });
       const listed = calls.filter((call) => call.url.startsWith(`${NATURALI}/actors?`));
-      expect(listed.map((call) => new URL(call.url).searchParams.getAll('tags'))).toEqual([
-        [`owner_actor_id:${PERSON}`],
-        [`owner_actor_id:${KEPT}`],
-      ]);
+      expect(listed.map((call) => new URL(call.url).searchParams.getAll('owner_actor_id'))).toEqual([[KEPT]]);
     });
 
-    it('reads a profile tagged with the id naturali answers, and its own as primary', async () => {
+    it('lists, reads and selects the joined actor’s profiles when signed in as the one that stays', async () => {
+      const { handler, cookie } = await signIn(experts(), actor(KEPT, { name: 'Ana' }));
+      on('GET', `/actors/${KEPT}`, reply(200, actor(KEPT, { name: 'Ana' })));
+      on('GET', '/actors', reply(200, page(late(KEPT))));
+      const listed = await handler.handler(get('profiles', cookie));
+      expect(await listed.json()).toMatchObject({
+        profiles: [{ id: KEPT, primary: true }, { id: 'actor_late', primary: false }],
+      });
+
+      on('GET', '/actors/actor_late', reply(200, late(KEPT)));
+      const read = await handler.handler(get('profiles/actor_late', cookie));
+      expect(await read.json()).toMatchObject({ profile: { id: 'actor_late', primary: false } });
+
+      on('GET', '/actors/actor_late', reply(200, late(KEPT)));
+      on('POST', '/actor-tokens', reply(201, tokens('actor_late', 1)));
+      const selected = await handler.handler(post('profiles/actor_late/select', {}, cookie));
+      expect(selected.status).toBe(200);
+      expect(await handler.getSession(get('session', cookieOf(selected)))).toMatchObject({
+        actorId: 'actor_late',
+        personActorId: KEPT,
+      });
+    });
+
+    it('reads and selects a profile owned by the id naturali answers, from a session holding the joined id', async () => {
       const { handler, cookie } = await signIn();
-      const late = actor('actor_late', { name: 'Late', tags: { owner_actor_id: KEPT } });
-      on('GET', '/actors/actor_late', reply(200, late));
+      on('GET', '/actors/actor_late', reply(200, late(KEPT)));
       on('GET', `/actors/${PERSON}`, reply(200, actor(KEPT, { name: 'Ana' })));
       const read = await handler.handler(get('profiles/actor_late', cookie));
       expect(read.status).toBe(200);
       expect(await read.json()).toMatchObject({ profile: { id: 'actor_late', primary: false } });
+
+      on('GET', '/actors/actor_late', reply(200, late(KEPT)));
+      on('GET', `/actors/${PERSON}`, reply(200, actor(KEPT, { name: 'Ana' })));
+      on('POST', '/actor-tokens', reply(201, tokens('actor_late', 1)));
+      const selected = await handler.handler(post('profiles/actor_late/select', {}, cookie));
+      expect(selected.status).toBe(200);
+      expect(await handler.getSession(get('session', cookieOf(selected)))).toMatchObject({
+        actorId: 'actor_late',
+        personActorId: PERSON,
+      });
 
       on('GET', `/actors/${KEPT}`, reply(200, actor(KEPT, { name: 'Ana' })));
       on('GET', `/actors/${PERSON}`, reply(200, actor(KEPT, { name: 'Ana' })));
@@ -310,13 +339,13 @@ describe('profiles', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('creates a profile actor with the project key and tags it as the person’s', async () => {
+  it('creates a profile actor with the project key and names the person its owner', async () => {
     const onProfileCreated = vi.fn(async () => {});
     const { handler, cookie } = await signIn(experts({ onProfileCreated }));
     on('GET', `/actors/${PERSON}`, reply(200, actor(PERSON)));
     on('GET', '/actors', reply(200, page()));
     on('POST', '/actors', reply(201, actor(BRAND, { name: 'Brand' })));
-    on('PATCH', `/actors/${BRAND}/tags`, reply(200, { owner_actor_id: PERSON }));
+    on('PATCH', `/actors/${BRAND}`, reply(200, owned(BRAND, { name: 'Brand' })));
     const response = await handler.handler(post('profiles', { name: '  Brand  ' }, cookie));
     expect(response.status).toBe(201);
     expect(await response.json()).toEqual({
@@ -325,7 +354,7 @@ describe('profiles', () => {
     expect(calls.slice(2)).toEqual([
       { url: `${NATURALI}/actors`, method: 'POST', authorization: `Bearer ${API_KEY}`, body: { name: 'Brand' } },
       {
-        url: `${NATURALI}/actors/${BRAND}/tags`,
+        url: `${NATURALI}/actors/${BRAND}`,
         method: 'PATCH',
         authorization: `Bearer ${API_KEY}`,
         body: { owner_actor_id: PERSON },
@@ -334,7 +363,7 @@ describe('profiles', () => {
     expect(onProfileCreated).toHaveBeenCalledWith({ actorId: BRAND, personActorId: PERSON });
   });
 
-  it('deletes the actor when it cannot be tagged or the app refuses it', async () => {
+  it('deletes the actor when its owner cannot be written or the app refuses it', async () => {
     const refuse = vi.fn(async () => {
       throw new Error('no');
     });
@@ -342,13 +371,13 @@ describe('profiles', () => {
     on('GET', `/actors/${PERSON}`, reply(200, actor(PERSON)), reply(200, actor(PERSON)));
     on('GET', '/actors', reply(200, page()), reply(200, page()));
     on('POST', '/actors', reply(201, actor(BRAND)), reply(201, actor('actor_two')));
-    on('PATCH', `/actors/${BRAND}/tags`, refusal(500, 'INTERNAL_ERROR'));
+    on('PATCH', `/actors/${BRAND}`, refusal(500, 'INTERNAL_ERROR'));
     on('DELETE', `/actors/${BRAND}`, reply(204));
-    on('PATCH', '/actors/actor_two/tags', reply(200, {}));
+    on('PATCH', '/actors/actor_two', reply(200, owned('actor_two')));
     on('DELETE', '/actors/actor_two', reply(204));
-    const untagged = await handler.handler(post('profiles', { name: 'Brand' }, cookie));
-    expect(untagged.status).toBe(502);
-    expect(await untagged.json()).toMatchObject({ error: { code: 'PROFILE_UNAVAILABLE' } });
+    const unowned = await handler.handler(post('profiles', { name: 'Brand' }, cookie));
+    expect(unowned.status).toBe(502);
+    expect(await unowned.json()).toMatchObject({ error: { code: 'PROFILE_UNAVAILABLE' } });
     const refused = await handler.handler(post('profiles', { name: 'Two' }, cookie));
     expect(refused.status).toBe(502);
     expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.url)).toEqual([
@@ -420,13 +449,14 @@ describe('profiles', () => {
       () => post(`profiles/${OTHER}/select`, {}, cookie),
     ];
     for (const record of [
-      reply(200, actor(OTHER, { tags: { owner_actor_id: 'actor_bob_owner' } })),
+      reply(200, actor(OTHER, { owner_actor_id: 'actor_bob_owner' })),
+      reply(200, actor(OTHER, { tags: { owner_actor_id: PERSON } })),
       reply(200, actor(OTHER)),
       refusal(404, 'RESOURCE_NOT_FOUND'),
     ]) {
       for (const request of requests) {
         on('GET', `/actors/${OTHER}`, record.clone());
-        // Neither the actor nor its tag is the person's id: whom naturali answers for it is read.
+        // Neither the actor nor its owner is the person's id: whom naturali answers for it is read.
         if (record.status === 200) on('GET', `/actors/${PERSON}`, reply(200, actor(PERSON)));
         const response = await handler.handler(request());
         expect(response.status).toBe(404);
@@ -704,7 +734,7 @@ describe('the MCP consent with several profiles', () => {
 
   it('refuses a profile the person does not own, approving nothing', async () => {
     const { handler, cookie } = await signIn();
-    on('GET', `/actors/${OTHER}`, reply(200, actor(OTHER, { tags: { owner_actor_id: 'actor_eve' } })));
+    on('GET', `/actors/${OTHER}`, reply(200, actor(OTHER, { owner_actor_id: 'actor_eve' })));
     on('GET', `/actors/${PERSON}`, reply(200, actor(PERSON)));
     const response = await handler.handler(
       post('mcp/consent/mcpcr_1/approve', { profile_ids: [OTHER] }, cookie),
@@ -753,43 +783,24 @@ describe('the MCP consent with several profiles', () => {
     return consent.all_profiles;
   };
 
-  it('offers every profile only with profiles on and a server that reads their owner tag', async () => {
-    const reads = { type: 'oauth', mode: 'actors', owner_tag: 'owner_actor_id' };
-    for (const [config, auth, offered] of [
-      [{}, reads, true],
-      [{}, { ...reads, owner_tag: 'another' }, false],
-      [{}, { type: 'oauth', mode: 'actors' }, false],
-      [{ profiles: undefined }, reads, false],
-    ] as const) {
-      const { handler, cookie } = await signIn(experts(config));
-      expect(await readConsent(handler, cookie, auth)).toBe(offered);
+  // A server's `owner_tag` reads a tag, and a profile carries none.
+  it('never offers every profile, whatever owner tag the server reads', async () => {
+    for (const auth of [
+      { type: 'oauth', mode: 'actors', owner_tag: 'owner_actor_id' },
+      { type: 'oauth', mode: 'actors' },
+    ]) {
+      const { handler, cookie } = await signIn();
+      expect(await readConsent(handler, cookie, auth)).toBe(false);
     }
   });
 
-  it('approves every profile as the person, even from another profile', async () => {
-    const { handler, cookie } = await signIn();
-    const selected = await select(handler, cookie, BRAND);
-    on('POST', '/actor-tokens', reply(201, tokens(PERSON, 2)));
-    on('POST', APPROVE, reply(200, { grant_id: 'mcpag_1', resume_url: 'https://mcp.example/resume' }));
-    const response = await handler.handler(
-      post('mcp/consent/mcpcr_1/approve', { all_profiles: true }, selected),
-    );
-    expect(response.status).toBe(200);
-    expect(calls.find((call) => call.url.endsWith('/actor-tokens'))?.body).toMatchObject({
-      actor_id: PERSON,
-    });
-    expect(calls.find((call) => call.url.endsWith('/approve'))).toMatchObject({
-      authorization: `Bearer access_${PERSON}_2`,
-      body: { all_actors: true },
-    });
-  });
-
-  it('refuses `all_profiles` beside a list, not a boolean, or with profiles off', async () => {
+  it('refuses `all_profiles`, which is never offered', async () => {
     const on1 = await signIn();
     const off = await signIn(experts({ profiles: undefined }));
     for (const [{ handler, cookie }, body] of [
       [on1, { all_profiles: true, profile_ids: [PERSON] }],
       [on1, { all_profiles: 'yes' }],
+      [on1, { all_profiles: true }],
       [off, { all_profiles: true }],
     ] as const) {
       const response = await handler.handler(post('mcp/consent/mcpcr_1/approve', body, cookie));
