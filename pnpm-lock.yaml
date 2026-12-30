@@ -226,8 +226,8 @@ importers:
   packages/experts-ui:
     dependencies:
       '@naturali/sdk':
-        specifier: ^0.536.1
-        version: 0.536.1
+        specifier: ^0.537.3
+        version: 0.537.3
       '@ttoss/i18n-core':
         specifier: ^0.10.1
         version: 0.10.1
@@ -647,8 +647,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@naturali/sdk@0.536.1':
-    resolution: {integrity: sha512-KzXOFtrBngjdM01RBtJvfIwoNcR3Vb90EyAS9L4ivpBdw00ER/KRoAlkNvjJH65ZKHwgQg3GKn31DLCZXwj0Zg==}
+  '@naturali/sdk@0.537.3':
+    resolution: {integrity: sha512-maL8jqnlbP0V+M3rpVQD5QEdEDs/0mwp+K3W2KW8fkc2JkYnHkzkhVOY9jYBPvHkMEpphN7KreYmoBCwuSCgcA==}
 
   '@next/env@16.5.3':
     resolution: {integrity: sha512-nbG6LWUHzmaOmclRdHMWDlSUXqnCcYGlnDjSWCWt5YeuKNsRec3GQaBuG6mdK1lDYPnGTm6eurl7qbI4rwadwA==}
@@ -2227,7 +2227,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@naturali/sdk@0.536.1': {}
+  '@naturali/sdk@0.537.3': {}
 
   '@next/env@16.5.3': {}
 
