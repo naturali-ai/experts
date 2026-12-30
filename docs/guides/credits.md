@@ -33,7 +33,9 @@ there, and no other:
 - **No credits**, when the person has no account open yet.
 - **The refusal.** naturali refuses a turn the account cannot pay with
   `402 ACTOR_SPEND_UNPAYABLE`. The chat shows "You are out of credits." and the
-  same "Buy credits" link.
+  same "Buy credits" link, and so does an [approval](approvals.md) whose turn
+  the account cannot pay. One refused by the app's monthly spending cap
+  (`403 SPENDING_CAP_REACHED`) says so, without the link.
 - **The case that stopped.** When an agent of a playbook case cannot be paid,
   the case stops, its answers kept. Beside the chat and in "Your data" it says
   so, with the same "Buy credits" link and "Continue", which runs what stopped.

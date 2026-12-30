@@ -225,8 +225,10 @@ expires_at }`. `status` is `pending`, `approved`,
 
 | Error                           | When                                                                   |
 | ------------------------------- | ---------------------------------------------------------------------- |
+| `402 ACTOR_SPEND_UNPAYABLE`     | Approving, when the person's account cannot pay the turn that follows; relayed |
 | `403 APPROVAL_READ_ONLY`        | Approving in mode `read`                                               |
-| `403 APPROVALS_NOT_GRANTED`     | naturali refused the person's token: `policyId` lacks a grant, or they signed in before it was set |
+| `403 SPENDING_CAP_REACHED`      | Approving, once the app's account reached its monthly spending cap; relayed |
+| `403 APPROVALS_NOT_GRANTED`     | naturali refused the person's token with any other `403`: `policyId` lacks a grant, or they signed in before it was set |
 | `404 RESOURCE_NOT_FOUND`        | No such request, or another person's                                   |
 | `409 DECISION_NOT_PENDING`      | It was already answered                                                |
 | `409 DECISION_EXPIRED`          | It expired                                                             |

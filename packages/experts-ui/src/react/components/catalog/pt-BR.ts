@@ -415,6 +415,10 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.approvals.errors.APPROVAL_MODE_UNAVAILABLE': 'Não foi possível ler sua configuração de aprovações. Tente de novo.',
   'experts.approvals.errors.APPROVALS_NOT_GRANTED': 'Saia e entre de novo para ver e responder pedidos.',
   'experts.approvals.errors.NETWORK_ERROR': 'Verifique sua conexão e tente de novo.',
+  'experts.approvals.buyCredits': 'Comprar créditos',
+  'experts.approvals.errors.ACTOR_SPEND_UNPAYABLE': 'Seus créditos acabaram.',
+  'experts.approvals.errors.SPENDING_CAP_REACHED':
+    'Este app atingiu o limite mensal de gastos. Tente de novo no próximo mês.',
   'experts.approvals.errors.DEFAULT': 'Não funcionou. Tente de novo.',
 
   'experts.credits.balance': '{amount} créditos',

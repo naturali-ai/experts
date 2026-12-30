@@ -1,7 +1,9 @@
 'use client';
 
 import { useId, useState, type FormEvent } from 'react';
+import { UNPAYABLE_CODE } from '../../shared/credits.js';
 import type { ApprovalAnswers, ApprovalView } from '../hooks.js';
+import { useBuyCredits } from './buyCredits.js';
 import type { ApprovalsMessages } from './messages.js';
 import { errorText, useApprovalsText } from './strings.js';
 
@@ -35,6 +37,7 @@ export const ApprovalCard = (props: ApprovalCardProps) => {
   const failed =
     answers.actionError?.approvalId === approval.id ? answers.actionError.error : null;
   const entries = Object.entries(approval.arguments);
+  const buy = useBuyCredits({ wanted: pending && failed?.code === UNPAYABLE_CODE });
 
   const approve = async () => {
     if (await answers.approve(approval.id)) props.onAnswered?.('approve');
@@ -133,6 +136,14 @@ export const ApprovalCard = (props: ApprovalCardProps) => {
       {failed && pending ? (
         <p className="experts-data__error" role="alert">
           {errorText(text.errors, failed.code)}
+          {buy ? (
+            <>
+              {' '}
+              <a className="experts-link" {...buy}>
+                {text.buyCredits}
+              </a>
+            </>
+          ) : null}
         </p>
       ) : null}
     </section>
