@@ -2811,6 +2811,47 @@ describe('account deletion', () => {
     expect(onDeleteAccount).not.toHaveBeenCalled();
   });
 
+  const ownRead = {
+    url: `${NATURALI}/actors/actor_ana`,
+    method: 'GET',
+    authorization: 'Bearer access_1',
+    body: undefined,
+  };
+
+  it('sends a joined actor’s session to sign-in, reading its actor with the person’s token only', async () => {
+    const onDeleteAccount = vi.fn(async () => undefined);
+    const { cookie, handler } = await verify(createExpertsHandler({ ...config, onDeleteAccount }));
+    calls = [];
+    replies.push(
+      refusal(409, 'ACTOR_JOINED'),
+      refusal(401, 'UNAUTHENTICATED'),
+      refusal(401, 'UNAUTHENTICATED'),
+    );
+    const response = await handler.handler(post('account/delete', {}, cookie));
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ error: { code: 'UNAUTHENTICATED' } });
+    expectCleared(response);
+    expect(calls.slice(0, 2)).toEqual([actorDelete, ownRead]);
+    expect(calls[2]).toMatchObject({ url: `${NATURALI}/actor-tokens/refresh` });
+    expect(calls).toHaveLength(3);
+  });
+
+  it('deletes the actor that stays when the person’s token answers it', async () => {
+    const onDeleteAccount = vi.fn(async () => undefined);
+    const { cookie, handler } = await verify(createExpertsHandler({ ...config, onDeleteAccount }));
+    calls = [];
+    replies.push(
+      refusal(409, 'ACTOR_JOINED'),
+      reply(200, { id: 'actor_kept', identities: [] }),
+      reply(204),
+    );
+    const response = await handler.handler(post('account/delete', {}, cookie));
+    expect(response.status).toBe(204);
+    expectCleared(response);
+    expect(calls).toEqual([actorDelete, ownRead, { ...actorDelete, url: `${NATURALI}/actors/actor_kept` }]);
+    expect(onDeleteAccount.mock.calls).toEqual([[{ actorId: 'actor_ana' }], [{ actorId: 'actor_kept' }]]);
+  });
+
   it('signs out with a cleared cookie, not a refreshed one', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const { cookie, handler } = await verify();

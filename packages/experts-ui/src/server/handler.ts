@@ -33,6 +33,7 @@ import {
   type SignInProvider,
 } from './oauthSignIn.js';
 import type { Refusal } from './sdk.js';
+import { readOwnActor } from './sessionActor.js';
 import { createSessionStore, SessionUnavailableError, type SessionResult } from './session.js';
 import { eventStream, relayTurn, type ChatStreamEvent } from './stream.js';
 import type { ApprovalModeId } from '../shared/approvals.js';
@@ -558,7 +559,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   const deleteAccount = async (request: Request) => {
     const body = await readJson(request);
     if (body instanceof Response) return body;
-    const session = await sessions.getSession(request);
+    const { session, refuse } = await sessions.open(request, { own: true });
     if (!session.signedIn) {
       return withCookie(unauthenticated(), session.setCookie);
     }
@@ -571,7 +572,8 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       );
       return kept(deletionUnavailable());
     }
-    for (const actorId of account.value) {
+    const actorIds = [...account.value];
+    for (const actorId of actorIds) {
       try {
         await onDeleteAccount({ actorId });
       } catch (error) {
@@ -579,12 +581,26 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
         return kept(deletionUnavailable());
       }
       const deleted = await naturali.deleteActor(actorId);
-      if (!deleted.ok && deleted.refusal.status !== 404) {
-        console.error(
-          `experts-ui: naturali refused an actor deletion (${deleted.refusal.status} ${deleted.refusal.code})`,
+      if (deleted.ok || deleted.refusal.status === 404) continue;
+      // Joined, the session's own actor is read with its token, which naturali
+      // refuses once joined: the session then goes to sign-in.
+      if (deleted.refusal.code === 'ACTOR_JOINED' && actorId === session.actorId) {
+        const own = await watchToken(session.accessToken, () =>
+          readOwnActor({ clientFor, projectId: config.projectId, actor: session }),
         );
-        return kept(deletionUnavailable());
+        if (own.refused) {
+          const after = await refuse();
+          return withCookie(after.signedIn ? deletionUnavailable() : unauthenticated(), after.setCookie);
+        }
+        if (own.value.ok && own.value.value.id !== actorId) {
+          actorIds.push(own.value.value.id);
+          continue;
+        }
       }
+      console.error(
+        `experts-ui: naturali refused an actor deletion (${deleted.refusal.status} ${deleted.refusal.code})`,
+      );
+      return kept(deletionUnavailable());
     }
     return json({ status: 204, headers: { 'Set-Cookie': sessions.clearCookie() } });
   };

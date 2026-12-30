@@ -1,5 +1,6 @@
-import type { ActorRead, Naturali } from './naturali.js';
-import type { Outcome } from './sdk.js';
+import type { ClientFor } from './client.js';
+import { readActor, type ActorRead, type Naturali } from './naturali.js';
+import { call, type Outcome } from './sdk.js';
 
 type Reads = Pick<Naturali, 'getActor'>;
 
@@ -33,3 +34,20 @@ export const namesSessionActor = async (
   if (!resolved.ok) return resolved;
   return { ok: true, value: answered.some((id) => resolved.value.ids.includes(id)) };
 };
+
+/**
+ * The session's own actor, read with its access token, never the app's
+ * credential. naturali refuses a joined actor's token with `401`.
+ */
+export const readOwnActor = (args: {
+  clientFor: ClientFor;
+  projectId: string;
+  actor: { actorId: string; accessToken: string };
+}): Promise<Outcome<ActorRead>> =>
+  call({
+    run: () =>
+      args.clientFor(args.actor.accessToken).actors.getActor({
+        path: { project_id: args.projectId, actor_id: args.actor.actorId },
+      }),
+    read: readActor,
+  });

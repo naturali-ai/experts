@@ -174,7 +174,11 @@ joined into another, the one that stays):
 2. naturali deletes the actor and everything that belongs to it
    ([Deleting](https://naturali.ai/docs/modules/actors#deleting)). An actor
    already gone counts as deleted; any other refusal is logged and answers
-   `502 ACCOUNT_DELETION_UNAVAILABLE`, and the person stays signed in.
+   `502 ACCOUNT_DELETION_UNAVAILABLE`, and the person stays signed in. When
+   naturali refuses the session's actor as joined into another, the actor is
+   read with the person's own token: naturali refuses a joined actor's token,
+   so the session ends with `401 UNAUTHENTICATED` and the person signs in
+   again as the actor that stays.
 3. The session cookie is cleared.
 
 ```ts

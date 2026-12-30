@@ -244,7 +244,7 @@ export type ActorRead = {
   createdAt: string | null;
 };
 
-const readActor = (data: unknown): ActorRead | null => {
+export const readActor = (data: unknown): ActorRead | null => {
   if (!isRecord(data)) return null;
   const id = text(data.id);
   if (!id) return null;
