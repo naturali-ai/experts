@@ -48,7 +48,7 @@ Each called as the signed-in person.
 | `GET /chat/sessions`                | Their open sessions, newest first: `{ sessions, next_cursor }`; `?cursor=` for the next page |
 | `POST /chat/sessions`               | Opens a session, from an optional `{ name, idempotency_key }`: `{ session }`             |
 | `GET /chat/sessions/{id}/messages`  | The history: `{ messages: [{ id, role, content, citations? }], generating }` |
-| `POST /chat/sessions/{id}/messages` | Posts `{ message, idempotency_key?, turn_idempotency_key?, approval_id? }` and streams the answer (`text/event-stream`) |
+| `POST /chat/sessions/{id}/messages` | Posts `{ message, idempotency_key?, turn_idempotency_key? }` and streams the answer (`text/event-stream`) |
 | `GET /chat/sessions/{id}/case`      | The case the Expert is working on: `{ case: { playbook_id, case_id } }`, or `null`  |
 | `GET /chat/sessions/{id}/cases`     | The cases changed since the conversation started, and the current one: `{ cases }`  |
 
@@ -219,8 +219,8 @@ called as the signed-in person.
 | `GET /approvals/mode`          | `{ mode, modes }`: the mode in force and the ones allowed                              |
 | `POST /approvals/mode`         | `{ mode }`: chooses one of `modes`, and answers as the `GET`                           |
 
-An approval is `{ id, status, description, action, arguments, sensitive,
-can_approve, accepts_reply, expires_at }`. `status` is `pending`, `approved`,
+An approval is `{ id, status, description, action, arguments, can_approve,
+expires_at }`. `status` is `pending`, `approved`,
 `rejected`, `expired` or `closed`; `can_approve` is `false` in mode `read`.
 
 | Error                           | When                                                                   |

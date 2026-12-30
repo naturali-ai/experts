@@ -42,11 +42,6 @@ export type UseChatOptions = {
   onTurnEnded?: (sessionId: string) => void;
 };
 
-export type SendOptions = {
-  /** The pending request the chat invites a "yes" to, which the message may approve. */
-  approvalId?: string;
-};
-
 export type UseChat = {
   status: ChatStatus;
   sessionId: string | null;
@@ -62,7 +57,7 @@ export type UseChat = {
    * Answers `false`, sending nothing, while `pending`. The same text sent again
    * right after a failed send retries it: the message is not stored twice.
    */
-  send: (message: string, options?: SendOptions) => Promise<boolean>;
+  send: (message: string) => Promise<boolean>;
   /**
    * Watches the open session for an answer no message asks for, such as the
    * outcome of an action the person just approved, and leaves the chat free: a
@@ -347,7 +342,7 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
   }, [adopt, begin, finish, leave, open, patch, view.key, view.sessionId]);
 
   const send = useCallback(
-    async (message: string, options?: SendOptions) => {
+    async (message: string) => {
       const text = message.trim();
       if (!text || view.pending) return false;
       following.current?.abort();
@@ -376,7 +371,6 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
       callbacks.current.onTurnStarted?.(id);
       let streamed = '';
       let settled = false;
-      let approved = false;
       let failure: ExpertsError | null = null;
       const result = await streamExperts({
         handler,
@@ -385,7 +379,6 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
           message: text,
           idempotency_key: attempt.key,
           turn_idempotency_key: attempt.turnKey,
-          ...(options?.approvalId ? { approval_id: options.approvalId } : {}),
         } satisfies SendMessageBody,
         onEvent: (event, data) => {
           if (event === 'text' && typeof data === 'object' && data !== null && 'text' in data) {
@@ -394,7 +387,6 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
             const sofar = streamed;
             patch(at, () => ({ reply: sofar }));
           }
-          if (event === 'approved') approved = true;
           if (event === 'error') {
             const error = turnError(data);
             if (error.code === INTERRUPTED.code) return;
@@ -456,10 +448,9 @@ export const useChat = (options: UseChatOptions = {}): UseChat => {
         };
       });
       callbacks.current.onTurnEnded?.(id);
-      if (approved) void followIn(at, id, stored ?? view.messages, true);
       return failure === null;
     },
-    [adopt, handler, begin, finish, followIn, open, patch, readHistory, view.key, view.messages, view.pending, view.sessionId],
+    [adopt, handler, begin, finish, open, patch, readHistory, view.key, view.messages, view.pending, view.sessionId],
   );
 
   const follow = useCallback(

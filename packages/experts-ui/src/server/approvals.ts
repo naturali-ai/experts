@@ -8,7 +8,6 @@ import {
 import type { ClientFor } from './client.js';
 import { isRecord } from './definitions.js';
 import { errorResponse, json, relayRefusal } from './errors.js';
-import { isYes } from './isYes.js';
 import { call, type Outcome, type Refusal } from './sdk.js';
 
 /** The operation the assistant wants to run, as naturali holds it. */
@@ -34,8 +33,6 @@ export type ApprovalsConfig = {
   /** The mode the actor chose, or `null` when they never did. A failed read must throw. */
   getMode: (args: { actorId: string }) => Promise<string | null>;
   setMode: (args: { actorId: string; mode: ApprovalModeId }) => Promise<void>;
-  /** Whether the action needs a click in every mode. Default: every action does. */
-  isSensitive?: (action: ApprovalAction) => boolean;
   /** What the card says the action does; `null` shows the operation and its data. */
   describe?: (action: ApprovalAction) => string | null;
 };
@@ -54,7 +51,6 @@ const REASON_MAX = 2000;
 const PAGE_SIZE = 100;
 // naturali takes no rejection without a reason, and the assistant reads it.
 const NO_REASON = 'The person rejected it and gave no reason.';
-const NOT_PENDING_CODES = new Set(['DECISION_NOT_PENDING', 'DECISION_EXPIRED']);
 
 const isMode = (value: unknown): value is ApprovalModeId =>
   (APPROVAL_MODES as readonly unknown[]).includes(value);
@@ -63,7 +59,7 @@ const isMode = (value: unknown): value is ApprovalModeId =>
 const readDefault = (config: ApprovalsConfig): ApprovalModeId => {
   const fail = (message: string) => new Error(`createExpertsHandler: \`approvals\` ${message}.`);
   if (!config.modes?.length || !config.modes.every(isMode)) {
-    throw fail('needs `modes`, any of `read`, `reply` and `click`');
+    throw fail('needs `modes`, `read`, `click` or both');
   }
   if (new Set(config.modes).size !== config.modes.length) throw fail('repeats a mode');
   if (!config.policyId) throw fail('needs `policyId`');
@@ -185,17 +181,6 @@ export const createApprovals = (args: {
     }
   };
 
-  // What the app's own code cannot tell is taken as sensitive.
-  const isSensitive = (action: ApprovalAction): boolean => {
-    if (!config.isSensitive || !action.action) return true;
-    try {
-      return config.isSensitive(action) !== false;
-    } catch (error) {
-      console.error('experts-ui: `approvals.isSensitive` failed', error);
-      return true;
-    }
-  };
-
   const describe = (action: ApprovalAction): string | null => {
     try {
       return config.describe?.(action) || null;
@@ -205,8 +190,7 @@ export const createApprovals = (args: {
     }
   };
 
-  const view = (held: Held, mode: ApprovalModeId, alone: boolean): ApprovalView => {
-    const sensitive = isSensitive(held.action);
+  const view = (held: Held, mode: ApprovalModeId): ApprovalView => {
     const pending = held.status === 'pending';
     return {
       id: held.id,
@@ -214,9 +198,7 @@ export const createApprovals = (args: {
       description: describe(held.action),
       action: held.action.action || null,
       arguments: held.action.arguments,
-      sensitive,
       can_approve: pending && mode !== 'read',
-      accepts_reply: pending && mode === 'reply' && !sensitive && alone,
       expires_at: held.expiresAt,
     };
   };
@@ -266,10 +248,9 @@ export const createApprovals = (args: {
       if (!held.ok) return relay(held.refusal);
       const mode = held.value.length ? await readMode(actor.actorId) : fallback;
       if (!mode) return modeUnavailable();
-      const alone = held.value.length === 1;
       return json({
         status: 200,
-        body: { approvals: held.value.map((item) => view(item, mode, alone)) },
+        body: { approvals: held.value.map((item) => view(item, mode)) },
       });
     });
 
@@ -280,7 +261,7 @@ export const createApprovals = (args: {
       if (!held.value) return notFound();
       const mode = await readMode(actor.actorId);
       if (!mode) return modeUnavailable();
-      return json({ status: 200, body: { approval: view(held.value, mode, false) } });
+      return json({ status: 200, body: { approval: view(held.value, mode) } });
     });
 
   const settle: Serve = async (request, params) => {
@@ -322,7 +303,7 @@ export const createApprovals = (args: {
       const status = decision === 'approve' ? 'approved' : 'rejected';
       return json({
         status: 200,
-        body: { approval: view({ ...held.value, status }, mode ?? 'read', false) },
+        body: { approval: view({ ...held.value, status }, mode ?? 'read') },
       });
     });
   };
@@ -349,37 +330,6 @@ export const createApprovals = (args: {
     });
   };
 
-  /**
-   * Whether `message` approves the request `id` the browser showed: a clear
-   * yes, in mode `reply`, to the only pending request, which is not sensitive.
-   * `approved` when the same yes already did. A failed read makes it an
-   * ordinary message.
-   */
-  const readReply = async (
-    actor: Actor,
-    id: string,
-    message: string,
-  ): Promise<'approves' | 'approved' | null> => {
-    if (!isYes(message)) return null;
-    const mode = await readMode(actor.actorId);
-    if (mode !== 'reply') return null;
-    const pending = await listPending(actor);
-    if (!pending.ok) return null;
-    const [only] = pending.value;
-    if (only?.id === id) {
-      return pending.value.length === 1 && !isSensitive(only.action) ? 'approves' : null;
-    }
-    const held = await get(actor, id);
-    return held.ok && held.value && held.value.status === 'approved' ? 'approved' : null;
-  };
-
-  /** Approves `id`; `closed` when it was answered or expired meanwhile. */
-  const approve = async (actor: Actor, id: string): Promise<'approved' | 'closed' | Response> => {
-    const answered = await answer(actor, id, { approved: true });
-    if (answered.ok) return 'approved';
-    return NOT_PENDING_CODES.has(answered.refusal.code) ? 'closed' : relay(answered.refusal);
-  };
-
   const routes: Record<string, Partial<Record<string, Serve>>> = {
     approvals: { GET: list },
     'approvals/mode': { GET: showMode, POST: chooseMode },
@@ -387,5 +337,5 @@ export const createApprovals = (args: {
     'approvals/:approvalId/answer': { POST: settle },
   };
 
-  return { modeOf, readReply, approve, routes };
+  return { modeOf, routes };
 };

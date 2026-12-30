@@ -533,7 +533,6 @@ export const approvalsText = (catalog: Catalog): ApprovalsMessages => {
     answering: t('experts.approvals.answering'),
     reasonLabel: t('experts.approvals.reasonLabel'),
     cancel: t('experts.approvals.cancel'),
-    replyHint: t('experts.approvals.replyHint'),
     readOnly: t('experts.approvals.readOnly'),
     requestTitle: t('experts.approvals.requestTitle'),
     waitingTitle: t('experts.approvals.waitingTitle'),
@@ -557,7 +556,7 @@ export const approvalsText = (catalog: Catalog): ApprovalsMessages => {
       expired: t('experts.approvals.statuses.expired'),
       closed: t('experts.approvals.statuses.closed'),
     },
-    modes: { read: mode('read'), reply: mode('reply'), click: mode('click') },
+    modes: { read: mode('read'), click: mode('click') },
     errors: errors(catalog, 'approvals'),
   };
 };
