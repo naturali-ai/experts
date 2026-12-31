@@ -74,6 +74,7 @@ the handler and renders `<ExpertsApp/>`.
 - [Handler routes](reference/handler-routes.md)
 - [Components](reference/components.md)
 - [Hooks](reference/hooks.md)
+- [Storybook](https://naturali.ai/experts/storybook/): every component working, on made-up data
 
 Projects, Experts, playbooks and the naturali API are documented at
 [naturali.ai/experts/docs](https://naturali.ai/experts/docs/).
