@@ -4,6 +4,7 @@ import { readCookie, serializeCookie } from './cookie.js';
 import { deriveKey, seal, unseal } from './crypto.js';
 import type { ExpertIds, Naturali, OauthSignIn, SignInProfile } from './naturali.js';
 import type { Identity, SessionActors } from './session.js';
+import type { HeldActor } from './sessionActor.js';
 
 /** A sign-in through an OAuth client of the project that declares `identity`. */
 export type SignInProvider = {
@@ -105,7 +106,7 @@ export const createOauthSignIn = (args: {
   land: (tokens: OauthSignIn) => Promise<SessionActors | null>;
   onSignIn: (event: SignInEvent) => Promise<void>;
   /** After the person signed in, before the session cookie is set. */
-  signedIn?: (providerId: string, actorId: string, accountId: string) => Promise<void>;
+  signedIn?: (providerId: string, actor: HeldActor, accountId: string) => Promise<void>;
 }) => {
   const key = deriveKey({ secret: args.secret });
   const flowCookie = `${args.cookieName}_oauth`;
@@ -209,7 +210,7 @@ export const createOauthSignIn = (args: {
       console.error(`experts-ui: onSignIn failed for a ${provider.id} sign-in`, error);
       return fail('SIGN_IN_UNAVAILABLE');
     }
-    await args.signedIn?.(provider.id, verified.value.actorId, profile.id);
+    await args.signedIn?.(provider.id, verified.value, profile.id);
     const session = await args.sessionCookie(actors, {
       email: profile.email,
       name: nameOf(profile),

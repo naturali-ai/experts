@@ -195,7 +195,9 @@ const experts = createExpertsHandler({
 `experts.getSession(request)` answers the signed-in person, or none; call it
 in `proxy.ts` to guard a route on the server. `actorId` is the actor the
 person works as and `personActorId` their own; they differ only in another
-[profile](profiles.md). `group` is the [group](groups.md) they act in, or `null`.
+[profile](profiles.md). `accessToken` is the active actor's token, in its group,
+and `personAccessToken` the person's own, outside any group. `group` is the
+[group](groups.md) they act in, or `null`.
 
 When naturali does not answer the refresh of an expired access token
 ([Sign-in](sign-in.md)), `getSession` throws `SessionUnavailableError` and the
