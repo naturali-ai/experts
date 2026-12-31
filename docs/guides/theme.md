@@ -82,7 +82,7 @@ default below, which follows the colors and the radius of the theme.
 | `--experts-button-danger-background` | `--experts-color-error` |
 | `--experts-button-danger-text` | `--experts-color-accent-text` |
 | `--experts-button-danger-border` | `--experts-button-border` |
-| `--experts-button-danger-hover-background` | `--experts-button-hover-background` |
+| `--experts-button-danger-hover-background` | `--experts-button-danger-background`, a shade towards `--experts-color-text` |
 
 The chat's send button keeps its own size.
 

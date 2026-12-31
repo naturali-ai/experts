@@ -87,6 +87,12 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<PageSection/>`            | A part of a `<PageLayout/>`: `title`, `description` and `children`                                                                                        |
 | `<PageTabs/>`               | Tabs between views of one subject: `tabs`, `selected`, `onSelect`; nothing for fewer than two ([tabs](../guides/layout.md#tabs))                          |
 | `<EmptyState/>`             | In place of content there is none of yet: `title`, `description`, `icon` and `action` ([empty pages](../guides/navigation.md#empty-pages)) |
+| `<ResourceList/>`           | Things of one kind, one per row: `status`, `error`, `onRetry`, `empty`, `more`, `label`, `messages` and `children` ([lists](../guides/navigation.md#lists)) |
+| `<ResourceRow/>`            | A row of it: `title`, `status`, `description` and `actions` |
+| `<PageLink/>`               | A link to the page of the view `view` names, with `params`; a plain click goes there inside the app, and a view with no page for them leaves only `children` |
+| `<Facts/>`                  | What is known of one thing: `facts`, each `{ id, label, value }` ([detail pages](../guides/navigation.md#detail-pages)) |
+| `<StatusBadge/>`            | The state a thing is in: `children`, and `tone`, one of `neutral` (the default), `success`, `warning` and `danger` |
+| `<TextField/>`              | A text field: `label`, `hint`, `error` and the props of an `<input>` ([a form](../guides/navigation.md#a-form)) |
 | `<Modal/>`                  | A short task over the page: `open`, `onClose`, `title`, `description`, `actions` and `children` ([a modal](../guides/navigation.md#a-modal)) |
 | `<ActionMenu/>`             | A "⋯" button with the actions on one thing: `label` and `items`, each `{ id, label, icon?, onSelect, danger?, disabled? }` ([an action menu](../guides/navigation.md#an-action-menu)) |
 | `<ToastProvider/>`          | Shows what [`useToast()`](hooks.md#usetoast) is given; `<ExpertsApp/>` has one                                                                         |

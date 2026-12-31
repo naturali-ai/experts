@@ -109,6 +109,7 @@ A page for one item of a list, such as `/projects/:project/runs/:run`.
 - **Nest its path** under the list's, which is how the list is found.
 - **Title it with the item's name**, not the kind of page: set `ownLayout` and
   draw the [`<PageLayout/>`](layout.md#a-page-of-your-own) in the page.
+- **Show what is known of it** with `<Facts/>`, a name and its value per row.
 - **Lead back to the list** with breadcrumbs, which also show on narrow
   screens, where the sidebar is closed.
 
@@ -140,6 +141,49 @@ const run: ExpertsView = {
 };
 ```
 
+## Lists
+
+Draw a page of things of one kind with `<ResourceList/>`: it shows the rows,
+and what goes in their place while they load, when they could not be read and
+when there are none.
+
+- **Link the name** to the item's page with `<PageLink/>`: it opens in a new tab
+  too, which a button doesn't.
+- **Put the state beside the name** with a `<StatusBadge/>`, in words: the color
+  only repeats them.
+- **Give `more`** while there is another page of rows.
+
+```tsx
+const Runs = ({ params }: { params: ViewParams }) => {
+  const { runs, status, retry, next } = useRuns(params.project); // yours
+  return (
+    <ResourceList
+      status={status}
+      error="The runs could not be read."
+      onRetry={retry}
+      empty={<EmptyState title="No runs yet" />}
+      more={next ? { onLoad: next.load, pending: next.pending, failed: next.failed } : undefined}
+    >
+      {runs.map((run) => (
+        <ResourceRow
+          key={run.id}
+          title={
+            <PageLink view="run" params={{ project: params.project!, run: run.id }}>
+              {run.name}
+            </PageLink>
+          }
+          status={run.failed ? <StatusBadge tone="danger">Failed</StatusBadge> : null}
+          description={run.startedAt}
+          actions={<RunActions run={run} />}
+        />
+      ))}
+    </ResourceList>
+  );
+};
+```
+
+`RunActions` is in [Actions](#a-toast).
+
 ## Empty pages
 
 A blank list doesn't say whether it failed, is loading or has nothing. Put an
@@ -159,38 +203,23 @@ A blank list doesn't say whether it failed, is loading or has nothing. Put an
   loading, or what failed with a way to try again.
 
 ```tsx
-const Runs = ({ params }: { params: ViewParams }) => {
+const NoRuns = ({ project }: { project: string }) => {
   const { ask } = useExperts();
-  const { runs, status, retry } = useRuns(params.project); // yours
-  if (status === 'loading') return <p aria-busy="true">Loading…</p>;
-  if (status === 'failed') {
-    return (
-      <p role="alert">
-        The runs could not be read.{' '}
-        <button type="button" className="experts-link" onClick={retry}>
-          Try again
+  return (
+    <EmptyState
+      title="No runs yet"
+      description="Each analysis the Expert makes of this project shows here."
+      action={
+        <button
+          type="button"
+          className="experts-button"
+          onClick={() => ask(`Run an analysis of project ${project}.`)}
+        >
+          Run an analysis
         </button>
-      </p>
-    );
-  }
-  if (runs.length === 0) {
-    return (
-      <EmptyState
-        title="No runs yet"
-        description="Each analysis the Expert makes of this project shows here."
-        action={
-          <button
-            type="button"
-            className="experts-button"
-            onClick={() => ask(`Run an analysis of project ${params.project}.`)}
-          >
-            Run an analysis
-          </button>
-        }
-      />
-    );
-  }
-  return <RunList runs={runs} />;
+      }
+    />
+  );
 };
 ```
 
@@ -220,6 +249,24 @@ const Runs = ({ params }: { params: ViewParams }) => {
 - **Name the action on its button**, "Delete run", not "OK", and put the way out
   first in `actions`: the first control gets the focus.
 - **Keep it open when the action fails**, with the message inside.
+
+### A form
+
+- **Use `<TextField/>`** for each field: it ties the label, the hint and the
+  error to the input.
+- **Say what to write** in `hint`, not in the placeholder, which goes away.
+- **Put in `error`** what is wrong with that field; a failure of the whole form
+  goes beside its button.
+
+```tsx
+<TextField
+  label="Name"
+  hint="Lowercase letters, numbers and hyphens."
+  error={taken ? 'Another run has this name.' : null}
+  value={name}
+  onChange={(event) => setName(event.target.value)}
+/>
+```
 
 ### A toast
 

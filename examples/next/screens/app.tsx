@@ -4,6 +4,9 @@ import { useState } from 'react';
 import {
   defineApp,
   PageLayout,
+  PageLink,
+  ResourceList,
+  ResourceRow,
   useExperts,
   type ViewParams,
 } from '@naturali/experts-ui/react';
@@ -15,33 +18,32 @@ const NOTES: Record<string, string> = {
 };
 
 const Notes = () => {
-  const { viewHref, openView, openPanel, selectSession } = useExperts();
+  const { openPanel, selectSession } = useExperts();
   return (
-    <ul className={styles.notes}>
+    <ResourceList>
       {Object.keys(NOTES).map((id) => (
-        <li key={id}>
-          <a
-            href={viewHref('note', { id }) ?? undefined}
-            onClick={(event) => {
-              event.preventDefault();
-              openView('note', { id });
-            }}
-          >
-            {id}
-          </a>
-          <button
-            type="button"
-            className="experts-link"
-            onClick={() => {
-              selectSession(null);
-              openPanel('note', { id });
-            }}
-          >
-            Open {id} beside the chat
-          </button>
-        </li>
+        <ResourceRow
+          key={id}
+          title={
+            <PageLink view="note" params={{ id }}>
+              {id}
+            </PageLink>
+          }
+          actions={
+            <button
+              type="button"
+              className="experts-link"
+              onClick={() => {
+                selectSession(null);
+                openPanel('note', { id });
+              }}
+            >
+              Open {id} beside the chat
+            </button>
+          }
+        />
       ))}
-    </ul>
+    </ResourceList>
   );
 };
 
