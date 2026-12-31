@@ -9,6 +9,11 @@ export type ExpertsSidebarSection = {
   /** Names the section for a view's `nav`; unique in its sidebar. */
   id: string;
   title: string;
+  /**
+   * In the title's place, such as the name of the project its links are of;
+   * gets the page's params, and the title to show until it has a name.
+   */
+  label?: ComponentType<{ params: ViewParams; title: string }>;
   icon?: ReactNode;
   /** Its place among the sidebar's sections and the items outside them. */
   order?: number;

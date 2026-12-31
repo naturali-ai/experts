@@ -2227,9 +2227,10 @@ a.experts-nav-item {
   margin-left: auto;
 }
 
-/* A notice or an error straight in the page keeps the column, over its own `margin: 0`. */
+/* A notice, an error or facts straight in the page keep the column, over their own `margin: 0`. */
 .experts-data__scroll > .experts-data__notice,
-.experts-data__scroll > .experts-data__error {
+.experts-data__scroll > .experts-data__error,
+.experts-data__scroll > .experts-data__fields {
   margin-right: auto;
   margin-left: auto;
 }

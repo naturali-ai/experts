@@ -157,6 +157,52 @@ describe('sidebars', () => {
     expect(screen.queryByRole('button', { name: 'Build' })).toBeNull();
   });
 
+  describe('a section with a label', () => {
+    const open = (label: NonNullable<ExpertsSidebar['sections']>[number]['label'], url = '/orgs/o_1/projects/p_1') => {
+      window.history.replaceState(null, '', url);
+      const nav = (order: number, section?: string) => ({ org: { order, section } });
+      render(
+        <ExpertsApp
+          sidebars={[{ id: 'org', title: 'Org', sections: [{ id: 'project', title: 'Project', label }] }]}
+          views={[
+            { id: 'list', title: 'Projects', path: '/orgs/:org/projects', page: page('Projects'), nav: nav(1) },
+            {
+              id: 'project',
+              title: 'General',
+              path: '/orgs/:org/projects/:project',
+              page: page('General'),
+              nav: nav(1, 'project'),
+            },
+          ]}
+        />,
+      );
+      return screen.findByRole('link', { name: 'Projects' });
+    };
+
+    it('is named by it, from the page\'s params', async () => {
+      await open(({ params, title }) => <>{`${title} ${params.project}`}</>);
+      const section = screen.getByRole('button', { name: 'Project p_1' });
+      expect(section.getAttribute('aria-expanded')).toBe('true');
+      expect(screen.getByRole('link', { name: 'General' }).getAttribute('aria-current')).toBe('page');
+    });
+
+    it('shows only on the pages of the thing it names', async () => {
+      const label = vi.fn(() => <>p</>);
+      await open(label, '/orgs/o_1/projects');
+      expect(screen.queryByRole('link', { name: 'General' })).toBeNull();
+      expect(label).not.toHaveBeenCalled();
+    });
+
+    it('keeps the title when the label throws', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await open(() => {
+        throw new Error('no name');
+      });
+      expect(screen.getByRole('button', { name: 'Project' })).toBeTruthy();
+      vi.restoreAllMocks();
+    });
+  });
+
   it('marks the nearest page above one without a link, and opens its section', async () => {
     await at('/projects/p_1/runs/r_1');
     expect(screen.getByRole('link', { name: 'Runs' }).getAttribute('aria-current')).toBe('true');

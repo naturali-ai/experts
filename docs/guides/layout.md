@@ -205,7 +205,7 @@ A sidebar:
 | `id`       | Names the sidebar for a view's `nav` and `sidebar`                                             |
 | `title`    | At the top, in the brand's place; required, except on `main`, which shows the brand            |
 | `header`   | Optional: a component under the title, such as a switch between projects; gets the page's `{ params }` |
-| `sections` | Optional: collapsible groups, each `{ id, title, icon?, order? }`                              |
+| `sections` | Optional: collapsible groups, each `{ id, title, label?, icon?, order? }`                      |
 
 `main` always exists: name it only to give it sections. It holds the parts
 above, and the library's pages show it. Its links to views go between
@@ -232,6 +232,9 @@ A view's place:
   path: "Runs".
 - **Sections** start closed, and open when the person arrives at one of their
   pages.
+- **A section's `label`** is a component in its title's place, such as the open
+  project's name. It gets the page's `{ params, title }`: show `title` until
+  the name is read. The title also shows if it throws.
 - **Hiding a link is no permission:** the page's path still opens it.
 
 The provider throws an `Error` naming the sidebar or the view when: two

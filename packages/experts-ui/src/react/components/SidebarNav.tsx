@@ -3,10 +3,11 @@
 import { useId, useState } from 'react';
 import { useExperts } from '../hooks.js';
 import { MAIN_SIDEBAR, pathParams, type SidebarGroup, type SidebarItem } from '../sidebars.js';
+import type { ViewParams } from '../views.js';
 import { ChevronIcon } from './icons.js';
 import type { ShellMessages } from './messages.js';
 import { plainClick } from './plainClick.js';
-import { Optional } from './ScreenBoundary.js';
+import { Optional, ScreenBoundary, viewKey } from './ScreenBoundary.js';
 import { useShellText } from './strings.js';
 
 export type SidebarNavProps = {
@@ -68,7 +69,7 @@ const NavLink = (props: { link: Link }) => {
   );
 };
 
-const Section = (props: { group: SidebarGroup; links: Link[] }) => {
+const Section = (props: { group: SidebarGroup; links: Link[]; params: ViewParams }) => {
   const { section } = props.group;
   const id = useId();
   const holdsCurrent = props.links.some((link) => link.current !== null);
@@ -96,7 +97,15 @@ const Section = (props: { group: SidebarGroup; links: Link[] }) => {
             </span>
           </Optional>
         ) : null}
-        <span className="experts-nav-item__label">{section.title}</span>
+        <span className="experts-nav-item__label">
+          {section.label ? (
+            <ScreenBoundary resetKey={viewKey(section.id, props.params)} fallback={() => section.title}>
+              <section.label params={props.params} title={section.title} />
+            </ScreenBoundary>
+          ) : (
+            section.title
+          )}
+        </span>
         <ChevronIcon />
       </button>
       <div id={id} className="experts-nav-section__items" hidden={!open}>
@@ -119,7 +128,7 @@ const Section = (props: { group: SidebarGroup; links: Link[] }) => {
 export const SidebarNav = (props: SidebarNavProps) => {
   const { page, sidebar, viewHref } = useExperts();
   const text = useShellText(props.messages);
-  const from = page.kind === 'view' ? page.params : {};
+  const from: ViewParams = page.kind === 'view' ? page.params : {};
   const linkTo = (item: SidebarItem): Link[] => {
     const params = pathParams(item.view, from);
     const href = viewHref(item.view.id, params);
@@ -146,7 +155,7 @@ export const SidebarNav = (props: SidebarNavProps) => {
       return links.map((link) => <NavLink key={`item:${entry.view.id}`} link={link} />);
     }
     return links.length
-      ? [<Section key={`section:${entry.section.id}`} group={entry} links={links} />]
+      ? [<Section key={`section:${entry.section.id}`} group={entry} links={links} params={from} />]
       : [];
   });
   if (!entries.length) return null;

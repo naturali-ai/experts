@@ -10,6 +10,7 @@ not limits the library checks.
 | ----------------------------------------------- | ---------------------------------------- |
 | The area of the app, with pages of its own      | [Another sidebar](#another-sidebar)      |
 | The subject, in the same area                   | [An item of the sidebar](#the-main-sidebar) |
+| The subject, in one resource inside another     | [A section of its own](#one-resource-inside-another) |
 | The angle on the same subject                   | [Tabs](#tabs)                            |
 | Nothing: they look something up beside the chat | [The side panel](#the-side-panel)        |
 | The depth: one item of a list                   | [A detail page](#detail-pages)           |
@@ -46,6 +47,40 @@ height, and scroll past that.
 - **Name a section** with the person's words for its subject ("People"), not
   with how the app is built.
 - **Order** by use, most used first.
+
+### One resource inside another
+
+A project of an organization has pages of its own, such as `/orgs/:org` and
+`/orgs/:org/projects/:project/members`. Another sidebar would lose the way back
+to the organization, so give the project a section of the organization's
+sidebar, of any size:
+
+- **Give each of its pages** a path that names it, and a place in the section:
+  the section shows only while one of the resource's pages is open.
+- **Name it with `label`**, the open project's name, over a `title` that says
+  the kind of thing.
+- **From tabs to a section** when the resource has more than 5 pages, or is
+  going to.
+
+```tsx
+const ProjectName = ({ params, title }: { params: ViewParams; title: string }) => (
+  <>{useProject(params.project)?.name ?? title}</> // yours; null while it loads
+);
+
+const org: ExpertsSidebar = {
+  id: 'org',
+  title: 'Organization',
+  sections: [{ id: 'project', title: 'Project', label: ProjectName, order: 3 }],
+};
+
+const members: ExpertsView = {
+  id: 'project-members',
+  title: 'Members',
+  path: '/orgs/:org/projects/:project/members',
+  page: Members,
+  nav: { org: { section: 'project', order: 2 } },
+};
+```
 
 ## Tabs
 
