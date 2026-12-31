@@ -1,24 +1,15 @@
 import type { ReactNode } from 'react';
-import { IBM_Plex_Mono, Instrument_Serif, Inter } from 'next/font/google';
+import { Instrument_Sans, JetBrains_Mono } from 'next/font/google';
 import '@naturali/experts-ui/styles.css';
 import './globals.css';
 
-const inter = Inter({ variable: '--font-inter', subsets: ['latin'] });
-const instrument = Instrument_Serif({
-  variable: '--font-instrument',
-  subsets: ['latin'],
-  weight: '400',
-});
-const plexMono = IBM_Plex_Mono({
-  variable: '--font-plex-mono',
-  subsets: ['latin'],
-  weight: ['400', '500'],
-});
+const instrument = Instrument_Sans({ variable: '--font-instrument', subsets: ['latin'] });
+const jetbrainsMono = JetBrains_Mono({ variable: '--font-jetbrains-mono', subsets: ['latin'] });
 
 export const metadata = { title: 'Experts example' };
 
 const RootLayout = ({ children }: { children: ReactNode }) => (
-  <html lang="en" className={`${inter.variable} ${instrument.variable} ${plexMono.variable}`}>
+  <html lang="en" className={`${instrument.variable} ${jetbrainsMono.variable}`}>
     <body>{children}</body>
   </html>
 );
