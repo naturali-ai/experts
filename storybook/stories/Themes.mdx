@@ -1,0 +1,24 @@
+import { Canvas, Meta, Source } from '@storybook/addon-docs/blocks';
+import * as Stories from './Themes.stories.tsx';
+import { THEMES } from '../src/themes/index.ts';
+
+<Meta of={Stories} />
+
+# Themes
+
+A theme is a set of CSS variables: no component changes. Choose one in the toolbar, above any story,
+and the whole app follows.
+
+<Canvas of={Stories.SideBySide} />
+
+Copy one as it is, or start yours from it. Load its fonts in your app. Every variable is in the
+[theme guide](https://github.com/naturali-ai/experts/blob/main/docs/guides/theme.md).
+
+{THEMES.filter((theme) => theme.css).map((theme) => (
+  <details key={theme.id}>
+    <summary>
+      <strong>{theme.title}</strong>: {theme.about}
+    </summary>
+    <Source code={theme.css} language="css" />
+  </details>
+))}

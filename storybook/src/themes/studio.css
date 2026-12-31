@@ -1,0 +1,30 @@
+[data-theme='studio'] {
+  --experts-color-scheme: dark;
+  --experts-font: 'Space Grotesk', system-ui, sans-serif;
+  --experts-font-display: 'Space Grotesk', system-ui, sans-serif;
+  --experts-color-background: #14101f;
+  --experts-color-surface: #1d172d;
+  --experts-color-field: #1d172d;
+  --experts-color-text: #f3efff;
+  --experts-color-muted: #b3a8cf;
+  --experts-color-border: #43375f;
+  --experts-color-rule: #2a2240;
+  --experts-color-hover: rgb(183 148 255 / 0.1);
+  --experts-color-accent: #b794ff;
+  --experts-color-accent-text: #1a0f33;
+  --experts-color-accent-strong: #d0b8ff;
+  --experts-color-signal: #ffb86b;
+  --experts-color-error: #ff8a8a;
+  --experts-color-success: #7ee2a8;
+  --experts-color-warning: #ffb86b;
+  --experts-color-focus: rgb(183 148 255 / 0.6);
+  --experts-color-user-bubble: #4a2f86;
+  --experts-color-user-bubble-text: #f3efff;
+  --experts-color-inverse: #f3efff;
+  --experts-color-inverse-text: #14101f;
+  --experts-radius: 20px;
+  --experts-input-padding: 12px 18px;
+  --experts-button-hover-background: #d0b8ff;
+  --experts-title-font-weight: 600;
+  --experts-title-line-height: 1;
+}

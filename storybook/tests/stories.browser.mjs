@@ -1,7 +1,7 @@
 // Opens the built Storybook in a browser: every story draws something, and the
 // app of the App stories does what only a real layout or bundle can show.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
 import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
@@ -79,6 +79,79 @@ describe('every story draws', { concurrency: 4 }, () => {
         assert.deepEqual(errors, []);
       } finally {
         await own.context().close();
+      }
+    });
+  }
+});
+
+const PACKAGE_STYLES = new URL('../../packages/experts-ui/styles.css', import.meta.url);
+const THEMES = new URL('../src/themes/', import.meta.url);
+const themes = (await readdir(THEMES))
+  .filter((file) => file.endsWith('.css'))
+  .map((file) => file.replace('.css', ''));
+
+const colorsOf = (css) =>
+  Object.fromEntries(
+    [...css.matchAll(/(--experts-color-[a-z-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value]),
+  );
+
+/** WCAG's contrast of two `#rrggbb` colors. */
+const contrast = (...colors) => {
+  const [low, high] = colors
+    .map((color) => {
+      const [r, g, b] = color
+        .match(/[0-9a-f]{2}/gi)
+        .map((part) => parseInt(part, 16) / 255)
+        .map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    })
+    .sort((a, b) => a - b);
+  return (high + 0.05) / (low + 0.05);
+};
+
+// What a person reads, on what it is drawn over.
+const READ = [
+  ...['text', 'muted', 'signal', 'error'].flatMap((name) => [
+    [name, 'background'],
+    [name, 'surface'],
+  ]),
+  ['accent-text', 'accent'],
+  ['user-bubble-text', 'user-bubble'],
+  ['inverse-text', 'inverse'],
+];
+
+describe('every theme', () => {
+  for (const theme of themes) {
+    test(`${theme} sets every color, and what is read has contrast`, async () => {
+      const defaults = await readFile(PACKAGE_STYLES, 'utf8');
+      const root = colorsOf(defaults.slice(defaults.indexOf(':root {'), defaults.indexOf('\n}')));
+      const own = colorsOf(await readFile(new URL(`${theme}.css`, THEMES), 'utf8'));
+      const missing = Object.keys(root).filter((name) => !(name in own));
+      assert.deepEqual(missing, []);
+      const faint = READ.map(([over, under]) => ({
+        over,
+        under,
+        ratio: contrast(own[`--experts-color-${over}`], own[`--experts-color-${under}`]),
+      })).filter(({ ratio }) => ratio < 4.5);
+      assert.deepEqual(faint, []);
+    });
+
+    test(`${theme} paints the page and the app when chosen`, async () => {
+      const own = colorsOf(await readFile(new URL(`${theme}.css`, THEMES), 'utf8'));
+      const page = await newPage();
+      try {
+        await open(page, `app-expertsapp--conversation&globals=theme:${theme}`);
+        await page.locator('.experts-shell').waitFor();
+        const painted = await page.evaluate(() =>
+          [document.body, document.querySelector('.experts-shell')].map((node) => {
+            const [r, g, b] = getComputedStyle(node).backgroundColor.match(/\d+/g).map(Number);
+            return `#${[r, g, b].map((part) => part.toString(16).padStart(2, '0')).join('')}`;
+          }),
+        );
+        const ground = own['--experts-color-background'];
+        assert.deepEqual(painted, [ground, ground]);
+      } finally {
+        await page.context().close();
       }
     });
   }

@@ -1,0 +1,33 @@
+[data-theme='ledger'] {
+  --experts-color-scheme: light;
+  --experts-font: 'Instrument Sans', system-ui, sans-serif;
+  --experts-font-display: 'Source Serif 4', Georgia, serif;
+  --experts-color-background: #faf7f0;
+  --experts-color-surface: #fffdf8;
+  --experts-color-field: #fffdf8;
+  --experts-color-text: #1b2333;
+  --experts-color-muted: #5b6170;
+  --experts-color-border: #c9c2b2;
+  --experts-color-rule: #e6dfd0;
+  --experts-color-hover: rgb(30 58 107 / 0.06);
+  --experts-color-accent: #1e3a6b;
+  --experts-color-accent-text: #fffdf8;
+  --experts-color-accent-strong: #14284b;
+  --experts-color-signal: #8a4b16;
+  --experts-color-error: #a3211d;
+  --experts-color-success: #2f6b3a;
+  --experts-color-warning: #8a4b16;
+  --experts-color-focus: rgb(30 58 107 / 0.5);
+  --experts-color-user-bubble: #e8e6df;
+  --experts-color-user-bubble-text: #1b2333;
+  --experts-color-inverse: #1b2333;
+  --experts-color-inverse-text: #fffdf8;
+  --experts-radius: 0;
+  --experts-button-radius: 0;
+  --experts-button-padding: 10px 22px;
+  --experts-button-hover-background: #14284b;
+  --experts-link-decoration: underline;
+  --experts-title-font-size: 2.5rem;
+  --experts-title-line-height: 1.05;
+  --experts-title-letter-spacing: -0.01em;
+}
