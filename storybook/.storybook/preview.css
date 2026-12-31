@@ -1,0 +1,6 @@
+body,
+.docs-story {
+  margin: 0;
+  color: var(--experts-color-text);
+  background: var(--experts-color-background);
+}

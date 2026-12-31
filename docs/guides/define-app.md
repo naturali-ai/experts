@@ -38,7 +38,7 @@ export default function Page() {
 
 - **Export it as the default**, and start the file with `'use client'`: its
   components run in the browser.
-- [`examples/next`](../../examples/next/screens/app.tsx) has a complete one.
+- [`storybook/src/screens.tsx`](../../storybook/src/screens.tsx) has a complete one.
 
 ## What it takes
 
