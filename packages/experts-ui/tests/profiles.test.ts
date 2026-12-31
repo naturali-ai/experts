@@ -259,6 +259,8 @@ describe('profiles', () => {
       });
       const listed = calls.filter((call) => call.url.startsWith(`${NATURALI}/actors?`));
       expect(listed.map((call) => new URL(call.url).searchParams.getAll('owner_actor_id'))).toEqual([[KEPT]]);
+      const own = calls.find((call) => call.url === `${NATURALI}/actors/${PERSON}`);
+      expect(own?.authorization).toBe(`Bearer access_${PERSON}_1`);
     });
 
     it('lists, reads and selects the joined actor’s profiles when signed in as the one that stays', async () => {
@@ -508,6 +510,7 @@ describe('profiles', () => {
       accessToken: `access_${BRAND}_1`,
       groupId: null,
       personActorId: PERSON,
+      personAccessToken: 'access_actor_ana_1',
     });
     const session = await handler.handler(get('session', selected));
     expect(await session.json()).toMatchObject({ actor: { id: BRAND, email: 'ana@example.com' } });

@@ -12,7 +12,13 @@ import type { ActorAddressRead, IdentityRead, Naturali } from './naturali.js';
 import { safeNext } from './oauthSignIn.js';
 import type { Outcome, Refusal } from './sdk.js';
 import type { SessionResult } from './session.js';
-import { namesSessionActor, resolveSessionActor } from './sessionActor.js';
+import {
+  activeActorOf,
+  namesSessionActor,
+  resolveSessionActor,
+  type HeldActor,
+  type ReadOwnActor,
+} from './sessionActor.js';
 
 /**
  * An account at a provider the signed-in person links to their actor, through
@@ -64,7 +70,7 @@ export type ChatAccountProvider = {
 export type AccountProvider = OauthAccountProvider | ChatAccountProvider;
 
 type Serve = (request: Request, params: Record<string, string>) => Promise<Response>;
-type Actor = { actorId: string; accessToken: string; personActorId: string };
+type Actor = { actorId: string; accessToken: string; personActorId: string; personAccessToken: string };
 
 const PROVIDER_ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 // A person links a handful of identities; past this many pages the list is cut.
@@ -130,6 +136,7 @@ const accountIdOf = (provider: OauthAccountProvider, identity: IdentityRead): st
 export const createAccountRoutes = (args: {
   providers: AccountProvider[];
   naturali: Naturali;
+  readOwn: ReadOwnActor;
   requestCode: RequestChannelCode;
   secret: string;
   cookieName: string;
@@ -172,21 +179,22 @@ export const createAccountRoutes = (args: {
     });
 
   /** Whether an address naturali answers bound to `boundId` is bound to the session's actor. */
-  const boundTo = (boundId: string | null, actorId: string): Promise<Outcome<boolean>> =>
-    namesSessionActor(naturali, { answered: [boundId], heldId: actorId });
+  const boundTo = (boundId: string | null, held: HeldActor): Promise<Outcome<boolean>> =>
+    namesSessionActor(args.readOwn, { answered: [boundId], held });
 
   /** The addresses bound to the person's actor: another's is never theirs to see or release. */
-  const readAddresses = async (actorId: string): Promise<Outcome<ActorAddressRead[]>> => {
-    const read = await naturali.listActorAddresses(actorId);
+  const readAddresses = async (held: HeldActor): Promise<Outcome<ActorAddressRead[]>> => {
+    const read = await naturali.listActorAddresses(held.actorId);
     if (!read.ok) return read;
-    if (read.value.every((address) => address.actorId === actorId)) return read;
-    const actor = await resolveSessionActor(naturali, actorId);
+    if (read.value.every((address) => address.actorId === held.actorId)) return read;
+    const actor = await resolveSessionActor(args.readOwn, held);
     if (!actor.ok) return actor;
     const { ids } = actor.value;
     return { ok: true, value: read.value.filter((address) => ids.includes(address.actorId ?? '')) };
   };
 
-  const bindAddress = async (identifier: string, actorId: string): Promise<Outcome<true>> => {
+  const bindAddress = async (identifier: string, held: HeldActor): Promise<Outcome<true>> => {
+    const { actorId } = held;
     const found = await naturali.findAddress(identifier);
     if (!found.ok) return found;
     let { address } = found.value;
@@ -196,7 +204,7 @@ export const createAccountRoutes = (args: {
       if (!created.ok) return created;
       address = created.value;
     }
-    const bound = await boundTo(address.actorId, actorId);
+    const bound = await boundTo(address.actorId, held);
     if (!bound.ok) return bound;
     if (bound.value) return { ok: true, value: true };
     return naturali.setAddressActor({ addressId: address.id, actorId });
@@ -208,11 +216,11 @@ export const createAccountRoutes = (args: {
    */
   const bindAddresses = async (
     provider: OauthAccountProvider,
-    actorId: string,
+    held: HeldActor,
     accountId: string,
   ): Promise<boolean> => {
     for (const identifier of provider.addresses?.(accountId) ?? []) {
-      const bound = await bindAddress(identifier, actorId);
+      const bound = await bindAddress(identifier, held);
       if (!bound.ok) {
         console.error(
           `experts-ui: a ${provider.id} address could not be bound (${bound.refusal.status} ${bound.refusal.code})`,
@@ -226,7 +234,7 @@ export const createAccountRoutes = (args: {
   // Releases only an address bound to this actor: another binding is not the person's.
   const releaseAddresses = async (
     provider: OauthAccountProvider,
-    actorId: string,
+    held: HeldActor,
     accountId: string,
   ): Promise<Outcome<true>> => {
     for (const identifier of provider.addresses?.(accountId) ?? []) {
@@ -234,7 +242,7 @@ export const createAccountRoutes = (args: {
       if (!found.ok) return found;
       const { address } = found.value;
       if (!address) continue;
-      const bound = await boundTo(address.actorId, actorId);
+      const bound = await boundTo(address.actorId, held);
       if (!bound.ok) return bound;
       if (!bound.value) continue;
       const released = await naturali.setAddressActor({ addressId: address.id, actorId: null });
@@ -303,7 +311,7 @@ export const createAccountRoutes = (args: {
     args.withActor(request, async (actor) => {
       const [identities, addresses] = await Promise.all([
         byId.size ? readIdentities(actor.actorId) : null,
-        chatsById.size ? readAddresses(actor.actorId) : null,
+        chatsById.size ? readAddresses(activeActorOf(actor)) : null,
       ]);
       if (identities && !identities.ok) {
         return logged(identities.refusal, 'the actor’s identities could not be listed');
@@ -431,16 +439,17 @@ export const createAccountRoutes = (args: {
       );
       return fail('ACCOUNT_LINK_UNAVAILABLE', kept);
     }
+    const held = activeActorOf(session);
     for (const account of linkedOf(provider, identities.value)) {
-      if (!(await bindAddresses(provider, flow.actorId, account.account_id))) {
+      if (!(await bindAddresses(provider, held, account.account_id))) {
         return fail('ACCOUNT_LINK_UNAVAILABLE', kept);
       }
     }
     return back('account_linked', provider.id, kept);
   };
 
-  const unlinkChats = async (provider: ChatAccountProvider, actorId: string): Promise<Response> => {
-    const addresses = await readAddresses(actorId);
+  const unlinkChats = async (provider: ChatAccountProvider, held: HeldActor): Promise<Response> => {
+    const addresses = await readAddresses(held);
     if (!addresses.ok) {
       return logged(addresses.refusal, 'the actor’s addresses could not be listed');
     }
@@ -458,7 +467,7 @@ export const createAccountRoutes = (args: {
     if (body instanceof Response) return body;
     return args.withActor(request, async (actor) => {
       const chat = chatsById.get(params.provider ?? '');
-      if (chat) return unlinkChats(chat, actor.actorId);
+      if (chat) return unlinkChats(chat, activeActorOf(actor));
       const provider = byId.get(params.provider ?? '');
       if (!provider) return providerNotFound();
       const identities = await readIdentities(actor.actorId);
@@ -476,7 +485,7 @@ export const createAccountRoutes = (args: {
       }
       for (const [index, identity] of linked.entries()) {
         const accountId = accountIdOf(provider, identity) ?? '';
-        const released = await releaseAddresses(provider, actor.actorId, accountId);
+        const released = await releaseAddresses(provider, activeActorOf(actor), accountId);
         if (!released.ok) return logged(released.refusal, `a ${provider.id} address could not be released`);
         const unlinked = await naturali.unlinkIdentity({
           actorId: actor.actorId,
@@ -514,9 +523,9 @@ export const createAccountRoutes = (args: {
    * After a sign-in through a provider that is also an account provider, binds
    * the account's addresses; a refusal is logged and the sign-in goes on.
    */
-  const signedIn = async (providerId: string, actorId: string, accountId: string) => {
+  const signedIn = async (providerId: string, held: HeldActor, accountId: string) => {
     const provider = byId.get(providerId);
-    if (provider) await bindAddresses(provider, actorId, accountId);
+    if (provider) await bindAddresses(provider, held, accountId);
   };
 
   return {

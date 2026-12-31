@@ -378,6 +378,7 @@ describe('createExpertsHandler', () => {
       signedIn: true,
       actorId: 'actor_ana',
       personActorId: 'actor_ana',
+      personAccessToken: 'access_1',
       group: null,
       email: 'ana@example.com',
       name: null,
@@ -517,6 +518,7 @@ describe('createExpertsHandler', () => {
       actorId: 'actor_ana',
       accessToken: 'access_1',
       personActorId: 'actor_ana',
+      personAccessToken: 'access_1',
       groupId: null,
     });
 
@@ -2206,7 +2208,7 @@ describe('mcp', () => {
     expect(await (await handler.handler(get('mcp', cookie))).json()).toEqual({ mcp: null });
   });
 
-  it('answers the server, its actions and the person’s clients, read with the project key', async () => {
+  it('answers the server, its actions and the person’s clients, their actor read with their token', async () => {
     const { cookie, handler } = await signedIn(withMcp());
     replies.push(
       reply(200, serverRecord),
@@ -2244,8 +2246,9 @@ describe('mcp', () => {
     expect(calls.map((call) => call.authorization)).toEqual([
       `Bearer ${API_KEY}`,
       `Bearer ${API_KEY}`,
-      `Bearer ${API_KEY}`,
+      'Bearer access_1',
     ]);
+    expect(calls[2]).toMatchObject({ url: `${NATURALI}/actors/actor_ana`, method: 'GET' });
     const server = calls.find((call) => call.url.endsWith(`/mcp-servers/${MCP_SERVER_ID}`));
     expect(server).toBeDefined();
     const grants = new URL(calls.find((call) => call.url.includes('/grants'))?.url ?? '');
@@ -2275,6 +2278,41 @@ describe('mcp', () => {
       url: `${NATURALI}/mcp-servers/${MCP_SERVER_ID}/grants/mcpag_one`,
       method: 'DELETE',
       authorization: `Bearer ${API_KEY}`,
+    });
+  });
+
+  it('sends a joined actor’s session to sign-in when its clients are read', async () => {
+    const { cookie, handler } = await signedIn(withMcp());
+    replies.push(
+      reply(200, serverRecord),
+      reply(200, { data: [grant('mcpag_one', 'actor_kept')], next_cursor: null }),
+      refusal(401, 'UNAUTHORIZED'),
+      refusal(401, 'ACTOR_TOKEN_INVALID'),
+    );
+    const response = await handler.handler(get('mcp', cookie));
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ error: { code: 'UNAUTHENTICATED' } });
+    expect(response.headers.get('set-cookie') ?? '').toMatch(/^experts_session=; /);
+    expect(calls[2]).toMatchObject({
+      url: `${NATURALI}/actors/actor_ana`,
+      authorization: 'Bearer access_1',
+    });
+    expect(calls[3]).toMatchObject({ url: `${NATURALI}/actor-tokens/refresh` });
+  });
+
+  it('disconnects a client of an actor not joined when a grant names an id it does not hold', async () => {
+    const { cookie, handler } = await signedIn(withMcp());
+    replies.push(
+      reply(200, { data: [grant('mcpag_one'), grant('mcpag_bob', 'actor_bob')], next_cursor: null }),
+      reply(200, { id: 'actor_ana', name: 'Ana', identities: [], tags: {} }),
+      reply(204),
+    );
+    const response = await handler.handler(post('mcp/clients/mcpag_one/disconnect', {}, cookie));
+    expect(response.status).toBe(204);
+    expect(calls[1]).toMatchObject({ url: `${NATURALI}/actors/actor_ana`, authorization: 'Bearer access_1' });
+    expect(calls[2]).toMatchObject({
+      url: `${NATURALI}/mcp-servers/${MCP_SERVER_ID}/grants/mcpag_one`,
+      method: 'DELETE',
     });
   });
 

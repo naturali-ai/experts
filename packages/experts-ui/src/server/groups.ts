@@ -6,7 +6,7 @@ import type { Mint } from './mint.js';
 import type { ActorRead, GroupMemberRead, Naturali, Tokens } from './naturali.js';
 import type { Outcome, Refusal } from './sdk.js';
 import type { SessionResult } from './session.js';
-import { resolveSessionActor } from './sessionActor.js';
+import { resolveSessionActor, type HeldActor, type ReadOwnActor } from './sessionActor.js';
 
 export type GroupMemberAddedEvent = {
   /** The actor added, found or created by its address. */
@@ -83,39 +83,41 @@ const readMembers = async (
   return { ok: true, value: members };
 };
 
-/** The member that is the actor a session holds as `heldId`; `null` when none is. */
+/** The member that is the actor a session holds; `null` when none is. */
 const memberOf = async (
-  naturali: Naturali,
+  readOwn: ReadOwnActor,
   members: GroupMemberRead[],
-  heldId: string,
+  held: HeldActor,
 ): Promise<Outcome<GroupMemberRead | null>> => {
-  const held = members.find((item) => item.actorId === heldId);
-  if (held || !members.length) return { ok: true, value: held ?? null };
-  const person = await resolveSessionActor(naturali, heldId);
+  const named = members.find((item) => item.actorId === held.actorId);
+  if (named || !members.length) return { ok: true, value: named ?? null };
+  const person = await resolveSessionActor(readOwn, held);
   if (!person.ok) return person;
   const { ids } = person.value;
   return { ok: true, value: members.find((item) => ids.includes(item.actorId)) ?? null };
 };
 
-/** The role in a group of the actor a session holds as `actorId`, read live; `null` when it is not in it. */
+/** The role in a group of the actor a session holds, read live; `null` when it is not in it. */
 export const groupRoleOf = async (
   naturali: Naturali,
-  args: { groupId: string; actorId: string },
+  readOwn: ReadOwnActor,
+  args: { groupId: string; held: HeldActor },
 ): Promise<Outcome<GroupRole | null>> => {
   const members = await readMembers(naturali, args.groupId);
   if (!members.ok) return members.refusal.status === 404 ? { ok: true, value: null } : members;
-  const member = await memberOf(naturali, members.value, args.actorId);
+  const member = await memberOf(readOwn, members.value, args.held);
   return member.ok ? { ok: true, value: member.value?.role ?? null } : member;
 };
 
 /**
- * The groups the signed-in person is in and the members of each. Every
- * naturali call carries the project key, so the person's role is read again on
- * each one: a group they are not in is not found, and only its admin writes.
+ * The groups the signed-in person is in and the members of each. Groups are
+ * read and written with the project key, so the person's role is read again on
+ * each call: a group they are not in is not found, and only its admin writes.
  * The person is always their own actor, never one of their profiles.
  */
 export const createGroupRoutes = (args: {
   naturali: Naturali;
+  readOwn: ReadOwnActor;
   mint: Mint;
   admits: Admits;
   onGroupMemberAdded: ((event: GroupMemberAddedEvent) => Promise<void>) | null;
@@ -127,7 +129,7 @@ export const createGroupRoutes = (args: {
 }): Record<string, Partial<Record<string, Serve>>> => {
   const { naturali } = args;
 
-  // Every call here is the project key's, so no answer tells of the person's token.
+  // Only the person's own actor is read with their token; its refusal is logged.
   const signedIn = async (
     request: Request,
     run: (session: SignedIn) => Promise<Response>,
@@ -168,7 +170,10 @@ export const createGroupRoutes = (args: {
       }
       if (!group.ok) return logged(group.refusal, 'a group could not be read');
       if (!members.ok) return logged(members.refusal, 'the members could not be listed');
-      const self = await memberOf(naturali, members.value, session.personActorId);
+      const self = await memberOf(args.readOwn, members.value, {
+        actorId: session.personActorId,
+        accessToken: session.personAccessToken,
+      });
       if (!self.ok) return logged(self.refusal, 'the person’s actor could not be read');
       if (!self.value) return groupNotFound();
       const { actorId, role } = self.value;

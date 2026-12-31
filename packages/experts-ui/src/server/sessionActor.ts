@@ -1,53 +1,68 @@
 import type { ClientFor } from './client.js';
-import { readActor, type ActorRead, type Naturali } from './naturali.js';
+import { readActor, type ActorRead } from './naturali.js';
 import { call, type Outcome } from './sdk.js';
 
-type Reads = Pick<Naturali, 'getActor'>;
+/** An actor a session holds, with the access token naturali issued it. */
+export type HeldActor = { actorId: string; accessToken: string };
 
 /**
- * The actor a session holds as `heldId`, as naturali answers it, and every id
- * naming it: `heldId` and, once it was joined into another actor, that one's
- * id, which naturali answers in its place.
+ * Reads a held actor with its own access token, never the app's credential.
+ * naturali refuses a joined actor's token with `401`.
+ */
+export type ReadOwnActor = (held: HeldActor) => Promise<Outcome<ActorRead>>;
+
+export const createReadOwnActor =
+  (args: { clientFor: ClientFor; projectId: string }): ReadOwnActor =>
+  (held) =>
+    call({
+      run: () =>
+        args.clientFor(held.accessToken).actors.getActor({
+          path: { project_id: args.projectId, actor_id: held.actorId },
+        }),
+      read: readActor,
+    });
+
+/**
+ * The actor a session holds, as naturali answers it, and every id naming it:
+ * its id and, once it was joined into another actor, that one's id, which
+ * naturali answers in its place.
  */
 export const resolveSessionActor = async (
-  naturali: Reads,
-  heldId: string,
+  readOwn: ReadOwnActor,
+  held: HeldActor,
 ): Promise<Outcome<{ actor: ActorRead; ids: string[] }>> => {
-  const read = await naturali.getActor(heldId);
+  const read = await readOwn(held);
   if (!read.ok) return read;
-  const ids = read.value.id === heldId ? [heldId] : [heldId, read.value.id];
+  const ids = read.value.id === held.actorId ? [held.actorId] : [held.actorId, read.value.id];
   return { ok: true, value: { actor: read.value, ids } };
 };
 
 /**
  * Whether one of `answered`, ids naturali answers, names the actor a session
- * holds as `heldId`. Reads naturali only when none is `heldId` itself.
+ * holds. Reads naturali only when none is the held id itself.
  */
 export const namesSessionActor = async (
-  naturali: Reads,
-  args: { answered: (string | null | undefined)[]; heldId: string },
+  readOwn: ReadOwnActor,
+  args: { answered: (string | null | undefined)[]; held: HeldActor },
 ): Promise<Outcome<boolean>> => {
   const answered = args.answered.filter((id): id is string => typeof id === 'string');
   if (!answered.length) return { ok: true, value: false };
-  if (answered.includes(args.heldId)) return { ok: true, value: true };
-  const resolved = await resolveSessionActor(naturali, args.heldId);
+  if (answered.includes(args.held.actorId)) return { ok: true, value: true };
+  const resolved = await resolveSessionActor(readOwn, args.held);
   if (!resolved.ok) return resolved;
   return { ok: true, value: answered.some((id) => resolved.value.ids.includes(id)) };
 };
 
 /**
- * The session's own actor, read with its access token, never the app's
- * credential. naturali refuses a joined actor's token with `401`.
+ * A session's active actor with its own token: the person's, outside any
+ * group, when the active actor is theirs.
  */
-export const readOwnActor = (args: {
-  clientFor: ClientFor;
-  projectId: string;
-  actor: { actorId: string; accessToken: string };
-}): Promise<Outcome<ActorRead>> =>
-  call({
-    run: () =>
-      args.clientFor(args.actor.accessToken).actors.getActor({
-        path: { project_id: args.projectId, actor_id: args.actor.actorId },
-      }),
-    read: readActor,
-  });
+export const activeActorOf = (session: {
+  actorId: string;
+  accessToken: string;
+  personActorId: string;
+  personAccessToken: string;
+}): HeldActor => ({
+  actorId: session.actorId,
+  accessToken: session.actorId === session.personActorId ? session.personAccessToken : session.accessToken,
+});

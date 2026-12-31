@@ -129,6 +129,9 @@ options, minimum, maximum, pattern, required, manual, editable }`. `required`
 ## MCP
 
 For an Expert declared with `mcp` ([Connect an AI](https://naturali.ai/experts/docs/connect-an-ai)).
+When a client names an actor the session does not hold, the handler reads the
+session's actor with the person's own token; a person whose actor was joined
+into another is answered `401 UNAUTHENTICATED` and signs in again.
 
 | Route                               | Does                                                                   |
 | ----------------------------------- | ---------------------------------------------------------------------- |

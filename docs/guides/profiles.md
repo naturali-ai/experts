@@ -70,7 +70,8 @@ actor cannot be read is refused with `SIGN_IN_UNAVAILABLE`.
   created and owned; a throw deletes it and answers
   `502 PROFILE_UNAVAILABLE`.
 - `experts.getSession(request)` and `experts.withActor` answer `actorId`, the
-  active profile, and `personActorId`, the person's own.
+  active profile, with its `accessToken`, and `personActorId`, the person's
+  own, with its `personAccessToken`.
 - Deleting the account deletes every profile, then P, which naturali refuses
   to delete while it owns any; `onDeleteAccount` runs once for each.
 

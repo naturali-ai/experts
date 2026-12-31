@@ -33,7 +33,7 @@ import {
   type SignInProvider,
 } from './oauthSignIn.js';
 import type { Refusal } from './sdk.js';
-import { readOwnActor } from './sessionActor.js';
+import { createReadOwnActor, type HeldActor } from './sessionActor.js';
 import { createSessionStore, SessionUnavailableError, type SessionResult } from './session.js';
 import { eventStream, relayTurn, type ChatStreamEvent } from './stream.js';
 import type { ApprovalModeId } from '../shared/approvals.js';
@@ -171,6 +171,8 @@ export type Actor = {
   accessToken: string;
   /** The signed-in person's own actor. */
   personActorId: string;
+  /** The access token of `personActorId`; `accessToken` is the active actor's. */
+  personAccessToken: string;
   /** The actor group the call acts in; `null` for none. */
   groupId: string | null;
 };
@@ -366,6 +368,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     projectId: config.projectId,
     clientFor,
   });
+  const readOwn = createReadOwnActor({ clientFor, projectId: config.projectId });
   const sessions = createSessionStore({
     secret: config.sessionSecret,
     cookieName,
@@ -428,6 +431,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
           actorId: session.actorId,
           accessToken: session.accessToken,
           personActorId: session.personActorId,
+          personAccessToken: session.personAccessToken,
           groupId: session.group?.id ?? null,
         }),
       );
@@ -444,6 +448,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   const profiles = createProfiles({
     max: profilesMax,
     naturali,
+    readOwn,
     mint,
     accountProviders: [...new Set([...accountProviders, ...providers].map((item) => item.id))],
     welcome: createWelcome({ welcome, naturali, expert }),
@@ -506,7 +511,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   };
 
   // Bound once the account routes exist, below; a sign-in only runs after.
-  let accountSignedIn: (providerId: string, actorId: string, accountId: string) => Promise<void> =
+  let accountSignedIn: (providerId: string, actor: HeldActor, accountId: string) => Promise<void> =
     async () => {};
 
   const oauthSignIn = createOauthSignIn({
@@ -523,7 +528,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     sessionCookie: sessions.sessionCookie,
     land: profiles.land,
     onSignIn,
-    signedIn: (providerId, actorId, accountId) => accountSignedIn(providerId, actorId, accountId),
+    signedIn: (providerId, actor, accountId) => accountSignedIn(providerId, actor, accountId),
   });
 
   const signInMethods = { email: emailSignIn, providers: oauthSignIn.providers };
@@ -565,7 +570,10 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     }
     const kept = (response: Response) => withCookie(response, session.setCookie);
     // The person's profiles go with them, their own actor last.
-    const account = await profiles.accountIds(session.personActorId);
+    const account = await profiles.accountIds({
+      actorId: session.personActorId,
+      accessToken: session.personAccessToken,
+    });
     if (!account.ok) {
       console.error(
         `experts-ui: the profiles could not be listed (${account.refusal.status} ${account.refusal.code})`,
@@ -586,7 +594,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
       // refuses once joined: the session then goes to sign-in.
       if (deleted.refusal.code === 'ACTOR_JOINED' && actorId === session.actorId) {
         const own = await watchToken(session.accessToken, () =>
-          readOwnActor({ clientFor, projectId: config.projectId, actor: session }),
+          readOwn(session),
         );
         if (own.refused) {
           const after = await refuse();
@@ -750,6 +758,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
   const accounts = createAccountRoutes({
     providers: accountProviders,
     naturali,
+    readOwn,
     requestCode: createChannelCodes({ projectId: config.projectId, clientFor }),
     secret: config.sessionSecret,
     cookieName,
@@ -772,6 +781,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     ...(config.groups
       ? createGroupRoutes({
           naturali,
+          readOwn,
           mint,
           admits,
           onGroupMemberAdded: config.onGroupMemberAdded ?? null,
@@ -798,6 +808,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     ...createCreditRoutes({
       projectId: config.projectId,
       naturali,
+      readOwn,
       clientFor,
       path: creditsPath,
       publicOrigin,
@@ -821,6 +832,7 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     ...createToolRoutes({ tools, naturali, withActor }),
     ...createMcpRoutes({
       naturali,
+      readOwn,
       consent: createConsent({ projectId: config.projectId, clientFor }),
       expert,
       withActor: withOwnActor,

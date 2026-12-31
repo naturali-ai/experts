@@ -188,6 +188,7 @@ describe('the active group', () => {
     expect(run).toHaveBeenCalledWith({
       actorId: PERSON,
       personActorId: PERSON,
+      personAccessToken: 'access_actor_ana_1',
       groupId: GROUP,
       accessToken: 'access_in_group',
     });
@@ -408,6 +409,8 @@ describe('the members', () => {
       role: 'member',
       members: [{ actor_id: KEPT, you: true }, { actor_id: BOB, you: false }],
     });
+    const own = calls.find((call) => call.url === `${NATURALI}/actors/${PERSON}`);
+    expect(own?.authorization).toBe(`Bearer access_${PERSON}_1`);
 
     groupReads([KEPT, 'member'], [BOB, 'admin']);
     on('GET', `/actors/${PERSON}`, reply(200, actor(KEPT, { name: 'Ana' })));
