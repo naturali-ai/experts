@@ -17,8 +17,7 @@
   },
   "ignorePatterns": [
     "**/dist/**",
-    "**/.next/**",
-    "**/next-env.d.ts"
+    "**/storybook-static/**"
   ],
   "rules": {
     "for-direction": "error",

@@ -30,7 +30,7 @@ documented at [naturali.ai/experts/docs](https://naturali.ai/experts/docs/).
 | Path                  | What                                          |
 | --------------------- | --------------------------------------------- |
 | `packages/experts-ui` | `@naturali/experts-ui`                        |
-| `examples/next`       | Next.js (app router) app mounting the handler |
+| `storybook`           | Storybook of the components, on made-up data  |
 | `docs`                | The package's documentation                   |
 
 ## Develop
@@ -38,10 +38,9 @@ documented at [naturali.ai/experts/docs](https://naturali.ai/experts/docs/).
 ```bash
 pnpm install
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
-cp examples/next/.env.example examples/next/.env.local  # then fill it in
-pnpm --filter experts-example-next dev
+pnpm --filter experts-storybook dev  # http://localhost:6006, needs no naturali project
 pnpm exec playwright install chromium  # once
-pnpm test:browser  # dist/browser and the example, in a browser
+pnpm test:browser  # dist/browser and every story, in a browser
 ```
 
 ## License

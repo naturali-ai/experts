@@ -1,5 +1,3 @@
-'use client';
-
 import { useState } from 'react';
 import {
   defineApp,
@@ -10,7 +8,7 @@ import {
   useExperts,
   type ViewParams,
 } from '@naturali/experts-ui/react';
-import styles from './notes.module.css';
+import styles from './screens.module.css';
 
 const NOTES: Record<string, string> = {
   welcome: 'Ask the Expert about anything on this page.',
@@ -81,6 +79,7 @@ const Broken = (): never => {
   throw new Error('This screen fails on purpose.');
 };
 
+/** What a project adds to the app: its own screens and texts, in one file. */
 export default defineApp({
   messages: {
     en: { 'experts.chat.empty': 'Ask about your notes.' },

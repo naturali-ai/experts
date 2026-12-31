@@ -1,0 +1,29 @@
+{
+  "name": "experts-storybook",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "storybook dev -p 6006",
+    "build": "storybook build --quiet",
+    "typecheck": "tsc --noEmit",
+    "test:browser": "storybook build --quiet && node --test tests/stories.browser.mjs"
+  },
+  "dependencies": {
+    "@fontsource/instrument-sans": "^6.0.0",
+    "@fontsource/jetbrains-mono": "^6.0.0",
+    "@naturali/experts-ui": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@storybook/addon-docs": "^11.1.1",
+    "@storybook/react-vite": "^11.1.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "storybook": "^11.1.1",
+    "typescript": "~7.1.2",
+    "vite": "^8.4.6"
+  }
+}
