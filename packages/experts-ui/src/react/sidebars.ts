@@ -26,6 +26,12 @@ export type ExpertsSidebar = {
   /** Under the title, such as a switch between projects; gets the page's params. */
   header?: ComponentType<{ params: ViewParams }>;
   sections?: ExpertsSidebarSection[];
+  /**
+   * At the bottom, a link to a view's page in the sidebar above this one, in
+   * place of "Back to main app"; it keeps the page's params the view's path
+   * names. Not on `main`.
+   */
+  back?: { view: string; title: string };
 };
 
 /** A view's link in a sidebar. */
@@ -52,11 +58,14 @@ const byOrder = <T extends { order?: number }>(a: T, b: T) => {
 
 const checkSidebars = (sidebars: readonly ExpertsSidebar[]): ExpertsSidebar[] => {
   const ids = new Set<string>();
-  for (const { id, title, header, sections = [] } of sidebars) {
+  for (const { id, title, header, back, sections = [] } of sidebars) {
     if (ids.has(id)) throw new Error(`Sidebar "${id}": another sidebar has the same id.`);
     ids.add(id);
     if (id === MAIN_SIDEBAR && (title !== undefined || header)) {
       throw new Error(`Sidebar "${id}": it shows the brand, not a title or a header.`);
+    }
+    if (id === MAIN_SIDEBAR && back) {
+      throw new Error(`Sidebar "${id}": it is the top one, with nothing to go back to.`);
     }
     if (id !== MAIN_SIDEBAR && !title) throw new Error(`Sidebar "${id}": give it a title.`);
     const names = new Set<string>();
@@ -111,6 +120,16 @@ export const compileSidebars = (
     const shown = sidebarOf(view);
     if (!byId.has(shown)) throw new Error(`View "${view.id}": no sidebar is named "${shown}".`);
     byView.set(view.id, shown);
+  }
+  for (const { id, back } of sidebars) {
+    if (!back) continue;
+    const view = views.find((one) => one.id === back.view);
+    if (!view?.page) {
+      throw new Error(`Sidebar "${id}": "back" names no view with a page: "${back.view}".`);
+    }
+    if (byView.get(view.id) === id) {
+      throw new Error(`Sidebar "${id}": "back" goes to "${back.view}", whose page shows this same sidebar.`);
+    }
   }
 
   const itemsOf = (sidebar: string, section: string | undefined) =>

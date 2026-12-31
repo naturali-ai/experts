@@ -34,8 +34,47 @@ height, and scroll past that.
   is enough.
 - **Name the area** in `title`, and put the switch between its resources in
   `header`.
-- **Keep it one level deep.** "Back to main app" always goes to the main
-  sidebar, so a sidebar opened from another has no way back to it.
+- **Keep it one level deep**, unless one resource lives inside another.
+
+### A sidebar under another
+
+A project of an organization has pages of its own, and enough of them for a
+sidebar. Set its `back` to the page the person came from in the organization's
+sidebar, so each step back goes up one level:
+
+- **Two levels under main at most.** Deeper than that, use tabs or a detail
+  page.
+- **Name in `back` where it goes**: "Back to the organization", not "Back".
+- **Nest the paths** the same way, so the link back has the params it needs.
+
+```tsx
+const sidebars: ExpertsSidebar[] = [
+  { id: 'org', title: 'Organization', header: OrgSwitcher },
+  {
+    id: 'project',
+    title: 'Project',
+    header: ProjectSwitcher,
+    back: { view: 'org-projects', title: 'Back to the organization' },
+  },
+];
+
+const views: ExpertsView[] = [
+  {
+    id: 'org-projects',
+    title: 'Projects',
+    path: '/orgs/:org/projects',
+    page: Projects,
+    nav: { org: {} },
+  },
+  {
+    id: 'project-members',
+    title: 'Members',
+    path: '/orgs/:org/projects/:project/members',
+    page: Members,
+    nav: { project: {} },
+  },
+];
+```
 
 ## Sections
 

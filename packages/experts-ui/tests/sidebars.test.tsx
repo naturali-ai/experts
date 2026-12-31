@@ -208,6 +208,49 @@ describe('sidebars', () => {
   });
 });
 
+describe('a sidebar under another', () => {
+  const nested: ExpertsSidebar[] = [
+    { id: 'org', title: 'Organization' },
+    { id: 'project', title: 'Project', back: { view: 'projects', title: 'Back to the organization' } },
+  ];
+  const pages: ExpertsView[] = [
+    { id: 'home', title: 'Start', path: '/start', page: page('Start'), nav: { main: {} } },
+    { id: 'projects', title: 'Projects', path: '/orgs/:org/projects', page: page('Projects'), nav: { org: {} } },
+    {
+      id: 'members',
+      title: 'Members',
+      path: '/orgs/:org/projects/:project/members',
+      page: page('Members'),
+      nav: { project: {} },
+    },
+    { id: 'loose', title: 'Loose', path: '/loose', page: page('Loose'), nav: { project: {} } },
+  ];
+  const open = async (url: string) => {
+    window.history.replaceState(null, '', url);
+    render(<ExpertsApp views={pages} sidebars={nested} />);
+    await screen.findByRole('navigation', { name: 'Project' });
+  };
+
+  it('goes back to the page it names, and from there to the main app', async () => {
+    const user = userEvent.setup();
+    await open('/orgs/o_1/projects/p_1/members');
+    expect(screen.queryByRole('button', { name: 'Back to main app' })).toBeNull();
+    const back = screen.getByRole('link', { name: 'Back to the organization' });
+    expect(back.getAttribute('href')).toBe('/orgs/o_1/projects');
+    await user.click(back);
+    expect(where()).toBe('/orgs/o_1/projects');
+    expect(screen.getByRole('navigation', { name: 'Organization' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Back to main app' }));
+    expect(where()).toBe('/');
+  });
+
+  it('goes back to the main app from a page without the params it needs', async () => {
+    await open('/loose');
+    expect(screen.queryByRole('link', { name: 'Back to the organization' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Back to main app' })).toBeTruthy();
+  });
+});
+
 describe('a view page with its own layout', () => {
   const Run = ({ params }: { params: ViewParams }) => {
     const { openView, viewHref } = useExperts();
@@ -271,6 +314,19 @@ describe('compileSidebars', () => {
       [{ ...other, sections: [{ id: 'a', title: 'A' }, { id: 'a', title: 'B' }] }],
       {},
       /Sidebar "other": .*section "a"/,
+    ],
+    ['a way back from main', [{ id: 'main', back: { view: 'v', title: 'B' } }], {}, /Sidebar "main": .*top/],
+    [
+      'a way back to an unknown view',
+      [{ ...other, back: { view: 'nope', title: 'B' } }],
+      {},
+      /Sidebar "other": .*"nope"/,
+    ],
+    [
+      'a way back to its own page',
+      [{ ...other, back: { view: 'v', title: 'B' } }],
+      { sidebar: 'other' },
+      /Sidebar "other": .*same sidebar/,
     ],
     ['an unknown sidebar in nav', [], { nav: { nope: {} } }, /View "v": .*"nope"/],
     ['an unknown section', [other], { nav: { other: { section: 'x' } } }, /View "v": .*"x"/],
