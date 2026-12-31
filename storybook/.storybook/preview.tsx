@@ -15,6 +15,7 @@ import '@fontsource/space-grotesk/600.css';
 import '@naturali/experts-ui/styles.css';
 import './preview.css';
 import { Provided } from '../src/Provided.js';
+import { CUSTOM_THEME } from '../src/themes/custom.js';
 import { DEFAULT_THEME, THEMES } from '../src/themes/index.js';
 import { theme } from './theme.js';
 
@@ -35,7 +36,10 @@ const preview: Preview = {
       description: 'Theme',
       toolbar: {
         icon: 'paintbrush',
-        items: THEMES.map(({ id, title }) => ({ value: id, title })),
+        items: [
+          ...THEMES.map(({ id, title }) => ({ value: id, title })),
+          { value: CUSTOM_THEME, title: 'Your theme' },
+        ],
         dynamicTitle: true,
       },
     },
@@ -55,8 +59,9 @@ const preview: Preview = {
   // The parts read the page from the URL. A docs page shows many stories under one URL.
   beforeEach: ({ parameters, viewMode }) => {
     if (viewMode === 'docs') return undefined;
-    window.localStorage.clear();
-    window.sessionStorage.clear();
+    // Only what the package keeps: the published Storybook shares its origin with naturali.ai.
+    window.localStorage.removeItem('experts:side-panel-width');
+    window.sessionStorage.removeItem('experts:answered');
     window.history.replaceState(null, '', parameters.path ?? '/');
     return () => window.history.replaceState(null, '', frameUrl);
   },

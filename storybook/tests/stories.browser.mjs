@@ -157,6 +157,56 @@ describe('every theme', () => {
   }
 });
 
+describe('a theme of the person', () => {
+  const EDITOR = 'your-theme--paste-or-upload';
+  let page;
+
+  beforeEach(async () => {
+    page = await newPage();
+  });
+
+  afterEach(() => page.context().close());
+
+  const accent = (selector) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((node) => getComputedStyle(node).getPropertyValue('--experts-color-accent').trim());
+
+  test('pasted, it paints the preview, says what it read and lasts in every story', async () => {
+    await open(page, EDITOR);
+    await page.evaluate(() => window.localStorage.setItem('of-the-site', 'kept'));
+    await page.getByRole('textbox', { name: 'CSS' }).fill(`
+      :root { --brand: rgb(1, 2, 3); --experts-color-accent: var(--brand); --experts-nope: 1px; }
+      .dark { --experts-color-accent: rgb(9, 9, 9); }
+      body { display: none; }
+    `);
+    await page.getByText('1 variable applied').waitFor();
+    await page.getByText('Not in the package: --experts-nope.').waitFor();
+    assert.equal(await accent('[data-theme="custom"]'), 'rgb(1, 2, 3)');
+    // The editor keeps the default, and no other rule of the file is used.
+    assert.notEqual(await accent('textarea'), 'rgb(1, 2, 3)');
+
+    await open(page, 'app-expertsapp--conversation&globals=theme:custom');
+    await page.locator('.experts-shell').waitFor();
+    assert.equal(await accent('.experts-shell'), 'rgb(1, 2, 3)');
+    assert.equal(await page.evaluate(() => window.localStorage.getItem('of-the-site')), 'kept');
+  });
+
+  test('uploaded, it is read from the file; without variables, it says so', async () => {
+    await open(page, EDITOR);
+    const upload = (css) =>
+      page
+        .locator('input[type=file]')
+        .setInputFiles({ name: 'theme.css', mimeType: 'text/css', buffer: Buffer.from(css) });
+    await upload(':root { --experts-color-accent: rgb(4, 5, 6); }');
+    await page.getByText('1 variable applied').waitFor();
+    assert.equal(await accent('[data-theme="custom"]'), 'rgb(4, 5, 6)');
+    await upload('p { color: red; }');
+    await page.getByText('No variable of the package here.').waitFor();
+  });
+});
+
 describe('the app', () => {
   let page;
 
