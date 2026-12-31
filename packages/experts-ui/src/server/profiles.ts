@@ -4,7 +4,7 @@ import type { Mint } from './mint.js';
 import type { ActorRead, Naturali, Tokens } from './naturali.js';
 import type { Outcome, Refusal } from './sdk.js';
 import type { SessionActors, SessionResult } from './session.js';
-import { resolveSessionActor } from './sessionActor.js';
+import { resolveSessionActor, type HeldActor, type ReadOwnActor } from './sessionActor.js';
 
 /** `profiles` on `createExpertsHandler`. */
 export type ProfilesConfig = {
@@ -15,7 +15,13 @@ export type ProfilesConfig = {
 export type ProfileCreatedEvent = { actorId: string; personActorId: string };
 
 type Serve = (request: Request, params: Record<string, string>) => Promise<Response>;
-type Actor = { actorId: string; accessToken: string; personActorId: string };
+type Actor = { actorId: string; accessToken: string; personActorId: string; personAccessToken: string };
+
+/** The signed-in person's own actor, with its token. */
+const personOf = (actor: { personActorId: string; personAccessToken: string }): HeldActor => ({
+  actorId: actor.personActorId,
+  accessToken: actor.personAccessToken,
+});
 
 const DEFAULT_MAX = 10;
 const NAME_MAX = 80;
@@ -61,6 +67,7 @@ export const createProfiles = (args: {
   /** `null` when the app has not turned profiles on. */
   max: number | null;
   naturali: Naturali;
+  readOwn: ReadOwnActor;
   mint: Mint;
   /** The identity providers whose accounts a profile lists. */
   accountProviders: string[];
@@ -97,7 +104,8 @@ export const createProfiles = (args: {
    * The actor when the person owns it, `null` when not; a refusal otherwise.
    * The person is read only when neither the actor nor its owner is their id.
    */
-  const ownedActor = async (personActorId: string, actorId: string): Promise<Outcome<Owned | null>> => {
+  const ownedActor = async (held: HeldActor, actorId: string): Promise<Outcome<Owned | null>> => {
+    const personActorId = held.actorId;
     const read = await naturali.getActor(actorId);
     if (!read.ok) return read.refusal.status === 404 ? { ok: true, value: null } : read;
     const actor = read.value;
@@ -106,7 +114,7 @@ export const createProfiles = (args: {
     }
     const owner = actor.ownerActorId;
     if (owner === personActorId) return { ok: true, value: { actor, primary: false } };
-    const person = await resolveSessionActor(naturali, personActorId);
+    const person = await resolveSessionActor(args.readOwn, held);
     if (!person.ok) return person;
     const primary = person.value.ids.includes(actor.id);
     const mine = primary || person.value.ids.includes(owner ?? '');
@@ -128,7 +136,7 @@ export const createProfiles = (args: {
 
   const list: Serve = (request) =>
     args.withActor(request, async (actor) => {
-      const person = await resolveSessionActor(naturali, actor.personActorId);
+      const person = await resolveSessionActor(args.readOwn, personOf(actor));
       if (!person.ok) return logged(person.refusal, 'the person’s actor could not be read');
       const { ids } = person.value;
       const others = await owned(person.value);
@@ -143,7 +151,7 @@ export const createProfiles = (args: {
 
   const read: Serve = (request, params) =>
     args.withActor(request, async (actor) => {
-      const found = await ownedActor(actor.personActorId, params.actorId ?? '');
+      const found = await ownedActor(personOf(actor), params.actorId ?? '');
       if (!found.ok) return logged(found.refusal, 'a profile could not be read');
       if (!found.value) return profileNotFound();
       return json({ status: 200, body: { profile: view(found.value.actor, found.value.primary) } });
@@ -161,7 +169,7 @@ export const createProfiles = (args: {
       });
     }
     return args.withActor(request, async (actor) => {
-      const person = await resolveSessionActor(naturali, actor.personActorId);
+      const person = await resolveSessionActor(args.readOwn, personOf(actor));
       if (!person.ok) return logged(person.refusal, 'the person’s actor could not be read');
       // Owned by the id naturali answers: a joined actor's id stops signing anyone in.
       const owner = person.value.actor.id;
@@ -217,7 +225,7 @@ export const createProfiles = (args: {
       });
     }
     return args.withActor(request, async (actor) => {
-      const found = await ownedActor(actor.personActorId, params.actorId ?? '');
+      const found = await ownedActor(personOf(actor), params.actorId ?? '');
       if (!found.ok) return logged(found.refusal, 'a profile could not be read');
       if (!found.value) return profileNotFound();
       const renamed = await naturali.renameActor({ actorId: found.value.actor.id, name });
@@ -247,7 +255,7 @@ export const createProfiles = (args: {
     const actorId = params.actorId ?? '';
     let tokens: Tokens | null = null;
     if (actorId !== session.personActorId) {
-      const found = await ownedActor(session.personActorId, actorId);
+      const found = await ownedActor(personOf(session), actorId);
       if (!found.ok) return logged(found.refusal, 'a profile could not be read');
       if (!found.value) return profileNotFound();
       if (!found.value.primary) {
@@ -317,7 +325,7 @@ export const createProfiles = (args: {
         tokens.push(actor.accessToken);
         continue;
       }
-      const found = await ownedActor(actor.personActorId, id);
+      const found = await ownedActor(personOf(actor), id);
       if (!found.ok) return found;
       if (!found.value) return { ok: true, value: null };
       const minted = await args.mint({ actorId: found.value.actor.id });
@@ -329,11 +337,11 @@ export const createProfiles = (args: {
 
   /**
    * The person's actors, their own last, as the id naturali answers: it refuses
-   * deleting a joined actor's id. Only `personActorId` when profiles are off.
+   * deleting a joined actor's id. Only the held id when profiles are off.
    */
-  const accountIds = async (personActorId: string): Promise<Outcome<string[]>> => {
-    if (args.max === null) return { ok: true, value: [personActorId] };
-    const person = await resolveSessionActor(naturali, personActorId);
+  const accountIds = async (held: HeldActor): Promise<Outcome<string[]>> => {
+    if (args.max === null) return { ok: true, value: [held.actorId] };
+    const person = await resolveSessionActor(args.readOwn, held);
     if (!person.ok) return person;
     const read = await owned(person.value);
     if (!read.ok) return read;

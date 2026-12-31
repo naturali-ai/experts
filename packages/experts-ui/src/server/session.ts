@@ -41,6 +41,8 @@ export type SessionResult =
       actorId: string;
       /** The signed-in person's own actor. */
       personActorId: string;
+      /** The access token of `personActorId`; `accessToken` is the active actor's. */
+      personAccessToken: string;
       email: string | null;
       name: string | null;
       /** The group the person acts in, `null` for none; a profile acts in none. */
@@ -273,6 +275,7 @@ export const createSessionStore = (args: {
       signedIn: true,
       actorId: active.actorId,
       personActorId: session.actorId,
+      personAccessToken: session.accessToken,
       email: session.email ?? null,
       name: session.name ?? null,
       group: options.own ? null : (session.group?.group ?? null),

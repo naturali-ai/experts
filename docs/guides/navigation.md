@@ -312,6 +312,23 @@ See [an action menu](https://naturali.ai/experts/storybook/?path=/docs/building-
 />
 ```
 
+### A value to copy
+
+- **Use `<CopyField/>`** for what the person takes somewhere else: an address, a
+  code, a command.
+- **Set `multiline`** when they should read it whole before using it, such as a
+  command to run.
+- **Say in `hint`** what to know first: how long it works, who may see it.
+
+```tsx
+<CopyField
+  label="Run this on the machine"
+  value={command}
+  hint="It works once, for 30 minutes. Do not share it."
+  multiline
+/>
+```
+
 ### A toast
 
 - **Use it** to say that something is done, once the modal is closed: a toast

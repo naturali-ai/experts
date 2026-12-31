@@ -3,9 +3,9 @@ import type { Consent } from './consent.js';
 import { errorResponse, json } from './errors.js';
 import type { ExpertIds, GrantRead, McpServerRead, Naturali } from './naturali.js';
 import type { Outcome, Refusal } from './sdk.js';
-import { resolveSessionActor } from './sessionActor.js';
+import { activeActorOf, resolveSessionActor, type ReadOwnActor } from './sessionActor.js';
 
-type Actor = { actorId: string; accessToken: string; personActorId: string };
+type Actor = { actorId: string; accessToken: string; personActorId: string; personAccessToken: string };
 type TokensFor = (args: { actor: Actor; ids: string[] }) => Promise<Outcome<string[] | null>>;
 type Serve = (request: Request, params: Record<string, string>) => Promise<Response>;
 
@@ -52,11 +52,12 @@ const clientView = (grant: GrantRead): McpClientView => ({
 
 /**
  * The Expert's MCP server, for the signed-in person: where to connect and the
- * clients they connected. Every naturali call carries the project key, so each
- * grant read or revoked is first checked to be the person's.
+ * clients they connected. Grants are read and revoked with the project key, so
+ * each is first checked to be the person's, whose actor their own token reads.
  */
 export const createMcpRoutes = (args: {
   naturali: Naturali;
+  readOwn: ReadOwnActor;
   consent: Consent;
   expert: () => Promise<ExpertIds | null>;
   withActor: (request: Request, run: (actor: Actor) => Promise<Response>) => Promise<Response>;
@@ -83,10 +84,8 @@ export const createMcpRoutes = (args: {
     server.tools.filter((tool) => !actions.includes(tool.name));
 
   /** The active profile's clients, and the person's connected to every profile. */
-  const readGrants = async (
-    mcpServerId: string,
-    { actorId, personActorId }: Actor,
-  ): Promise<Outcome<GrantRead[]>> => {
+  const readGrants = async (mcpServerId: string, actor: Actor): Promise<Outcome<GrantRead[]>> => {
+    const { actorId, personActorId } = actor;
     const grants: GrantRead[] = [];
     let cursor: string | null = null;
     for (let page = 0; page < GRANT_PAGES_MAX; page += 1) {
@@ -101,10 +100,15 @@ export const createMcpRoutes = (args: {
     // Only an id the session does not hold sends naturali a read.
     const named = (grant: GrantRead) => grant.actorId === actorId || grant.actorId === personActorId;
     if (grants.every(named)) return { ok: true, value: grants.filter(held) };
-    const active = await resolveSessionActor(args.naturali, actorId);
+    const active = await resolveSessionActor(args.readOwn, activeActorOf(actor));
     if (!active.ok) return active;
     const person =
-      personActorId === actorId ? active : await resolveSessionActor(args.naturali, personActorId);
+      personActorId === actorId
+        ? active
+        : await resolveSessionActor(args.readOwn, {
+            actorId: personActorId,
+            accessToken: actor.personAccessToken,
+          });
     if (!person.ok) return person;
     const mine = (grant: GrantRead) =>
       active.value.ids.includes(grant.actorId) ||

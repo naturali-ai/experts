@@ -90,6 +90,8 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.shell.untitledUndated': 'Conversa',
   'experts.shell.openMenu': 'Abrir o menu',
   'experts.shell.close': 'Fechar',
+  'experts.shell.copy': 'Copiar',
+  'experts.shell.copied': 'Copiado',
   'experts.shell.account': 'Conta',
   'experts.shell.signOut': 'Sair',
   'experts.shell.language': 'Idioma',

@@ -3,6 +3,7 @@ import { cleanup, createEvent, fireEvent, render, screen, waitFor } from '@testi
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  CopyField,
   ExpertsProvider,
   Facts,
   PageLink,
@@ -147,5 +148,17 @@ describe('<TextField/>', () => {
   it('describes a plain field with nothing', () => {
     render(<TextField label="Name" />);
     expect(screen.getByRole('textbox').hasAttribute('aria-describedby')).toBe(false);
+  });
+});
+
+describe('<CopyField/>', () => {
+  it.each([false, true])('names, describes and copies its value (multiline: %s)', async (multiline) => {
+    const user = userEvent.setup();
+    render(<CopyField label="Command" value="run --code 1" hint="Works once." multiline={multiline} />);
+    const field = screen.getByRole(multiline ? 'group' : 'textbox', { name: 'Command' });
+    expect(document.getElementById(field.getAttribute('aria-describedby')!)?.textContent).toBe('Works once.');
+    await user.click(screen.getByRole('button', { name: 'Copy' }));
+    expect(await navigator.clipboard.readText()).toBe('run --code 1');
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy();
   });
 });

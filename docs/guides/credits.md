@@ -64,7 +64,7 @@ is that of its account, `actor_group:<group_id>`
 - An admin buys credits for the group on the Credits page, and so does a member
   when the group has `member_policy_ids`. Any other member sees no package.
 - naturali decides the purchase by the person's
-  [role in the group](https://naturali.ai/docs/modules/credit-packages#who-may-buy-for-a-group):
+  [role in the group](https://naturali.ai/docs/modules/stripe/credit-packages#who-may-buy-for-a-group):
   the checkout is opened with their own token, and a refusal is shown on the
   page.
 
@@ -101,9 +101,9 @@ const experts = createExpertsHandler({
 ## Selling credits
 
 Declare what the project sells as
-[credit packages](https://naturali.ai/docs/modules/credit-packages) of the
+[credit packages](https://naturali.ai/docs/modules/stripe/credit-packages) of the
 Expert's ledger, on the Stripe account
-[connected to the project](https://naturali.ai/docs/modules/stripe-account).
+[connected to the project](https://naturali.ai/docs/modules/stripe/account).
 The Credits page then lists them and opens the checkout; the app
 writes nothing.
 
@@ -120,7 +120,7 @@ writes nothing.
 ### Back from the payment
 
 naturali credits the person once Stripe confirms the payment
-([Receiving the credits](https://naturali.ai/docs/modules/credit-packages#receiving-the-credits)),
+([Receiving the credits](https://naturali.ai/docs/modules/stripe/credit-packages#receiving-the-credits)),
 so the Credits page looks for that transfer in their account and never takes
 the return for a payment. The person sees:
 
@@ -175,9 +175,9 @@ policies needs:
 
 - to grant welcome credits, `ledgers:PutLedgerAccount` and
   `ledgers:CreateLedgerTransfer`;
-- to sell, `credit-packages:ListCreditPackages`,
-  `credit-packages:GetCreditPackage` and
-  `credit-packages:CreateCreditPackageCheckout`;
+- to sell, `stripe:ListCreditPackages`,
+  `stripe:GetCreditPackage` and
+  `stripe:CreateCreditPackageCheckout`;
 - to follow a checkout and list the history, `ledgers:ListLedgerTransfers`;
 - to tell and continue a case stopped for lack of credits,
   `playbooks:ListPlaybookCaseExecutions` and `playbooks:ResumePlaybookCase`.

@@ -71,6 +71,9 @@ export type ShellMessages = {
   formatDate: (iso: string) => string;
   openMenu: string;
   close: string;
+  /** The button of a `<CopyField/>`, before and after it copies. */
+  copy: string;
+  copied: string;
   account: string;
   signOut: string;
   /** The caption above the language switch. */

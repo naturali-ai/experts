@@ -153,7 +153,7 @@ describe('GET /credit-packages', () => {
   it('lists the active packages of the Expert’s ledger, cheapest first, with the project key', async () => {
     const handler = experts();
     const cookie = await signIn(handler);
-    naturali['GET /credit-packages'] = () =>
+    naturali['GET /stripe/credit-packages'] = () =>
       page([
         creditPackage('cpkg_big', { name: '500 credits', price: '199.00', credits: '500.00' }),
         creditPackage('cpkg_small'),
@@ -176,12 +176,12 @@ describe('GET /credit-packages', () => {
   it('hides a refusal of the project key, and relays any other', async () => {
     const handler = experts();
     const cookie = await signIn(handler);
-    naturali['GET /credit-packages'] = () => refusal(403, 'FORBIDDEN');
+    naturali['GET /stripe/credit-packages'] = () => refusal(403, 'FORBIDDEN');
     expect(await errorOf(await handler.handler(get('credit-packages', cookie)))).toEqual({
       status: 502,
       code: 'CREDITS_UNAVAILABLE',
     });
-    naturali['GET /credit-packages'] = () => refusal(429, 'QUOTA_EXCEEDED');
+    naturali['GET /stripe/credit-packages'] = () => refusal(429, 'QUOTA_EXCEEDED');
     expect(await errorOf(await handler.handler(get('credit-packages', cookie)))).toEqual({
       status: 429,
       code: 'QUOTA_EXCEEDED',
@@ -190,7 +190,7 @@ describe('GET /credit-packages', () => {
 });
 
 describe('POST /credit-packages/:id/checkouts', () => {
-  const PACKAGE = '/credit-packages/cpkg_small';
+  const PACKAGE = '/stripe/credit-packages/cpkg_small';
   const BUY = 'credit-packages/cpkg_small/checkouts';
 
   beforeEach(() => {
@@ -272,7 +272,7 @@ describe('POST /credit-packages/:id/checkouts', () => {
   it('relays naturali’s refusal of an unknown or archived package', async () => {
     const handler = experts();
     const cookie = await signIn(handler);
-    naturali['GET /credit-packages/cpkg_gone'] = () => refusal(404, 'RESOURCE_NOT_FOUND');
+    naturali['GET /stripe/credit-packages/cpkg_gone'] = () => refusal(404, 'RESOURCE_NOT_FOUND');
     expect(
       await errorOf(await handler.handler(post('credit-packages/cpkg_gone/checkouts', {}, cookie))),
     ).toEqual({ status: 404, code: 'RESOURCE_NOT_FOUND' });
@@ -360,7 +360,7 @@ describe('GET /credits/transfers', () => {
     const handler = experts();
     const cookie = await signIn(handler);
     const mine = `actor:${ANA}`;
-    naturali['GET /credit-packages'] = () =>
+    naturali['GET /stripe/credit-packages'] = () =>
       page([creditPackage('cpkg_small', { name: 'Starter', status: 'archived' })]);
     const sold = { credit_package_id: 'cpkg_small', payment_intent_id: 'pi_1' };
     naturali[TRANSFERS] = () =>
@@ -451,7 +451,7 @@ describe('GET /credits/transfers', () => {
 
     naturali[TRANSFERS] = () =>
       page([transfer('ltr_sale', { metadata: { origin: 'credit_package', credit_package_id: 'cpkg_small' } })]);
-    naturali['GET /credit-packages'] = () => refusal(403, 'FORBIDDEN');
+    naturali['GET /stripe/credit-packages'] = () => refusal(403, 'FORBIDDEN');
     const unnamed = await handler.handler(get('credits/transfers', cookie));
     expect(await unnamed.json()).toMatchObject({ transfers: [{ kind: 'purchase', package_name: null }] });
   });

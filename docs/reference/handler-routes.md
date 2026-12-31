@@ -129,6 +129,9 @@ options, minimum, maximum, pattern, required, manual, editable }`. `required`
 ## MCP
 
 For an Expert declared with `mcp` ([Connect an AI](https://naturali.ai/experts/docs/connect-an-ai)).
+When a client names an actor the session does not hold, the handler reads the
+session's actor with the person's own token; a person whose actor was joined
+into another is answered `401 UNAUTHENTICATED` and signs in again.
 
 | Route                               | Does                                                                   |
 | ----------------------------------- | ---------------------------------------------------------------------- |
@@ -308,7 +311,7 @@ is `pending`.
 active actor's; the request cannot name another.
 
 `packages` are the project's active
-[credit packages](https://naturali.ai/docs/modules/credit-packages) of the
+[credit packages](https://naturali.ai/docs/modules/stripe/credit-packages) of the
 Expert's ledger, up to 100; `credits` and `price` are decimal strings. A
 checkout takes `{}`: it always pays for the active actor and returns to the
 app's Credits page, whatever the body says. A package of another ledger is

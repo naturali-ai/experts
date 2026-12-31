@@ -4,6 +4,7 @@ import { errorResponse, json, relayRefusal } from './errors.js';
 import { groupRoleOf } from './groups.js';
 import { readAccount, type ExpertIds, type Naturali, type TransferRead } from './naturali.js';
 import { call, type Outcome, type Refusal } from './sdk.js';
+import type { ReadOwnActor } from './sessionActor.js';
 
 /** `credits` on `createExpertsHandler`. */
 export type CreditsConfig = {
@@ -25,7 +26,13 @@ export type CreditsConfig = {
   | { welcome?: undefined; from?: undefined }
 );
 
-type Actor = { actorId: string; accessToken: string; personActorId: string; groupId: string | null };
+type Actor = {
+  actorId: string;
+  accessToken: string;
+  personActorId: string;
+  personAccessToken: string;
+  groupId: string | null;
+};
 type Serve = (request: Request, params: Record<string, string>) => Promise<Response>;
 
 const DEFAULT_PATH = '/credits';
@@ -156,6 +163,7 @@ const packageOf = (item: TransferRead): string | null => {
 export const createCreditRoutes = (args: {
   projectId: string;
   naturali: Naturali;
+  readOwn: ReadOwnActor;
   clientFor: ClientFor;
   /** The Credits page's path. */
   path: string;
@@ -190,9 +198,9 @@ export const createCreditRoutes = (args: {
    */
   const maySell = async (actor: Actor): Promise<Outcome<boolean>> => {
     if (!actor.groupId) return { ok: true, value: true };
-    const role = await groupRoleOf(naturali, {
+    const role = await groupRoleOf(naturali, args.readOwn, {
       groupId: actor.groupId,
-      actorId: actor.personActorId,
+      held: { actorId: actor.personActorId, accessToken: actor.personAccessToken },
     });
     if (!role.ok) return role;
     if (role.value !== 'member') return { ok: true, value: role.value === 'admin' };
@@ -203,9 +211,9 @@ export const createCreditRoutes = (args: {
   const read: Serve = (request) =>
     withLedger(request, async (actor, ledgerId) => {
       if (actor.groupId) {
-        const role = await groupRoleOf(naturali, {
+        const role = await groupRoleOf(naturali, args.readOwn, {
           groupId: actor.groupId,
-          actorId: actor.personActorId,
+          held: { actorId: actor.personActorId, accessToken: actor.personAccessToken },
         });
         if (!role.ok) return relayKey(role.refusal);
         const held = role.value
@@ -303,9 +311,9 @@ export const createCreditRoutes = (args: {
     }
     return withLedger(request, async (actor, ledgerId) => {
       if (actor.groupId) {
-        const role = await groupRoleOf(naturali, {
+        const role = await groupRoleOf(naturali, args.readOwn, {
           groupId: actor.groupId,
-          actorId: actor.personActorId,
+          held: { actorId: actor.personActorId, accessToken: actor.personAccessToken },
         });
         if (!role.ok) return relayKey(role.refusal);
         if (role.value !== 'admin') {
