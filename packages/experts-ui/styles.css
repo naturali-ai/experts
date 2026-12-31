@@ -18,6 +18,8 @@
   --experts-color-accent-text: #ffffff;
   --experts-color-accent-strong: #b23a20;
   --experts-color-error: #b23a20;
+  --experts-color-success: #2e9e5b;
+  --experts-color-warning: #b07d00;
   --experts-color-focus: rgb(217 72 43 / 0.35);
   --experts-color-user-bubble: #111111;
   --experts-color-user-bubble-text: #fafaf7;
@@ -120,6 +122,16 @@
   box-shadow: var(--experts-input-focus-shadow, 0 0 0 3px var(--experts-color-focus));
 }
 
+.experts-input[aria-invalid='true'] {
+  border-color: var(--experts-color-error);
+}
+
+.experts-field__hint {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--experts-color-muted);
+}
+
 .experts-input--code {
   font-family: var(--experts-font-mono);
   font-size: 1.5rem;
@@ -156,7 +168,11 @@
 .experts-button--danger:hover:not(:disabled) {
   background: var(
     --experts-button-danger-hover-background,
-    var(--experts-button-hover-background, var(--experts-color-inverse))
+    color-mix(
+      in srgb,
+      var(--experts-button-danger-background, var(--experts-color-error)) 85%,
+      var(--experts-color-text)
+    )
   );
 }
 
@@ -967,11 +983,111 @@ a.experts-nav-item {
   right: 16px;
 }
 
-/* Toasts: at the top, clear of the chat's composer. */
+/* A list of things, one per row */
+
+.experts-list {
+  display: grid;
+  gap: 12px;
+}
+
+.experts-list__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.experts-list__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--experts-space);
+  padding: 12px 0;
+  border-bottom: 1px solid var(--experts-color-rule);
+}
+
+.experts-list__about {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.experts-list__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.experts-list__title {
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.experts-list__title .experts-link {
+  font-size: inherit;
+}
+
+.experts-list__description {
+  font-size: 0.875rem;
+  color: var(--experts-color-muted);
+  overflow-wrap: anywhere;
+}
+
+.experts-list__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--experts-space);
+}
+
+.experts-list__more {
+  justify-self: start;
+}
+
+/* The state of a thing: the text keeps the text's color, so that it reads on any
+   background, and the dot takes the tone's. */
+
+.experts-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--experts-color-text);
+  border: 1px solid var(--experts-color-rule);
+  border-radius: var(--experts-radius);
+}
+
+.experts-badge::before {
+  width: 6px;
+  height: 6px;
+  content: '';
+  background: var(--experts-color-muted);
+  border-radius: 50%;
+}
+
+.experts-badge[data-tone='success']::before {
+  background: var(--experts-color-success);
+}
+
+.experts-badge[data-tone='warning']::before {
+  background: var(--experts-color-warning);
+}
+
+.experts-badge[data-tone='danger']::before {
+  background: var(--experts-color-error);
+}
+
+/* Toasts: at the top, clear of the chat's composer and of the page's title: over
+   the bar on a narrow screen, at the side on a wide one. */
 
 .experts-toasts {
   position: fixed;
-  top: calc(var(--experts-bar-height) + 12px);
+  top: 6px;
   left: 50%;
   z-index: 50;
   display: grid;
@@ -980,6 +1096,16 @@ a.experts-nav-item {
   width: max-content;
   max-width: calc(100vw - 32px);
   transform: translateX(-50%);
+}
+
+@media (min-width: 768px) {
+  .experts-toasts {
+    top: calc(var(--experts-bar-height) + 12px);
+    right: 16px;
+    left: auto;
+    justify-items: end;
+    transform: none;
+  }
 }
 
 .experts-toast {
@@ -2297,6 +2423,15 @@ a.experts-nav-item {
   gap: 8px;
 }
 
+.experts-facts__value {
+  min-width: 0;
+}
+
+.experts-facts code {
+  font-family: var(--experts-font-mono);
+  font-size: 0.875em;
+}
+
 .experts-data__edit {
   font-size: 0.875rem;
   font-style: normal;
@@ -2400,6 +2535,11 @@ a.experts-nav-item {
   gap: 12px;
   padding: 20px 0;
   border-top: 1px solid var(--experts-color-rule);
+}
+
+/* A button keeps its own width in the section's grid. */
+.experts-page__section > :where(.experts-button, .experts-link) {
+  justify-self: start;
 }
 
 /* Connecting an AI client */
