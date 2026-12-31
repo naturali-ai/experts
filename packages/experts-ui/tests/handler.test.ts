@@ -2863,6 +2863,37 @@ describe('account deletion', () => {
     expect(calls[1]).toEqual(actorDelete);
     expect(response.headers.get('set-cookie') ?? '').toMatch(/^experts_session=; /);
   });
+
+  const expectUnavailable = async (response: Response) => {
+    expect(response.status).toBe(503);
+    expect(response.headers.get('retry-after')).toBe('5');
+    expect(await response.json()).toMatchObject({ error: { code: 'SESSION_UNAVAILABLE' } });
+    expect(response.headers.get('set-cookie')).toBeNull();
+  };
+
+  it('answers 503 and deletes nothing when the session’s refresh goes unanswered', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const onDeleteAccount = vi.fn(async () => undefined);
+    const { cookie, handler } = await verify(createExpertsHandler({ ...config, onDeleteAccount }));
+    vi.setSystemTime(Date.now() + 601 * 1000);
+    calls = [];
+    replies.push(refusal(503, 'SERVICE_UNAVAILABLE'));
+    await expectUnavailable(await handler.handler(post('account/delete', {}, cookie)));
+    expect(onDeleteAccount).not.toHaveBeenCalled();
+    expect(calls.map((call) => call.method)).toEqual(['POST']);
+  });
+
+  it('answers 503 when a joined actor’s refresh goes unanswered', async () => {
+    const { cookie, handler } = await verify();
+    calls = [];
+    replies.push(
+      refusal(409, 'ACTOR_JOINED'),
+      refusal(401, 'UNAUTHENTICATED'),
+      refusal(503, 'SERVICE_UNAVAILABLE'),
+    );
+    await expectUnavailable(await handler.handler(post('account/delete', {}, cookie)));
+    expect(calls).toHaveLength(3);
+  });
 });
 
 describe('linked accounts', () => {
