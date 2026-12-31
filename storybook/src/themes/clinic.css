@@ -1,0 +1,33 @@
+[data-theme='clinic'] {
+  --experts-color-scheme: light;
+  --experts-font: 'Figtree', system-ui, sans-serif;
+  --experts-font-display: 'Figtree', system-ui, sans-serif;
+  --experts-color-background: #f5faf9;
+  --experts-color-surface: #ffffff;
+  --experts-color-field: #ffffff;
+  --experts-color-text: #12302d;
+  --experts-color-muted: #4d6966;
+  --experts-color-border: #bcd3cf;
+  --experts-color-rule: #dcebe8;
+  --experts-color-hover: rgb(15 118 110 / 0.07);
+  --experts-color-accent: #0f766e;
+  --experts-color-accent-text: #ffffff;
+  --experts-color-accent-strong: #115e59;
+  --experts-color-signal: #0f766e;
+  --experts-color-error: #b42318;
+  --experts-color-success: #15803d;
+  --experts-color-warning: #c2650a;
+  --experts-color-focus: rgb(15 118 110 / 0.5);
+  --experts-color-user-bubble: #d5efeb;
+  --experts-color-user-bubble-text: #12302d;
+  --experts-color-inverse: #12302d;
+  --experts-color-inverse-text: #ffffff;
+  --experts-radius: 14px;
+  --experts-button-hover-background: #115e59;
+  --experts-title-font-weight: 600;
+  --experts-title-line-height: 1.1;
+  --experts-field-label-font: 'Figtree', system-ui, sans-serif;
+  --experts-field-label-font-size: 0.875rem;
+  --experts-field-label-letter-spacing: 0;
+  --experts-field-label-transform: none;
+}

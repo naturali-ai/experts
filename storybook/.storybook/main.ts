@@ -9,7 +9,7 @@ const config: StorybookConfig = {
   staticDirs: ['../public', { from: '../../.github/readme-banner.jpg', to: '/banner.jpg' }],
   addons: ['@storybook/addon-docs'],
   framework: '@storybook/react-vite',
-  storySorts: [{ order: ['Introduction', 'App', 'Sign-in', 'Chat', 'Sidebar', 'Pages', 'Building blocks'] }],
+  storySorts: [{ order: ['Introduction', 'Themes', 'Your theme', 'App', 'Sign-in', 'Chat', 'Sidebar', 'Pages', 'Building blocks'] }],
   core: { disableTelemetry: true },
   // The package's source, so an edit shows at once and nothing is built first.
   viteFinal: (vite) => ({
