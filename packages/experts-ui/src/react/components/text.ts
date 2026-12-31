@@ -93,6 +93,8 @@ export const shellText = ({ t, locale }: Catalog): ShellMessages => {
     formatDate,
     openMenu: t('experts.shell.openMenu'),
     close: t('experts.shell.close'),
+    copy: t('experts.shell.copy'),
+    copied: t('experts.shell.copied'),
     account: t('experts.shell.account'),
     signOut: t('experts.shell.signOut'),
     language: t('experts.shell.language'),

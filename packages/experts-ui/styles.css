@@ -2656,6 +2656,31 @@ a.experts-nav-item {
   padding: 8px 20px;
 }
 
+.experts-copy {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.experts-copy + .experts-field__hint {
+  margin-top: 8px;
+}
+
+.experts-copy__value {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 12px 14px;
+  font-family: var(--experts-font-mono);
+  font-size: 0.8125rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--experts-color-text);
+  background: var(--experts-color-field);
+  border: 1px solid var(--experts-color-border);
+  border-radius: var(--experts-radius);
+}
+
 .experts-mcp__panel {
   display: grid;
   gap: 12px;

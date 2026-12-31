@@ -89,6 +89,8 @@ export const EN = {
   'experts.shell.untitledUndated': 'Conversation',
   'experts.shell.openMenu': 'Open the menu',
   'experts.shell.close': 'Close',
+  'experts.shell.copy': 'Copy',
+  'experts.shell.copied': 'Copied',
   'experts.shell.account': 'Account',
   'experts.shell.signOut': 'Sign out',
   'experts.shell.language': 'Language',

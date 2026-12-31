@@ -45,6 +45,7 @@ export {
 } from './ResourceList.js';
 export { Facts, type Fact, type FactsProps } from './Facts.js';
 export { StatusBadge, type StatusBadgeProps } from './StatusBadge.js';
+export { CopyField, type CopyFieldProps } from './CopyField.js';
 export { TextField, type TextFieldProps } from './TextField.js';
 export { Modal, type ModalProps } from './Modal.js';
 export { ToastProvider, useToast, type ToastOptions, type ToastProviderProps } from './Toast.js';
