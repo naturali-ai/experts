@@ -4,4 +4,3 @@ dist/
 .env
 .env.local
 storybook-static/
-storybook.lock
