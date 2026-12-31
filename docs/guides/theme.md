@@ -2,7 +2,8 @@
 
 The default theme is [naturali's brand](https://naturali.ai/brand/): dark on
 every screen, pill buttons, 4px corners. Set the CSS variables on `:root` or on
-any parent of the components:
+any parent of the components. The [Storybook](https://naturali.ai/experts/storybook/) shows it on
+every component:
 
 ```css
 :root {

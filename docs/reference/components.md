@@ -1,6 +1,7 @@
 # Components
 
-From `@naturali/experts-ui/react`, with `@naturali/experts-ui/styles.css`.
+From `@naturali/experts-ui/react`, with `@naturali/experts-ui/styles.css`. See
+them work in the [Storybook](https://naturali.ai/experts/storybook/).
 
 ## `<ExpertsApp/>`
 

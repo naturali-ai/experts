@@ -34,6 +34,8 @@ part of yours works wherever the default did.
   the sidebar     main: the chat page
 ```
 
+See it [in the Storybook](https://naturali.ai/experts/storybook/?path=/story/app-expertsapp--conversation).
+
 The map shows every slot at once. On screen, `SessionDetails` hides while the
 side panel is open, and the side panel takes no space while it is closed.
 

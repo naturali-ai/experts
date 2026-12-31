@@ -25,6 +25,8 @@ pnpm add @naturali/experts-ui
 [Getting started](docs/getting-started.md). Projects, Experts and playbooks are
 documented at [naturali.ai/experts/docs](https://naturali.ai/experts/docs/).
 
+**See it: [Storybook](https://naturali.ai/experts/storybook/)**, every component on made-up data.
+
 ## Packages
 
 | Path                  | What                                          |
