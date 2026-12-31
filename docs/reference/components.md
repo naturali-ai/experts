@@ -93,6 +93,7 @@ Each reads what it needs from `useExperts()`, inside `<ExpertsProvider>`.
 | `<Facts/>`                  | What is known of one thing: `facts`, each `{ id, label, value }` ([detail pages](../guides/navigation.md#detail-pages)) |
 | `<StatusBadge/>`            | The state a thing is in: `children`, and `tone`, one of `neutral` (the default), `success`, `warning` and `danger` |
 | `<TextField/>`              | A text field: `label`, `hint`, `error` and the props of an `<input>` ([a form](../guides/navigation.md#a-form)) |
+| `<CopyField/>`              | A value to copy: `label`, `value`, `hint`, `multiline`, and `copy` and `copied`, the button's texts ([a value to copy](../guides/navigation.md#a-value-to-copy)) |
 | `<Modal/>`                  | A short task over the page: `open`, `onClose`, `title`, `description`, `actions` and `children` ([a modal](../guides/navigation.md#a-modal)) |
 | `<ActionMenu/>`             | A "⋯" button with the actions on one thing: `label` and `items`, each `{ id, label, icon?, onSelect, danger?, disabled? }` ([an action menu](../guides/navigation.md#an-action-menu)) |
 | `<ToastProvider/>`          | Shows what [`useToast()`](hooks.md#usetoast) is given; `<ExpertsApp/>` has one                                                                         |
