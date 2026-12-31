@@ -193,6 +193,24 @@ describe('a theme of the person', () => {
     assert.equal(await page.evaluate(() => window.localStorage.getItem('of-the-site')), 'kept');
   });
 
+  test('the prompt carries the brand and every variable; the answer is pasted whole', async () => {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await open(page, EDITOR);
+    await page.getByRole('textbox', { name: 'Your brand' }).fill('acme.com, dark');
+    await page.getByRole('button', { name: 'Copy prompt' }).click();
+    await page.getByRole('button', { name: 'Copied' }).waitFor();
+    const prompt = await page.evaluate(() => navigator.clipboard.readText());
+    assert.match(prompt, /acme\.com, dark/);
+    const variables = new Set((await readFile(PACKAGE_STYLES, 'utf8')).match(/--experts-[a-z-]*[a-z]\b/g));
+    assert.deepEqual([...variables].filter((name) => !name.endsWith('-') && !prompt.includes(name)), []);
+
+    await page
+      .getByRole('textbox', { name: 'CSS' })
+      .fill('Here it is:\n```css\n:root {\n  --experts-color-accent: rgb(7, 8, 9);\n}\n```\nWarm.');
+    await page.getByText('1 variable applied').waitFor();
+    assert.equal(await accent('[data-theme="custom"]'), 'rgb(7, 8, 9)');
+  });
+
   test('uploaded, it is read from the file; without variables, it says so', async () => {
     await open(page, EDITOR);
     const upload = (css) =>

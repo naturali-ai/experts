@@ -26,7 +26,9 @@ Three levels, each built only from the one below it:
 | Hooks | `useExperts()`, `useChat()`, `useSignIn()` | Your own markup           |
 
 Start with [Getting started](getting-started.md): a Next.js app that mounts
-the handler and renders `<ExpertsApp/>`.
+the handler and renders `<ExpertsApp/>`. See every component work in the
+[Storybook](https://naturali.ai/experts/storybook/). A coding agent learns the
+package from the [`experts-ui` skill](https://github.com/naturali-ai/skills/blob/main/plugins/experts/skills/experts-ui/SKILL.md).
 
 ## Tutorials
 

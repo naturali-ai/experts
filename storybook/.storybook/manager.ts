@@ -4,4 +4,10 @@ import '@fontsource/instrument-sans/latin-600.css';
 import { addons } from 'storybook/manager-api';
 import { theme } from './theme.js';
 
-addons.setConfig({ theme });
+addons.setConfig({
+  theme,
+  layoutCustomisations: {
+    // A page of its own, with nothing to control.
+    showPanel: ({ storyId }, shown) => (storyId?.startsWith('your-theme--') ? false : shown),
+  },
+});
