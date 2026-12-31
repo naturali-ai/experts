@@ -26,9 +26,7 @@ Three levels, each built only from the one below it:
 | Hooks | `useExperts()`, `useChat()`, `useSignIn()` | Your own markup           |
 
 Start with [Getting started](getting-started.md): a Next.js app that mounts
-the handler and renders `<ExpertsApp/>`. See every component work in the
-[Storybook](https://naturali.ai/experts/storybook/). A coding agent learns the
-package from the [`experts-ui` skill](https://github.com/naturali-ai/skills/blob/main/plugins/experts/skills/experts-ui/SKILL.md).
+the handler and renders `<ExpertsApp/>`.
 
 ## Tutorials
 
@@ -76,7 +74,8 @@ package from the [`experts-ui` skill](https://github.com/naturali-ai/skills/blob
 - [Handler routes](reference/handler-routes.md)
 - [Components](reference/components.md)
 - [Hooks](reference/hooks.md)
-- [Storybook](https://naturali.ai/experts/storybook/): every component working, on made-up data
+- [Storybook](https://naturali.ai/experts/storybook/): every component, on made-up data
+- [`experts-ui` skill](https://github.com/naturali-ai/skills/blob/main/plugins/experts/skills/experts-ui/SKILL.md): the package, for a coding agent
 
 Projects, Experts, playbooks and the naturali API are documented at
 [naturali.ai/experts/docs](https://naturali.ai/experts/docs/).

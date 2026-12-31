@@ -59,6 +59,4 @@ and the person's refresh token stay on your server ([The handler](guides/handler
 Does the Expert change things for people, not only answer? Next,
 [ask before changing something](https://naturali.ai/experts/docs/tutorials/ask-before-changing-something).
 
-Next, give it your brand: the Storybook has
-[a prompt for your assistant](https://naturali.ai/experts/storybook/?path=/story/your-theme--paste-or-upload)
-that writes the theme.
+Next, give it [your brand](guides/theme.md).

@@ -27,7 +27,7 @@ ${
 
 # Rules
 
-- Answer with one css code block holding a single \`:root { … }\`, then one sentence on the choices you made. Write that sentence, and any question, in the language I write in.
+- Answer with one css code block holding a single \`:root { … }\`, then one sentence on your choices, in the language I write in.
 - Use only the variables below. No other selector, no @import, no comments inside the block.
 - Always set --experts-font, --experts-font-display, --experts-radius and every --experts-color-* listed, except --experts-color-backdrop. Set --experts-color-scheme to light or dark to match the background.
 - Write text colors as #rrggbb, with a contrast of at least 4.5:1: text, muted, signal and error on background, surface and field; accent-text on accent; user-bubble-text on user-bubble; inverse-text on inverse.
@@ -37,7 +37,7 @@ ${
 - Set any other shape variable only where the brand asks for it; the values in the guide's examples are not defaults. Leave --experts-space, the widths and the heights as they are.
 - Name fonts with a fallback. The preview loads ${FONTS.join(', ')}; any other shows only where it is installed, and my app has to load it.
 
-I will paste the block in ${TOOL} to see it. If I come back with a warning from there, send the whole block again, fixed.
+I will paste the block in ${TOOL} to see it.
 
 # The default theme
 

@@ -50,8 +50,7 @@ const Editor = () => {
       <h1>Your theme</h1>
       <h2>1. Ask your assistant for the CSS</h2>
       <p>
-        Copy this prompt to Claude, ChatGPT or any other. It carries every variable of the package.
-        Already have the CSS? Go to step 2.
+        Copy this prompt to Claude, ChatGPT or any other.
       </p>
       <TextField
         label="Your brand"
@@ -131,8 +130,7 @@ const Editor = () => {
         ) : null}
       </div>
       <p>
-        A font shows when it is on your computer or one of these themes&apos;: the CSS only names
-        it. Every variable is in the{' '}
+        A font shows only if your computer or one of these themes has it. Every variable is in the{' '}
         <a
           className="experts-link"
           href="https://github.com/naturali-ai/experts/blob/main/docs/guides/theme.md"
@@ -140,15 +138,6 @@ const Editor = () => {
           rel="noreferrer"
         >
           theme guide
-        </a>
-        , and a coding agent learns the package from the{' '}
-        <a
-          className="experts-link"
-          href="https://github.com/naturali-ai/skills/blob/main/plugins/experts/skills/experts-ui/SKILL.md"
-          target="_blank"
-          rel="noreferrer"
-        >
-          experts-ui skill
         </a>
         .
       </p>
