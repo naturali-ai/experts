@@ -1,9 +1,11 @@
 :root {
-  --experts-font: var(--font-inter), system-ui, sans-serif;
-  --experts-font-display: var(--font-instrument), Georgia, serif;
-  --experts-font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --experts-font: var(--font-instrument), system-ui, sans-serif;
+  --experts-font-display: var(--font-instrument), system-ui, sans-serif;
+  --experts-font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  color-scheme: dark;
 }
 
 body {
   margin: 0;
+  background: var(--experts-color-background);
 }

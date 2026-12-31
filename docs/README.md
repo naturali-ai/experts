@@ -14,7 +14,7 @@ finish it.
 | --------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `@naturali/experts-ui/server`     | `createExpertsHandler(config)`, `readLocale`                                                     |
 | `@naturali/experts-ui/react`      | `<ExpertsProvider>`, the hooks, `<ExpertsApp/>`, `defineApp`, its parts, `<SignIn/>`, `<Chat/>`, the catalogs |
-| `@naturali/experts-ui/styles.css` | The default theme                                                                                |
+| `@naturali/experts-ui/styles.css` | The default theme: naturali's brand, dark                                                        |
 | `@naturali/experts-ui/browser/*`  | The same app as files for a page without a bundler ([Host apps without a bundler](guides/hosting.md)) |
 
 Three levels, each built only from the one below it:
