@@ -157,52 +157,6 @@ describe('sidebars', () => {
     expect(screen.queryByRole('button', { name: 'Build' })).toBeNull();
   });
 
-  describe('a section with a label', () => {
-    const open = (label: NonNullable<ExpertsSidebar['sections']>[number]['label'], url = '/orgs/o_1/projects/p_1') => {
-      window.history.replaceState(null, '', url);
-      const nav = (order: number, section?: string) => ({ org: { order, section } });
-      render(
-        <ExpertsApp
-          sidebars={[{ id: 'org', title: 'Org', sections: [{ id: 'project', title: 'Project', label }] }]}
-          views={[
-            { id: 'list', title: 'Projects', path: '/orgs/:org/projects', page: page('Projects'), nav: nav(1) },
-            {
-              id: 'project',
-              title: 'General',
-              path: '/orgs/:org/projects/:project',
-              page: page('General'),
-              nav: nav(1, 'project'),
-            },
-          ]}
-        />,
-      );
-      return screen.findByRole('link', { name: 'Projects' });
-    };
-
-    it('is named by it, from the page\'s params', async () => {
-      await open(({ params, title }) => <>{`${title} ${params.project}`}</>);
-      const section = screen.getByRole('button', { name: 'Project p_1' });
-      expect(section.getAttribute('aria-expanded')).toBe('true');
-      expect(screen.getByRole('link', { name: 'General' }).getAttribute('aria-current')).toBe('page');
-    });
-
-    it('shows only on the pages of the thing it names', async () => {
-      const label = vi.fn(() => <>p</>);
-      await open(label, '/orgs/o_1/projects');
-      expect(screen.queryByRole('link', { name: 'General' })).toBeNull();
-      expect(label).not.toHaveBeenCalled();
-    });
-
-    it('keeps the title when the label throws', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => {});
-      await open(() => {
-        throw new Error('no name');
-      });
-      expect(screen.getByRole('button', { name: 'Project' })).toBeTruthy();
-      vi.restoreAllMocks();
-    });
-  });
-
   it('marks the nearest page above one without a link, and opens its section', async () => {
     await at('/projects/p_1/runs/r_1');
     expect(screen.getByRole('link', { name: 'Runs' }).getAttribute('aria-current')).toBe('true');
@@ -251,6 +205,49 @@ describe('sidebars', () => {
     await user.click(screen.getByRole('button', { name: 'Back to main app' }));
     expect(document.activeElement?.contains(screen.getByRole('navigation', { name: 'Pages' }))).toBe(true);
     expect(document.activeElement).not.toBe(document.body);
+  });
+});
+
+describe('a sidebar under another', () => {
+  const nested: ExpertsSidebar[] = [
+    { id: 'org', title: 'Organization' },
+    { id: 'project', title: 'Project', back: { view: 'projects', title: 'Back to the organization' } },
+  ];
+  const pages: ExpertsView[] = [
+    { id: 'home', title: 'Start', path: '/start', page: page('Start'), nav: { main: {} } },
+    { id: 'projects', title: 'Projects', path: '/orgs/:org/projects', page: page('Projects'), nav: { org: {} } },
+    {
+      id: 'members',
+      title: 'Members',
+      path: '/orgs/:org/projects/:project/members',
+      page: page('Members'),
+      nav: { project: {} },
+    },
+    { id: 'loose', title: 'Loose', path: '/loose', page: page('Loose'), nav: { project: {} } },
+  ];
+  const open = async (url: string) => {
+    window.history.replaceState(null, '', url);
+    render(<ExpertsApp views={pages} sidebars={nested} />);
+    await screen.findByRole('navigation', { name: 'Project' });
+  };
+
+  it('goes back to the page it names, and from there to the main app', async () => {
+    const user = userEvent.setup();
+    await open('/orgs/o_1/projects/p_1/members');
+    expect(screen.queryByRole('button', { name: 'Back to main app' })).toBeNull();
+    const back = screen.getByRole('link', { name: 'Back to the organization' });
+    expect(back.getAttribute('href')).toBe('/orgs/o_1/projects');
+    await user.click(back);
+    expect(where()).toBe('/orgs/o_1/projects');
+    expect(screen.getByRole('navigation', { name: 'Organization' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Back to main app' }));
+    expect(where()).toBe('/');
+  });
+
+  it('goes back to the main app from a page without the params it needs', async () => {
+    await open('/loose');
+    expect(screen.queryByRole('link', { name: 'Back to the organization' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Back to main app' })).toBeTruthy();
   });
 });
 
@@ -317,6 +314,19 @@ describe('compileSidebars', () => {
       [{ ...other, sections: [{ id: 'a', title: 'A' }, { id: 'a', title: 'B' }] }],
       {},
       /Sidebar "other": .*section "a"/,
+    ],
+    ['a way back from main', [{ id: 'main', back: { view: 'v', title: 'B' } }], {}, /Sidebar "main": .*top/],
+    [
+      'a way back to an unknown view',
+      [{ ...other, back: { view: 'nope', title: 'B' } }],
+      {},
+      /Sidebar "other": .*"nope"/,
+    ],
+    [
+      'a way back to its own page',
+      [{ ...other, back: { view: 'v', title: 'B' } }],
+      { sidebar: 'other' },
+      /Sidebar "other": .*same sidebar/,
     ],
     ['an unknown sidebar in nav', [], { nav: { nope: {} } }, /View "v": .*"nope"/],
     ['an unknown section', [other], { nav: { other: { section: 'x' } } }, /View "v": .*"x"/],

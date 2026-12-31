@@ -205,13 +205,18 @@ A sidebar:
 | `id`       | Names the sidebar for a view's `nav` and `sidebar`                                             |
 | `title`    | At the top, in the brand's place; required, except on `main`, which shows the brand            |
 | `header`   | Optional: a component under the title, such as a switch between projects; gets the page's `{ params }` |
-| `sections` | Optional: collapsible groups, each `{ id, title, label?, icon?, order? }`                      |
+| `sections` | Optional: collapsible groups, each `{ id, title, icon?, order? }`                              |
+| `back`     | Optional: `{ view, title }`, a link at the bottom to that view's page, in the sidebar above; without it, "Back to main app" |
 
 `main` always exists: name it only to give it sections. It holds the parts
 above, and the library's pages show it. Its links to views go between
 `DataLink` and `SessionList`. Every other sidebar shows its title, header and
 links, then "Back to main app" (`experts.shell.backToMain`), which goes to the
 last page with the main sidebar the person was on, or to the chat.
+
+A sidebar [under another](navigation.md#a-sidebar-under-another) names in
+`back` the page it goes back to instead. The link keeps the params that page's
+path names; on a page that lacks one of them, "Back to main app" shows.
 
 A view's place:
 
@@ -232,14 +237,12 @@ A view's place:
   path: "Runs".
 - **Sections** start closed, and open when the person arrives at one of their
   pages.
-- **A section's `label`** is a component in its title's place, such as the open
-  project's name. It gets the page's `{ params, title }`: show `title` until
-  the name is read. The title also shows if it throws.
 - **Hiding a link is no permission:** the page's path still opens it.
 
 The provider throws an `Error` naming the sidebar or the view when: two
 sidebars, or two sections of one, share an `id`; a sidebar other than `main`
-has no `title`, or `main` has a `title` or a `header`; a view names a sidebar
+has no `title`, or `main` has a `title`, a `header` or a `back`; a `back` names
+no view with a page, or one that shows the same sidebar; a view names a sidebar
 or a section that does not exist, has a place without a `page`, or is in
 several sidebars without a `sidebar`.
 

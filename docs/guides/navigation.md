@@ -10,7 +10,6 @@ not limits the library checks.
 | ----------------------------------------------- | ---------------------------------------- |
 | The area of the app, with pages of its own      | [Another sidebar](#another-sidebar)      |
 | The subject, in the same area                   | [An item of the sidebar](#the-main-sidebar) |
-| The subject, in one resource inside another     | [A section of its own](#one-resource-inside-another) |
 | The angle on the same subject                   | [Tabs](#tabs)                            |
 | Nothing: they look something up beside the chat | [The side panel](#the-side-panel)        |
 | The depth: one item of a list                   | [A detail page](#detail-pages)           |
@@ -35,8 +34,47 @@ height, and scroll past that.
   is enough.
 - **Name the area** in `title`, and put the switch between its resources in
   `header`.
-- **Keep it one level deep.** "Back to main app" always goes to the main
-  sidebar, so a sidebar opened from another has no way back to it.
+- **Keep it one level deep**, unless one resource lives inside another.
+
+### A sidebar under another
+
+A project of an organization has pages of its own, and enough of them for a
+sidebar. Set its `back` to the page the person came from in the organization's
+sidebar, so each step back goes up one level:
+
+- **Two levels under main at most.** Deeper than that, use tabs or a detail
+  page.
+- **Name in `back` where it goes**: "Back to the organization", not "Back".
+- **Nest the paths** the same way, so the link back has the params it needs.
+
+```tsx
+const sidebars: ExpertsSidebar[] = [
+  { id: 'org', title: 'Organization', header: OrgSwitcher },
+  {
+    id: 'project',
+    title: 'Project',
+    header: ProjectSwitcher,
+    back: { view: 'org-projects', title: 'Back to the organization' },
+  },
+];
+
+const views: ExpertsView[] = [
+  {
+    id: 'org-projects',
+    title: 'Projects',
+    path: '/orgs/:org/projects',
+    page: Projects,
+    nav: { org: {} },
+  },
+  {
+    id: 'project-members',
+    title: 'Members',
+    path: '/orgs/:org/projects/:project/members',
+    page: Members,
+    nav: { project: {} },
+  },
+];
+```
 
 ## Sections
 
@@ -47,40 +85,6 @@ height, and scroll past that.
 - **Name a section** with the person's words for its subject ("People"), not
   with how the app is built.
 - **Order** by use, most used first.
-
-### One resource inside another
-
-A project of an organization has pages of its own, such as `/orgs/:org` and
-`/orgs/:org/projects/:project/members`. Another sidebar would lose the way back
-to the organization, so give the project a section of the organization's
-sidebar, of any size:
-
-- **Give each of its pages** a path that names it, and a place in the section:
-  the section shows only while one of the resource's pages is open.
-- **Name it with `label`**, the open project's name, over a `title` that says
-  the kind of thing.
-- **From tabs to a section** when the resource has more than 5 pages, or is
-  going to.
-
-```tsx
-const ProjectName = ({ params, title }: { params: ViewParams; title: string }) => (
-  <>{useProject(params.project)?.name ?? title}</> // yours; null while it loads
-);
-
-const org: ExpertsSidebar = {
-  id: 'org',
-  title: 'Organization',
-  sections: [{ id: 'project', title: 'Project', label: ProjectName, order: 3 }],
-};
-
-const members: ExpertsView = {
-  id: 'project-members',
-  title: 'Members',
-  path: '/orgs/:org/projects/:project/members',
-  page: Members,
-  nav: { org: { section: 'project', order: 2 } },
-};
-```
 
 ## Tabs
 
