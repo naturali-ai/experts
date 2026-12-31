@@ -308,7 +308,7 @@ is `pending`.
 active actor's; the request cannot name another.
 
 `packages` are the project's active
-[credit packages](https://naturali.ai/docs/modules/credit-packages) of the
+[credit packages](https://naturali.ai/docs/modules/stripe/credit-packages) of the
 Expert's ledger, up to 100; `credits` and `price` are decimal strings. A
 checkout takes `{}`: it always pays for the active actor and returns to the
 app's Credits page, whatever the body says. A package of another ledger is

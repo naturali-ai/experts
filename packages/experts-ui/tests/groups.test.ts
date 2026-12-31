@@ -475,7 +475,7 @@ describe('the credits in a group', () => {
     if (role === 'member') {
       on('GET', `/actor-groups/${GROUP}`, reply(200, { id: GROUP, name: 'Bakery', member_policy_ids: policyIds }));
     }
-    if (mayBuy) on('GET', '/credit-packages', reply(200, page(sold)));
+    if (mayBuy) on('GET', '/stripe/credit-packages', reply(200, page(sold)));
     const response = await handler.handler(get('credit-packages', cookie));
     const body = (await response.json()) as { packages: { id: string }[]; may_buy: boolean };
     expect(body.may_buy).toBe(mayBuy);
@@ -492,8 +492,8 @@ describe('the credits in a group', () => {
 
   it('are bought with the person’s own token, for the group', async () => {
     const { handler, cookie } = await inGroup();
-    on('GET', '/credit-packages/crp_1', reply(200, sold));
-    on('POST', '/credit-packages/crp_1/checkouts', reply(201, { checkout_url: 'https://checkout.stripe.com/c/1' }));
+    on('GET', '/stripe/credit-packages/crp_1', reply(200, sold));
+    on('POST', '/stripe/credit-packages/crp_1/checkouts', reply(201, { checkout_url: 'https://checkout.stripe.com/c/1' }));
     const response = await handler.handler(post('credit-packages/crp_1/checkouts', {}, cookie));
     expect(response.status).toBe(201);
     expect(calls.at(-1)).toMatchObject({
@@ -504,8 +504,8 @@ describe('the credits in a group', () => {
 
   it('are refused as naturali refuses them', async () => {
     const { handler, cookie } = await inGroup(experts(), 'member');
-    on('GET', '/credit-packages/crp_1', reply(200, sold));
-    on('POST', '/credit-packages/crp_1/checkouts', reply(403, { error: { code: 'FORBIDDEN', message: 'no' } }));
+    on('GET', '/stripe/credit-packages/crp_1', reply(200, sold));
+    on('POST', '/stripe/credit-packages/crp_1/checkouts', reply(403, { error: { code: 'FORBIDDEN', message: 'no' } }));
     const response = await handler.handler(post('credit-packages/crp_1/checkouts', {}, cookie));
     expect(response.status).toBe(403);
     expect(await codeOf(response)).toBe('FORBIDDEN');

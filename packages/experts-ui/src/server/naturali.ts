@@ -696,7 +696,7 @@ export const createNaturali = (args: {
     listCreditPackages: (args: { status: 'active' | null }) =>
       call({
         run: () =>
-          client.creditPackages.listCreditPackages({
+          client.stripe.listCreditPackages({
             path,
             query: { limit: 100, ...(args.status ? { status: args.status } : {}) },
           }),
@@ -708,7 +708,7 @@ export const createNaturali = (args: {
     getCreditPackage: (creditPackageId: string) =>
       call({
         run: () =>
-          client.creditPackages.getCreditPackage({
+          client.stripe.getCreditPackage({
             path: { ...path, credit_package_id: creditPackageId },
           }),
         read: readCreditPackage,
@@ -724,7 +724,7 @@ export const createNaturali = (args: {
     }) =>
       call({
         run: () =>
-          (args.client ?? client).creditPackages.createCreditPackageCheckout({
+          (args.client ?? client).stripe.createCreditPackageCheckout({
             path: { ...path, credit_package_id: args.creditPackageId },
             body: {
               payer: args.payer,
