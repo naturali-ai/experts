@@ -5,10 +5,11 @@ const ui = (path: string) =>
   fileURLToPath(new URL(`../../packages/experts-ui/${path}`, import.meta.url));
 
 const config: StorybookConfig = {
-  stories: ['../stories/**/*.stories.tsx'],
+  stories: ['../stories/*.mdx', '../stories/*.stories.tsx'],
+  staticDirs: ['../public', { from: '../../.github/readme-banner.jpg', to: '/banner.jpg' }],
   addons: ['@storybook/addon-docs'],
   framework: '@storybook/react-vite',
-  storySorts: [{ order: ['App', 'Sign-in', 'Chat', 'Sidebar', 'Pages', 'Building blocks'] }],
+  storySorts: [{ order: ['Introduction', 'App', 'Sign-in', 'Chat', 'Sidebar', 'Pages', 'Building blocks'] }],
   core: { disableTelemetry: true },
   // The package's source, so an edit shows at once and nothing is built first.
   viteFinal: (vite) => ({

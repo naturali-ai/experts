@@ -1,7 +1,8 @@
 name: Storybook
 
 # Publishes the Storybook of `main` to GitHub Pages, whose source in the
-# repository's settings must be "GitHub Actions".
+# repository's settings must be "GitHub Actions". It lives under `storybook/`,
+# so its path there is the one naturali.ai serves it at: /experts/storybook/.
 on:
   push:
     branches: [main]
@@ -30,10 +31,10 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter experts-storybook build
+      - run: pnpm --filter experts-storybook build -o ../_site/storybook
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: storybook/storybook-static
+          path: _site
 
   deploy:
     needs: build
