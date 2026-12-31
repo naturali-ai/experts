@@ -37,8 +37,12 @@ const styleRules = (rules: CSSRuleList): CSSStyleRule[] =>
     return rule instanceof CSSGroupingRule ? styleRules(rule.cssRules) : [];
   });
 
+/** An assistant's answer may come whole: its code block, or the text as it is. */
+const cssOf = (pasted: string) => /```[a-z]*\n([\s\S]*?)(?:```|$)/.exec(pasted)?.[1] ?? pasted;
+
 /** Reads the variables of a stylesheet, or of bare declarations. Nothing else in it is used. */
-export const parseTheme = (css: string): ParsedTheme => {
+export const parseTheme = (pasted: string): ParsedTheme => {
+  const css = cssOf(pasted);
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(css.includes('{') ? css : `:root { ${css} }`);
   const rules = styleRules(sheet.cssRules);

@@ -85,5 +85,4 @@ default to a person who chose `read`.
 `<ApprovalPage/>`, `<ApprovalMode/>` and `<ApprovalsLink/>`
 ([Components](../reference/components.md#parts)); the hooks,
 [`useApprovals()` and its siblings](../reference/hooks.md#approvals); the
-routes, [Handler routes](../reference/handler-routes.md#approvals). See the card
-in each state [in the Storybook](https://naturali.ai/experts/storybook/?path=/docs/chat-approvalcard--docs).
+routes, [Handler routes](../reference/handler-routes.md#approvals).

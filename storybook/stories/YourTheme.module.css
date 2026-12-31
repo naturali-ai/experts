@@ -12,12 +12,28 @@
 }
 
 .editor h1,
+.editor h2,
 .editor p {
   margin: 0;
 }
 
 .editor h1 {
   font: 400 2rem/1.1 var(--experts-font-display);
+}
+
+.editor h2 {
+  margin-top: 16px;
+  font: 500 1.0625rem/1.3 var(--experts-font);
+}
+
+.prompt {
+  display: grid;
+  gap: 8px;
+}
+
+.prompt pre {
+  max-height: 180px;
+  overflow: auto;
 }
 
 .editor p {
@@ -29,7 +45,7 @@
 .css {
   box-sizing: border-box;
   width: 100%;
-  height: 320px;
+  height: 260px;
   padding: 12px;
   font: 0.8125rem/1.6 var(--experts-font-mono);
   color: var(--experts-color-text);

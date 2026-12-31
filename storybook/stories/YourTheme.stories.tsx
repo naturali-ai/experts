@@ -4,6 +4,7 @@ import { SELECT_STORY, UPDATE_GLOBALS } from 'storybook/internal/core-events';
 import { addons } from 'storybook/preview-api';
 import {
   Chat,
+  CopyField,
   ResourceList,
   ResourceRow,
   StatusBadge,
@@ -19,6 +20,7 @@ import {
   type ParsedTheme,
 } from '../src/themes/custom.js';
 import { DEFAULT_THEME, THEMES } from '../src/themes/index.js';
+import { themePrompt } from '../src/themes/prompt.js';
 import styles from './YourTheme.module.css';
 
 const summary = ({ used, unknown, missing }: ParsedTheme) =>
@@ -30,6 +32,7 @@ const summary = ({ used, unknown, missing }: ParsedTheme) =>
 
 const Editor = () => {
   const [css, setCss] = useState(readCustomTheme);
+  const [brand, setBrand] = useState('');
   const parsed = parseTheme(css);
 
   const change = (next: string) => {
@@ -45,9 +48,23 @@ const Editor = () => {
   return (
     <div className={styles.editor}>
       <h1>Your theme</h1>
+      <h2>1. Ask your assistant for the CSS</h2>
       <p>
-        Paste the CSS with your <code>--experts-</code> variables, or upload the file. It stays in
-        your browser.
+        Copy this prompt to Claude, ChatGPT or any other.
+      </p>
+      <TextField
+        label="Your brand"
+        hint="Optional. Without it, the assistant asks you."
+        placeholder="acme.com, dark, warm, round corners"
+        value={brand}
+        onChange={(event) => setBrand(event.target.value)}
+      />
+      <div className={styles.prompt}>
+        <CopyField label="Prompt" value={themePrompt(brand)} multiline copy="Copy prompt" />
+      </div>
+      <h2>2. Paste it, or upload the file</h2>
+      <p>
+        Every story takes the <code>--experts-</code> variables in it. It stays in your browser.
       </p>
       <textarea
         className={styles.css}
@@ -113,8 +130,7 @@ const Editor = () => {
         ) : null}
       </div>
       <p>
-        A font shows when it is on your computer or one of these themes&apos;: the CSS only names
-        it. Every variable is in the{' '}
+        A font shows only if your computer or one of these themes has it. Every variable is in the{' '}
         <a
           className="experts-link"
           href="https://github.com/naturali-ai/experts/blob/main/docs/guides/theme.md"
@@ -129,7 +145,7 @@ const Editor = () => {
   );
 };
 
-/** Paste or upload the CSS of a theme: this page and every story take it. */
+/** A prompt that gets the CSS from an assistant, and where to paste or upload it: every story takes it. */
 const meta = {
   title: 'Your theme',
   tags: ['!autodocs'],

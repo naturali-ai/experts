@@ -1,10 +1,11 @@
 # Theme
 
 The default theme is [naturali's brand](https://naturali.ai/brand/): dark on
-every screen, pill buttons, 4px corners. Set the CSS variables on `:root` or on
-any parent of the components. The [Storybook](https://naturali.ai/experts/storybook/) shows it on
-every component, and [four more themes](https://naturali.ai/experts/storybook/?path=/docs/themes--docs) to copy. To see
-yours, [paste its CSS or upload the file](https://naturali.ai/experts/storybook/?path=/story/your-theme--paste-or-upload):
+every screen, pill buttons, 4px corners. The Storybook has
+[others to copy](https://naturali.ai/experts/storybook/?path=/docs/themes--docs)
+and [a prompt that writes yours](https://naturali.ai/experts/storybook/?path=/story/your-theme--paste-or-upload).
+
+Set the CSS variables on `:root` or on any parent of the components:
 
 ```css
 :root {
