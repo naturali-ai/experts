@@ -10,22 +10,22 @@
     "test:browser": "storybook build --quiet && node --test tests/stories.browser.mjs"
   },
   "dependencies": {
-    "@fontsource/figtree": "^6.0.0",
-    "@fontsource/instrument-sans": "^6.0.0",
-    "@fontsource/jetbrains-mono": "^6.0.0",
-    "@fontsource/source-serif-4": "^6.0.0",
-    "@fontsource/space-grotesk": "^6.0.0",
+    "@fontsource/figtree": "^6.0.1",
+    "@fontsource/instrument-sans": "^6.0.1",
+    "@fontsource/jetbrains-mono": "^6.0.2",
+    "@fontsource/source-serif-4": "^6.0.3",
+    "@fontsource/space-grotesk": "^6.0.2",
     "@naturali/experts-ui": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@storybook/addon-docs": "^11.1.1",
-    "@storybook/react-vite": "^11.1.1",
+    "@storybook/addon-docs": "^11.1.2",
+    "@storybook/react-vite": "^11.1.2",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "storybook": "^11.1.1",
+    "storybook": "^11.1.2",
     "typescript": "~7.1.2",
     "vite": "^8.4.6"
   }
