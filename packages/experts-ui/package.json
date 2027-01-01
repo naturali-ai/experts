@@ -38,7 +38,7 @@
     "test:browser": "pnpm run build && node --test tests/browser/boot.browser.mjs"
   },
   "dependencies": {
-    "@naturali/sdk": "^0.554.0",
+    "@naturali/sdk": "^0.566.2",
     "@ttoss/i18n-core": "^0.10.1",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
