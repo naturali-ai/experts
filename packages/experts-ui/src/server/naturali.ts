@@ -800,6 +800,16 @@ export const createNaturali = (args: {
         run: () => client.actors.deleteActor({ path: { ...path, actor_id: actorId } }),
         read: () => true as const,
       }),
+    /** Ends a subscription sold on the project's connected Stripe account at once. */
+    cancelSubscriptionNow: (subscriptionId: string) =>
+      call({
+        run: () =>
+          client.stripe.cancelStripeSubscription({
+            path: { ...path, subscription_id: subscriptionId },
+            body: { at: 'now' },
+          }),
+        read: () => true as const,
+      }),
     getActor: (actorId: string) =>
       call({
         run: () => client.actors.getActor({ path: { ...path, actor_id: actorId } }),

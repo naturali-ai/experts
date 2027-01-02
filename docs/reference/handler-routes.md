@@ -337,3 +337,4 @@ A message the person's account cannot pay is refused by naturali with
 | `502 SIGN_IN_UNAVAILABLE` | Sign-in, while the Expert cannot be read or is not deployed |
 | `502 EXPERT_UNAVAILABLE`  | The chat, in the same case                                  |
 | `502 ACCOUNT_DELETION_UNAVAILABLE` | `onDeleteAccount` threw or naturali refused the deletion; nothing is signed out |
+| `409 SUBSCRIPTION_ACTIVE` | A subscription of the account renews and could not be ended: the person cancels it, then deletes again |

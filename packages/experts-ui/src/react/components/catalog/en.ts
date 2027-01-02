@@ -313,6 +313,7 @@ export const EN = {
   'experts.deleteAccount.deleting': 'Deleting…',
   'experts.deleteAccount.cancel': 'Cancel',
   'experts.deleteAccount.failed': 'Your account could not be deleted. Try again later.',
+  'experts.deleteAccount.cancelPlanFirst': 'Your plan still renews. Cancel it first, then delete your account.',
   'experts.consent.title': 'Allow {client}',
   'experts.consent.unnamedClient': 'An AI assistant',
   'experts.consent.intro': '{client} wants to use the expert on your behalf, as {email}.',

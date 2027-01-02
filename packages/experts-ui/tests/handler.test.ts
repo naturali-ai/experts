@@ -2849,6 +2849,67 @@ describe('account deletion', () => {
     expect(onDeleteAccount).not.toHaveBeenCalled();
   });
 
+  const renews = (...ids: string[]) => refusal(409, 'SUBSCRIPTION_ACTIVE', { subscription_ids: ids });
+  const cancelNow = (id: string) => ({
+    url: `${NATURALI}/stripe/subscriptions/${id}/cancel`,
+    method: 'POST',
+    authorization: `Bearer ${API_KEY}`,
+    body: { at: 'now' },
+  });
+
+  it('ends each subscription that renews at once, then deletes the actor', async () => {
+    const { cookie, handler } = await verify();
+    calls = [];
+    replies.push(
+      renews('sub_a', 'sub_b'),
+      reply(200, { id: 'sub_a' }),
+      reply(200, { id: 'sub_b' }),
+      reply(200, deleted),
+    );
+    const response = await handler.handler(post('account/delete', {}, cookie));
+    expect(response.status).toBe(204);
+    expectCleared(response);
+    expect(calls).toEqual([actorDelete, cancelNow('sub_a'), cancelNow('sub_b'), actorDelete]);
+  });
+
+  it('asks the person to cancel a plan it cannot end, keeping the account and the session', async () => {
+    const { cookie, handler } = await verify();
+    calls = [];
+    replies.push(renews('sub_elsewhere'), refusal(409, 'SUBSCRIPTION_REQUIRED'));
+    const response = await handler.handler(post('account/delete', {}, cookie));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: { code: 'SUBSCRIPTION_ACTIVE' } });
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(calls).toEqual([actorDelete, cancelNow('sub_elsewhere')]);
+  });
+
+  it('asks the person to cancel when a subscription still renews after ending the others', async () => {
+    const { cookie, handler } = await verify();
+    calls = [];
+    replies.push(renews('sub_a'), reply(200, { id: 'sub_a' }), renews('sub_new'));
+    const response = await handler.handler(post('account/delete', {}, cookie));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: { code: 'SUBSCRIPTION_ACTIVE' } });
+    expect(calls).toEqual([actorDelete, cancelNow('sub_a'), actorDelete]);
+  });
+
+  it('keeps the account when Stripe cannot be reached, and deletes on a repeat', async () => {
+    const { cookie, handler } = await verify();
+    calls = [];
+    replies.push(renews('sub_a'), refusal(502, 'STRIPE_CANCELLATION_NOT_REACHED'));
+    const failed = await handler.handler(post('account/delete', {}, cookie));
+    expect(failed.status).toBe(502);
+    expect(await failed.json()).toMatchObject({ error: { code: 'ACCOUNT_DELETION_UNAVAILABLE' } });
+    expect(failed.headers.get('set-cookie')).toBeNull();
+    expect(calls).toEqual([actorDelete, cancelNow('sub_a')]);
+
+    calls = [];
+    replies.push(renews('sub_a'), reply(200, { id: 'sub_a' }), reply(200, deleted));
+    const repeated = await handler.handler(post('account/delete', {}, cookie));
+    expect(repeated.status).toBe(204);
+    expect(calls).toEqual([actorDelete, cancelNow('sub_a'), actorDelete]);
+  });
+
   const ownRead = {
     url: `${NATURALI}/actors/actor_ana`,
     method: 'GET',

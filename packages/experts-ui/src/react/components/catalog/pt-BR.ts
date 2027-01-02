@@ -316,6 +316,7 @@ export const PT_BR: Record<MessageId, string> = {
   'experts.deleteAccount.deleting': 'Excluindo…',
   'experts.deleteAccount.cancel': 'Cancelar',
   'experts.deleteAccount.failed': 'Não foi possível excluir a sua conta. Tente de novo mais tarde.',
+  'experts.deleteAccount.cancelPlanFirst': 'O seu plano ainda renova. Cancele-o primeiro e depois exclua a sua conta.',
   'experts.consent.title': 'Autorizar {client}',
   'experts.consent.unnamedClient': 'Um assistente de IA',
   'experts.consent.intro': '{client} quer usar o especialista em seu nome, como {email}.',
