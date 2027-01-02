@@ -909,6 +909,23 @@ describe('deleting the account', () => {
     expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull();
   });
 
+  it('asks the person to cancel a plan that still renews, keeping them signed in', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', '/delete-account');
+    routes['GET session'] = [signedIn];
+    routes['GET chat/sessions'] = [noSessions];
+    routes['POST account/delete'] = [
+      { status: 409, body: { error: { code: 'SUBSCRIPTION_ACTIVE', message: 'cancel first' } } },
+    ];
+    render(<ExpertsApp />);
+
+    await user.click(await screen.findByRole('button', { name: 'Delete my account' }));
+    expect(
+      await screen.findByText('Your plan still renews. Cancel it first, then delete your account.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull();
+  });
+
   it('puts the confirm page on the path the app gives it, and leaves it out with its link', async () => {
     window.history.replaceState(null, '', '/app/bye');
     routes['GET session'] = [signedIn];

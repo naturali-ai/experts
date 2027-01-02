@@ -426,6 +426,7 @@ export const deleteAccountText = ({ t }: Catalog): DeleteAccountMessages => ({
   deleting: t('experts.deleteAccount.deleting'),
   cancel: t('experts.deleteAccount.cancel'),
   failed: t('experts.deleteAccount.failed'),
+  cancelPlanFirst: t('experts.deleteAccount.cancelPlanFirst'),
 });
 
 export const linkedAccountsText = ({ t, locale }: Catalog): LinkedAccountsMessages => ({

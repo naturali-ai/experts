@@ -54,7 +54,7 @@ export const DeleteAccount = (props: DeleteAccountProps) => {
     >
       {failed ? (
         <p className="experts-data__error" role="alert">
-          {text.failed}
+          {auth.error?.code === 'SUBSCRIPTION_ACTIVE' ? text.cancelPlanFirst : text.failed}
         </p>
       ) : null}
     </PageLayout>

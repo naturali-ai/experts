@@ -147,8 +147,8 @@ const experts = createExpertsHandler({
 A key bounded by policies needs `experts:GetExpert`,
 `actor-auth:SendActorSignInCode`, `actor-auth:VerifyActorSignInCode`,
 `actors:ListActors`, `actors:GetActor`, `actors:CreateActor`,
-`actors:CreateActorToken`, `actors:RefreshActorToken` and `actors:DeleteActor`,
-and every grant the
+`actors:CreateActorToken`, `actors:RefreshActorToken`, `actors:DeleteActor`
+and `stripe:CancelStripeSubscription`, and every grant the
 Expert's actor policy carries. A project that caps actor tokens
 ([`actor_policy_ids`](https://naturali.ai/docs/modules/projects#capping-actor-tokens))
 must allow the actor policy. With `accounts`, it needs those of
@@ -179,6 +179,13 @@ joined into another, the one that stays):
    read with the person's own token: naturali refuses a joined actor's token,
    so the session ends with `401 UNAUTHENTICATED` and the person signs in
    again as the actor that stays.
+
+   An actor with a subscription that renews is refused. Each one sold on the
+   project's connected Stripe account is then ended at once
+   ([cancel](https://naturali.ai/docs/api/stripe/cancel-stripe-subscription),
+   `at: now`) and the delete runs again. One it cannot end, such as one sold
+   elsewhere, answers `409 SUBSCRIPTION_ACTIVE`: the person cancels their plan,
+   then deletes again. Either way nothing else is deleted and they stay signed in.
 3. The session cookie is cleared.
 
 ```ts

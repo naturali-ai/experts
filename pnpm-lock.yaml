@@ -198,8 +198,8 @@ importers:
   packages/experts-ui:
     dependencies:
       '@naturali/sdk':
-        specifier: ^0.572.1
-        version: 0.572.1
+        specifier: ^0.573.0
+        version: 0.573.0
       '@ttoss/i18n-core':
         specifier: ^0.10.1
         version: 0.10.1
@@ -549,8 +549,8 @@ packages:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3 || 2.0.0-beta.4 || 2.0.0-beta.5 || 2.0.0-beta.6 || 2.0.0-rc.1
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3 || 2.0.0-beta.4 || 2.0.0-beta.5 || 2.0.0-beta.6 || 2.0.0-rc.1
 
-  '@naturali/sdk@0.572.1':
-    resolution: {integrity: sha512-3ypoZina+AxkzCQEVPOXvcRIHdvnaowZv8fx5agH8M5cY8B7e58sVeo8fNBceAW1UX+QOTHbLCgsDO1GgHdB0A==}
+  '@naturali/sdk@0.573.0':
+    resolution: {integrity: sha512-xJjQ+/wtL795xGmoPHk/tvpxx62Q0hSUnVh2AiTHWF4WEW7dmUUXTtiV+vJMH3SpNtcNwpgr4z/8qUXcs4sfaA==}
 
   '@oxc-parser/binding-android-arm-eabi@0.159.0':
     resolution: {integrity: sha512-9/yHxYVeyVzS3CEilO17axbtudUEmySuCL5x4nRz63nld21u4sdxXNhAOLeLCw/c8puAu9RmMb1+FWpq6jJYeQ==}
@@ -2206,7 +2206,7 @@ snapshots:
       '@tybys/wasm-util': 0.11.3
     optional: true
 
-  '@naturali/sdk@0.572.1': {}
+  '@naturali/sdk@0.573.0': {}
 
   '@oxc-parser/binding-android-arm-eabi@0.159.0':
     optional: true

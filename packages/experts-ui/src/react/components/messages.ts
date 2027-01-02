@@ -378,6 +378,8 @@ export type DeleteAccountMessages = {
   deleting: string;
   cancel: string;
   failed: string;
+  /** A subscription the app could not end: the person cancels it first. */
+  cancelPlanFirst: string;
 };
 
 /**

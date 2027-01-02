@@ -10,6 +10,8 @@ export type Refusal = {
   playbookId?: string;
   /** naturali's `Retry-After`, relayed with the refusal. */
   retryAfter?: string;
+  /** naturali's `meta.subscription_ids`: the subscriptions that will renew. */
+  subscriptionIds?: string[];
 };
 
 export type Outcome<T> = { ok: true; value: T } | { ok: false; refusal: Refusal };
@@ -42,12 +44,17 @@ const readRefusal = (args: { status: number; error: unknown }): Refusal => {
     };
     const field = metaText('field');
     const playbookId = metaText('playbook_id');
+    const ids = isRecord(meta) ? meta.subscription_ids : undefined;
+    const subscriptionIds = Array.isArray(ids)
+      ? ids.filter((id): id is string => typeof id === 'string' && id !== '')
+      : [];
     return {
       status: args.status,
       code: envelope.error.code,
       message,
       ...(field ? { field } : {}),
       ...(playbookId ? { playbookId } : {}),
+      ...(subscriptionIds.length > 0 ? { subscriptionIds } : {}),
     };
   }
   return { status: args.status, code: 'UPSTREAM_ERROR', message: 'naturali refused the request.' };

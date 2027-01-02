@@ -32,7 +32,7 @@ import {
   type SignInEvent,
   type SignInProvider,
 } from './oauthSignIn.js';
-import type { Refusal } from './sdk.js';
+import type { Outcome, Refusal } from './sdk.js';
 import { createReadOwnActor, type HeldActor } from './sessionActor.js';
 import { createSessionStore, SessionUnavailableError, type SessionResult } from './session.js';
 import { eventStream, relayTurn, type ChatStreamEvent } from './stream.js';
@@ -322,6 +322,13 @@ const deletionUnavailable = () =>
     message: 'Your account could not be deleted right now.',
   });
 
+const cancelPlanFirst = () =>
+  errorResponse({
+    status: 409,
+    code: 'SUBSCRIPTION_ACTIVE',
+    message: 'Cancel your plan first, then delete your account.',
+  });
+
 const invalid = (message: string) =>
   errorResponse({ status: 400, code: 'VALIDATION_FAILED', message });
 
@@ -560,6 +567,23 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
     return json({ status: 204, headers: { 'Set-Cookie': sessions.clearCookie() } });
   };
 
+  // naturali keeps an actor whose subscription will renew, which deleting it
+  // would not cancel: each is ended now, else the person cancels it first.
+  const deleteEndingSubscriptions = async (
+    actorId: string,
+  ): Promise<Outcome<true> | 'cancel-first'> => {
+    const deleted = await naturali.deleteActor(actorId);
+    if (deleted.ok || deleted.refusal.code !== 'SUBSCRIPTION_ACTIVE') return deleted;
+    for (const subscriptionId of deleted.refusal.subscriptionIds ?? []) {
+      const cancelled = await naturali.cancelSubscriptionNow(subscriptionId);
+      if (cancelled.ok) continue;
+      if (cancelled.refusal.status === 404 || cancelled.refusal.status === 409) return 'cancel-first';
+      return cancelled;
+    }
+    const again = await naturali.deleteActor(actorId);
+    return !again.ok && again.refusal.code === 'SUBSCRIPTION_ACTIVE' ? 'cancel-first' : again;
+  };
+
   // The cookie is cleared, never refreshed: the actor it names is gone.
   const deleteAccount = async (request: Request) => {
     const body = await readJson(request);
@@ -588,7 +612,8 @@ export const createExpertsHandler = (config: ExpertsConfig) => {
         console.error('experts-ui: onDeleteAccount failed', error);
         return kept(deletionUnavailable());
       }
-      const deleted = await naturali.deleteActor(actorId);
+      const deleted = await deleteEndingSubscriptions(actorId);
+      if (deleted === 'cancel-first') return kept(cancelPlanFirst());
       if (deleted.ok || deleted.refusal.status === 404) continue;
       // Joined, the session's own actor is read with its token, which naturali
       // refuses once joined: the session then goes to sign-in.
